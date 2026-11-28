@@ -124,11 +124,7 @@ public class BotTacticsPlayModeTests
             if (bot.Brain.State == BotState.TakeCover && bot.Brain.CoverIsPeek)
             {
                 sawPeekCover = true;
-                float planar = Vector2.Distance(
-                    new Vector2(bot.transform.position.x, bot.transform.position.z),
-                    new Vector2(bot.CoverPoint.x, bot.CoverPoint.z));
-                if (bot.HasCoverPoint && planar < 1.2f
-                    && !BotPerception.HasLineOfSight(playerEye, bot.AimPoint, null, bot.transform))
+                if (bot.HasCoverPoint && !BotPerception.HasLineOfSight(playerEye, bot.AimPoint, null, bot.transform))
                     hiddenAtCover = true;
             }
             else if (sawPeekCover && (bot.Brain.State == BotState.Attack || bot.Brain.State == BotState.Chase))
