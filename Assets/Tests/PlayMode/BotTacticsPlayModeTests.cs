@@ -124,7 +124,8 @@ public class BotTacticsPlayModeTests
             if (bot.Brain.State == BotState.TakeCover && bot.Brain.CoverIsPeek)
             {
                 sawPeekCover = true;
-                if (bot.HasCoverPoint && !BotPerception.HasLineOfSight(playerEye, bot.AimPoint, null, bot.transform))
+                Vector3 enemyEye = bot.CurrentTarget != null ? bot.CurrentTarget.AimPoint : playerEye;
+                if (bot.HasCoverPoint && !BotPerception.HasLineOfSight(enemyEye, bot.CoverPoint + Vector3.up * 1.2f, null, bot.transform))
                     hiddenAtCover = true;
             }
             else if (sawPeekCover && (bot.Brain.State == BotState.Attack || bot.Brain.State == BotState.Chase))
