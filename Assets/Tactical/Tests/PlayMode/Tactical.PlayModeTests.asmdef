@@ -9,7 +9,8 @@
         "Loadout",
         "Bots",
         "Tactical",
-        "BazaarMap"
+        "BazaarMap",
+        "DomeMap"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

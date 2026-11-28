@@ -1,7 +1,9 @@
 {
     "name": "DomeMap",
     "rootNamespace": "FpsMaps.Dome",
-    "references": [],
+    "references": [
+        "Scripts"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

@@ -82,6 +82,7 @@ namespace FpsMaps.Dome.EditorTools
             BuildCorridors();
             BuildTowers();
             BuildYards();
+            BuildOuterRing(DomeTacticalLayout.Create());
             BuildCover();
             BuildHolograms();
             SpawnPointsAndTargets();
@@ -264,7 +265,7 @@ namespace FpsMaps.Dome.EditorTools
             RenderSettings.reflectionIntensity = 0.9f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.011f;
+            RenderSettings.fogDensity = 0.0085f;
             RenderSettings.fogColor = new Color(0.07f, 0.06f, 0.15f);
 
             Transform g = Group("Lighting");
@@ -317,6 +318,19 @@ namespace FpsMaps.Dome.EditorTools
             AddPoint("Tower SW Light", g, new Vector3(-30f, 8.5f, -30f), TealLight, 1.4f, 14f);
             AddPoint("Gantry NW Light", g, new Vector3(-30f, 7f, 32f), VioletLight, 1.4f, 14f);
             AddPoint("Yard SE Light", g, new Vector3(28f, 5f, -30f), VioletLight, 1.4f, 14f);
+
+            AddPoint("Site A Light", g, new Vector3(56f, 7f, 24f), TealLight, 1.7f, 24f);
+            AddPoint("Site B Light", g, new Vector3(-56f, 7f, 24f), VioletLight, 1.7f, 24f);
+            AddPoint("Attack Yard Light", g, new Vector3(0f, 6f, -62f), TealLight, 1.6f, 26f);
+            AddPoint("Defend Yard Light", g, new Vector3(0f, 6f, 62f), VioletLight, 1.6f, 26f);
+            AddPoint("Lane East Light", g, new Vector3(60f, 6.5f, -30f), VioletLight, 1.5f, 24f);
+            AddPoint("Lane West Light", g, new Vector3(-60f, 6.5f, -30f), TealLight, 1.5f, 24f);
+            AddPoint("Approach East Light", g, new Vector3(56f, 6.5f, -2f), TealLight, 1.4f, 20f);
+            AddPoint("Approach West Light", g, new Vector3(-56f, 6.5f, -2f), VioletLight, 1.4f, 20f);
+            AddPoint("North Band East Light", g, new Vector3(44f, 6.5f, 50f), TealLight, 1.4f, 22f);
+            AddPoint("North Band West Light", g, new Vector3(-44f, 6.5f, 50f), VioletLight, 1.4f, 22f);
+            AddPoint("South Band East Light", g, new Vector3(40f, 6.5f, -62f), VioletLight, 1.4f, 22f);
+            AddPoint("South Band West Light", g, new Vector3(-40f, 6.5f, -62f), TealLight, 1.4f, 22f);
         }
 
         #endregion
@@ -581,6 +595,145 @@ namespace FpsMaps.Dome.EditorTools
             Vehicle("Vehicle_SE_B", se, new Vector3(35.5f, 0f, -20f), 10f);
         }
 
+        private static Material SurfaceMaterial(DomeSurface surface)
+        {
+            switch (surface)
+            {
+                case DomeSurface.Drum: return DomeMapAssets.Drum;
+                case DomeSurface.Platform: return DomeMapAssets.Platform;
+                case DomeSurface.Cargo: return DomeMapAssets.Cargo;
+                case DomeSurface.Vehicle: return DomeMapAssets.Vehicle;
+                default: return DomeMapAssets.Wall;
+            }
+        }
+
+        /// <summary>The ring around the original arena: gated ring wall, two team yards, bomb sites A (east) and B (west).</summary>
+        private static void BuildOuterRing(DomeTacticalData layout)
+        {
+            var groups = new Dictionary<string, Transform>();
+            for (int i = 0; i < layout.Blocks.Count; i++)
+            {
+                DomeBlock b = layout.Blocks[i];
+                if (!groups.TryGetValue(b.Group, out Transform parent))
+                {
+                    parent = Group(b.Group);
+                    groups[b.Group] = parent;
+                }
+
+                Box(b.Name, parent, b.Center, Quaternion.identity, b.Size, SurfaceMaterial(b.Surface));
+                if (b.Trim)
+                {
+                    bool alongX = b.Size.x >= b.Size.z;
+                    Vector3 strip = alongX
+                        ? new Vector3(Mathf.Max(0.2f, b.Size.x - 0.2f), 0.06f, 0.16f)
+                        : new Vector3(0.16f, 0.06f, Mathf.Max(0.2f, b.Size.z - 0.2f));
+                    Glow("Trim_" + b.Name, parent, b.Center + Vector3.up * (b.Size.y * 0.5f + 0.03f), Quaternion.identity, strip,
+                        i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                }
+            }
+
+            Transform siteGroup = groups.ContainsKey("Sites") ? groups["Sites"] : Group("Sites");
+            foreach (DomeRampSpec r in layout.Ramps)
+                Ramp(r.Name, siteGroup, r.Start, r.Yaw, r.Run, r.Rise, r.Width, 0.5f, DomeMapAssets.Platform);
+
+            Transform ringGroup = groups.ContainsKey("Ring") ? groups["Ring"] : Group("Ring");
+            for (int i = 0; i < 4; i++)
+            {
+                float c = DomeTacticalLayout.InnerHalf - 1.4f;
+                Vector3 corner = new Vector3((i % 2 == 0 ? 1f : -1f) * c, 0f, (i < 2 ? 1f : -1f) * c);
+                HexPrism("Pylon_Ring_" + i, ringGroup, corner, 1.3f, DomeLayout.PerimeterHeight + 1.5f, DomeMapAssets.Platform);
+                Glow("Trim_PylonRing_Cap_" + i, ringGroup, corner + Vector3.up * (DomeLayout.PerimeterHeight + 1.55f), Quaternion.identity,
+                    new Vector3(1.8f, 0.12f, 1.8f), i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+            }
+
+            Transform paint = Group("SitePaint");
+            foreach (DomeZoneSpec zone in layout.Zones)
+            {
+                if (zone.Kind != DomeZoneKind.Plant)
+                    continue;
+
+                bool east = zone.Site == "A";
+                Transform pad = new GameObject("Site_" + zone.Site).transform;
+                pad.SetParent(paint, false);
+                pad.position = new Vector3(zone.Bounds.center.x, 0f, zone.Bounds.center.z);
+                Disc("Floor_Ring_Site", pad, 6.6f, 0.02f, east ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                Disc("Floor_Disc_Site", pad, 6.3f, 0.03f, DomeMapAssets.FloorDisc);
+                Glow("Floor_Box_Site", pad, new Vector3(0f, 0.045f, 0f), Quaternion.identity,
+                    new Vector3(zone.Bounds.size.x - 0.6f, 0.01f, 0.1f), east ? DomeMapAssets.TrimViolet : DomeMapAssets.TrimTeal);
+                Glow("Floor_Box_Site2", pad, new Vector3(0f, 0.045f, 0f), Quaternion.identity,
+                    new Vector3(0.1f, 0.01f, zone.Bounds.size.z - 0.6f), east ? DomeMapAssets.TrimViolet : DomeMapAssets.TrimTeal);
+                Letter(pad, zone.Site[0], new Vector3(0f, 0.06f, -2.4f), 2.4f, east ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+            }
+
+            foreach (DomeZoneSpec zone in layout.Zones)
+            {
+                if (zone.Kind != DomeZoneKind.Yard)
+                    continue;
+
+                bool attack = zone.Site == DomeTacticalLayout.AttackSite;
+                float z = zone.Bounds.center.z;
+                Glow("Floor_Yard_" + zone.Site, paint, new Vector3(0f, 0.03f, z), Quaternion.identity,
+                    new Vector3(zone.Bounds.size.x - 2f, 0.02f, zone.Bounds.size.z - 2f), DomeMapAssets.FloorDisc);
+                Glow("Floor_YardLine_" + zone.Site, paint, new Vector3(0f, 0.045f, z + (attack ? 6.4f : -6.4f)), Quaternion.identity,
+                    new Vector3(zone.Bounds.size.x - 2f, 0.01f, 0.18f), attack ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+            }
+
+            Transform zones = Group("Zones");
+            foreach (DomeZoneSpec z in layout.Zones)
+            {
+                var go = new GameObject(z.Name);
+                go.transform.SetParent(zones, false);
+                go.transform.position = z.Bounds.center;
+                var box = go.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = z.Bounds.size;
+                go.AddComponent<DomePlantZone>().Configure(z.Kind, z.Site);
+            }
+
+            Transform waypoints = Group("Waypoints");
+            foreach (DomeWaypointSpec w in layout.Waypoints)
+            {
+                var go = new GameObject(w.Name);
+                go.transform.SetParent(waypoints, false);
+                go.transform.position = w.Position;
+                go.AddComponent<BotWaypoint>();
+            }
+        }
+
+        private static readonly Vector2[][] LetterA =
+        {
+            new[] { new Vector2(0f, 0f), new Vector2(0.5f, 2f) },
+            new[] { new Vector2(1f, 0f), new Vector2(0.5f, 2f) },
+            new[] { new Vector2(0.2f, 0.8f), new Vector2(0.8f, 0.8f) }
+        };
+
+        private static readonly Vector2[][] LetterB =
+        {
+            new[] { new Vector2(0f, 0f), new Vector2(0f, 2f) },
+            new[] { new Vector2(0f, 2f), new Vector2(0.75f, 2f) },
+            new[] { new Vector2(0.75f, 2f), new Vector2(0.95f, 1.5f) },
+            new[] { new Vector2(0.95f, 1.5f), new Vector2(0.75f, 1f) },
+            new[] { new Vector2(0f, 1f), new Vector2(0.75f, 1f) },
+            new[] { new Vector2(0.75f, 1f), new Vector2(1f, 0.5f) },
+            new[] { new Vector2(1f, 0.5f), new Vector2(0.75f, 0f) },
+            new[] { new Vector2(0f, 0f), new Vector2(0.75f, 0f) }
+        };
+
+        /// <summary>Paints a site letter flat on the floor, readable from the south. <paramref name="origin"/> is the bottom centre.</summary>
+        private static void Letter(Transform parent, char letter, Vector3 origin, float unit, Material mat)
+        {
+            Vector2[][] strokes = letter == 'A' ? LetterA : LetterB;
+            for (int i = 0; i < strokes.Length; i++)
+            {
+                Vector3 a = origin + new Vector3((strokes[i][0].x - 0.5f) * unit, 0f, strokes[i][0].y * unit);
+                Vector3 b = origin + new Vector3((strokes[i][1].x - 0.5f) * unit, 0f, strokes[i][1].y * unit);
+                Vector3 d = b - a;
+                float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                Glow("Letter_" + letter + "_" + i, parent, (a + b) * 0.5f, Quaternion.Euler(0f, yaw, 0f),
+                    new Vector3(0.28f, 0.01f, d.magnitude + 0.28f), mat);
+            }
+        }
+
         private static void BuildCover()
         {
             Transform g = Group("Cover");
@@ -716,7 +869,7 @@ namespace FpsMaps.Dome.EditorTools
             Transform spawns = Group("SpawnPoints");
             Vector3[] points =
             {
-                new Vector3(0f, 0.1f, -34f), new Vector3(0f, 0.1f, 34f), new Vector3(34f, 0.1f, 0f), new Vector3(-34f, 0.1f, 0f),
+                new Vector3(0f, 0.1f, -64f), new Vector3(0f, 0.1f, 34f), new Vector3(34f, 0.1f, 0f), new Vector3(-34f, 0.1f, 0f),
                 new Vector3(20f, 0.1f, 20f), new Vector3(-20f, 0.1f, -20f), new Vector3(20f, 0.1f, -20f), new Vector3(-20f, 0.1f, 20f),
                 new Vector3(9f, 0.1f, 3f), new Vector3(-9f, 0.1f, -3f)
             };
@@ -731,6 +884,15 @@ namespace FpsMaps.Dome.EditorTools
                     position.y = 0.55f;
                 go.transform.position = position;
                 go.transform.rotation = Quaternion.Euler(0f, Yaw(points[i], Vector3.zero), 0f);
+                go.tag = "Respawn";
+            }
+
+            foreach (DomeSpawnSpec s in DomeTacticalLayout.Create().Spawns)
+            {
+                var go = new GameObject(s.Name);
+                go.transform.SetParent(spawns, false);
+                go.transform.position = s.Position;
+                go.transform.rotation = Quaternion.Euler(0f, s.Yaw, 0f);
                 go.tag = "Respawn";
             }
 

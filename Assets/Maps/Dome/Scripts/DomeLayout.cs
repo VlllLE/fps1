@@ -26,7 +26,8 @@ namespace FpsMaps.Dome
         public const float CoreRadius = 3f;
         public const float CoreHeight = 0.8f;
 
-        public const float ArenaHalfSize = 40f;
+        /// <summary>Half size of the whole map; the original arena is the inner ring at ±<see cref="DomeTacticalLayout.InnerHalf"/>.</summary>
+        public const float ArenaHalfSize = 72f;
         public const float PerimeterHeight = 9f;
         public const float PerimeterThickness = 1.2f;
 
