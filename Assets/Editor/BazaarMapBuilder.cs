@@ -187,11 +187,11 @@ namespace FpsMaps.Bazaar.EditorTools
                     groups[groupName] = parent;
                 }
 
-                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                GameObject go = GameObject.CreatePrimitive(b.Round ? PrimitiveType.Cylinder : PrimitiveType.Cube);
                 go.name = b.Name;
                 go.transform.SetParent(parent, false);
                 go.transform.position = b.Center;
-                go.transform.localScale = b.Size;
+                go.transform.localScale = b.Round ? new Vector3(b.Size.x, b.Size.y * 0.5f, b.Size.z) : b.Size;
                 go.isStatic = true;
 
                 var renderer = go.GetComponent<Renderer>();
@@ -201,7 +201,7 @@ namespace FpsMaps.Bazaar.EditorTools
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                     renderer.receiveShadows = false;
                 }
-                else if (b.Surface == BazaarSurface.Lamp || !b.Solid)
+                else if (b.Surface == BazaarSurface.Lamp || b.Surface == BazaarSurface.Beacon || !b.Solid)
                 {
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                 }

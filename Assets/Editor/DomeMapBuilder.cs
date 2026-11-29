@@ -603,6 +603,9 @@ namespace FpsMaps.Dome.EditorTools
                 case DomeSurface.Platform: return DomeMapAssets.Platform;
                 case DomeSurface.Cargo: return DomeMapAssets.Cargo;
                 case DomeSurface.Vehicle: return DomeMapAssets.Vehicle;
+                case DomeSurface.Hazard: return DomeMapAssets.Hazard;
+                case DomeSurface.Explosive: return DomeMapAssets.Explosive;
+                case DomeSurface.Beacon: return DomeMapAssets.Beacon;
                 default: return DomeMapAssets.Wall;
             }
         }
@@ -620,7 +623,10 @@ namespace FpsMaps.Dome.EditorTools
                     groups[b.Group] = parent;
                 }
 
-                Box(b.Name, parent, b.Center, Quaternion.identity, b.Size, SurfaceMaterial(b.Surface));
+                GameObject blockGo = Prim(b.Round ? PrimitiveType.Cylinder : PrimitiveType.Cube, b.Name, parent, b.Center, Quaternion.identity,
+                    b.Round ? new Vector3(b.Size.x, b.Size.y * 0.5f, b.Size.z) : b.Size, SurfaceMaterial(b.Surface), b.Solid);
+                if (b.Surface == DomeSurface.Beacon || !b.Solid)
+                    blockGo.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                 if (b.Trim)
                 {
                     bool alongX = b.Size.x >= b.Size.z;
@@ -631,6 +637,10 @@ namespace FpsMaps.Dome.EditorTools
                         i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
                 }
             }
+
+            Transform lightGroup = Group("BombSiteLights");
+            foreach (BombSiteLight l in layout.Lights)
+                AddPoint(l.Name, lightGroup, l.Position, l.Color, l.Intensity, l.Range);
 
             Transform siteGroup = groups.ContainsKey("Sites") ? groups["Sites"] : Group("Sites");
             foreach (DomeRampSpec r in layout.Ramps)

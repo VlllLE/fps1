@@ -31,7 +31,10 @@ namespace FpsMaps.Bazaar
         PaintPlant,
         Foliage,
         Lamp,
-        Backdrop
+        Backdrop,
+        Hazard,
+        Explosive,
+        Beacon
     }
 
     /// <summary>Height bands of the map: the pit floor, street level and the raised "heaven" decks.</summary>
@@ -51,6 +54,7 @@ namespace FpsMaps.Bazaar
         public Vector3 Center;
         public Vector3 Size;
         public bool Solid = true;
+        public bool Round;
 
         public Bounds Aabb => new Bounds(Center, Size);
     }
