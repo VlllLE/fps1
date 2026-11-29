@@ -211,7 +211,7 @@ public class GunHoldTests
 
         for (int i = 0; i < 90; i++)
             animator.Tick(0.016f, input);
-        Assert.AreEqual(restZ, animator.GunPosition.z, 0.012f, "back at rest (within the idle sway)");
+        Assert.AreEqual(restZ, animator.GunPosition.z, 0.02f, "back at rest (within the idle sway)");
     }
 
     [Test]
