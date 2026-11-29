@@ -48,6 +48,7 @@ namespace FpsMaps.Bazaar.EditorTools
             Texture2D awningYellow = WriteTexture("AwningYellow", (u, v) => MakeAwning(u, v, new Color(0.95f, 0.74f, 0.16f)));
             Texture2D awningGreen = WriteTexture("AwningGreen", (u, v) => MakeAwning(u, v, new Color(0.2f, 0.52f, 0.3f)));
             Texture2D white = WriteTexture("White", (u, v) => Color.white);
+            Texture2D hazard = WriteTexture("Hazard", MakeHazard);
 
             Shader tiled = LoadShader();
 
@@ -77,6 +78,9 @@ namespace FpsMaps.Bazaar.EditorTools
             Add(BazaarSurface.Foliage, tiled, foliage, null, new Color(0.46f, 0.7f, 0.3f), Color.black, 1.6f, 0.15f, 0f);
             Add(BazaarSurface.Lamp, tiled, white, white, new Color(0.3f, 0.28f, 0.25f), new Color(1f, 0.82f, 0.5f) * 1.8f, 1f, 0.3f, 0f);
             Add(BazaarSurface.Backdrop, tiled, plaster, null, new Color(0.88f, 0.76f, 0.6f), Color.black, 9f, 0.04f, 0f);
+            Add(BazaarSurface.Hazard, tiled, hazard, null, Color.white, Color.black, 1.2f, 0.3f, 0.1f);
+            Add(BazaarSurface.Explosive, tiled, white, null, new Color(0.82f, 0.1f, 0.07f), Color.black, 1f, 0.45f, 0.35f);
+            Add(BazaarSurface.Beacon, tiled, white, white, new Color(1f, 0.78f, 0.2f), new Color(1f, 0.7f, 0.12f) * 2.6f, 1f, 0.3f, 0f);
 
             Skybox = ConfigureSkybox("Mat_Skybox_Day");
             AssetDatabase.SaveAssets();
@@ -381,6 +385,15 @@ namespace FpsMaps.Bazaar.EditorTools
         {
             float g = 0.7f + (Fbm(u, v, 8, 131) - 0.5f) * 0.45f;
             return Grey(g);
+        }
+
+        private static Color MakeHazard(float u, float v)
+        {
+            float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+            bool yellow = Mathf.Repeat((u + v) * 4f, 1f) < 0.5f;
+            if (edge < 0.035f || !yellow)
+                return new Color(0.07f, 0.065f, 0.06f, 1f);
+            return new Color(0.98f, 0.78f, 0.08f, 1f);
         }
 
         private static Color MakeAwning(float u, float v, Color stripe)

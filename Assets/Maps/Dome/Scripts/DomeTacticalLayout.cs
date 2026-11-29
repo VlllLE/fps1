@@ -10,7 +10,10 @@ namespace FpsMaps.Dome
         Drum,
         Platform,
         Cargo,
-        Vehicle
+        Vehicle,
+        Hazard,
+        Explosive,
+        Beacon
     }
 
     /// <summary>An axis-aligned box of the outer ring (the Dome's tactical extension). Walkable blocks are raised decks.</summary>
@@ -24,6 +27,8 @@ namespace FpsMaps.Dome
         public Vector3 Size;
         public bool Trim;
         public bool Walkable;
+        public bool Round;
+        public bool Solid = true;
 
         public Bounds Aabb => new Bounds(Center, Size);
 
@@ -90,6 +95,7 @@ namespace FpsMaps.Dome
         public readonly List<DomeWaypointSpec> Waypoints = new List<DomeWaypointSpec>();
         public readonly List<DomeRouteSpec> Routes = new List<DomeRouteSpec>();
         public readonly List<DomeGateSpec> Gates = new List<DomeGateSpec>();
+        public readonly List<BombSiteLight> Lights = new List<BombSiteLight>();
 
         public DomeZoneSpec FindZone(DomeZoneKind kind, string site)
         {
@@ -138,6 +144,7 @@ namespace FpsMaps.Dome
             AddRing(d);
             AddSiteBlocks(d);
             AddYards(d);
+            AddBombSites(d);
             AddZones(d);
             AddSpawns(d);
             AddWaypoints(d);
@@ -254,6 +261,42 @@ namespace FpsMaps.Dome
             SidePair(d, "Barrier_DefendYard", g, DomeSurface.Drum, new Vector3(8f, 0.55f, 52f), new Vector3(4f, 1.1f, 0.5f));
         }
 
+        private static void AddBombSites(DomeTacticalData d)
+        {
+            AddBombSite(d, 'A', new Vector3(58.8f, 0f, 18f), false);
+            AddBombSite(d, 'B', new Vector3(-58.8f, 0f, 18f), true);
+        }
+
+        private static void AddBombSite(DomeTacticalData d, char site, Vector3 origin, bool mirror)
+        {
+            BombSiteSet set = BombSiteProps.Build(site, origin, mirror, true);
+            foreach (BombSiteProp prop in set.Props)
+            {
+                d.Blocks.Add(new DomeBlock
+                {
+                    Name = prop.Name,
+                    Group = "BombSites",
+                    Surface = SurfaceOf(prop.Paint),
+                    Center = prop.Center,
+                    Size = prop.Size,
+                    Round = prop.Round,
+                    Solid = prop.Solid
+                });
+            }
+
+            d.Lights.AddRange(set.Lights);
+        }
+
+        private static DomeSurface SurfaceOf(BombSitePaint paint)
+        {
+            switch (paint)
+            {
+                case BombSitePaint.Hazard: return DomeSurface.Hazard;
+                case BombSitePaint.Explosive: return DomeSurface.Explosive;
+                case BombSitePaint.Beacon: return DomeSurface.Beacon;
+                default: return DomeSurface.Platform;
+            }
+        }
         private static void AddZones(DomeTacticalData d)
         {
             var siteA = new Bounds(new Vector3(56f, 1f, 24f), new Vector3(14f, 3.2f, 14f));

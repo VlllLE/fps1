@@ -43,6 +43,7 @@ namespace FpsTactical
         private bool roundReady;
         private TacticalHud hud;
         private TacticalSpectator spectator;
+        private TacticalBombMarker bombMarker;
 
         public static TacticalMatch Instance { get; private set; }
 
@@ -58,6 +59,9 @@ namespace FpsTactical
 
         public TacticalHud Hud => hud;
         public TacticalSpectator Spectator => spectator;
+
+        /// <summary>Yellow marker over the carried, dropped or planted bomb.</summary>
+        public TacticalBombMarker BombMarker => bombMarker;
 
         /// <summary>Adds the HUD and the spectator camera when the match begins. Off for headless tests.</summary>
         public bool ShowHud { get; set; } = true;
@@ -192,6 +196,8 @@ namespace FpsTactical
 
             spectator = gameObject.AddComponent<TacticalSpectator>();
             spectator.Bind(this);
+            bombMarker = gameObject.AddComponent<TacticalBombMarker>();
+            bombMarker.Bind(this);
             if (ShowHud)
             {
                 hud = gameObject.AddComponent<TacticalHud>();
@@ -329,6 +335,9 @@ namespace FpsTactical
                 Destroy(hud);
             if (spectator != null)
                 Destroy(spectator);
+            if (bombMarker != null)
+                Destroy(bombMarker);
+            bombMarker = null;
             hud = null;
             spectator = null;
             if (player != null)

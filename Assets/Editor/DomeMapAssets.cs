@@ -22,6 +22,9 @@ namespace FpsMaps.Dome.EditorTools
         public static Material Platform { get; private set; }
         public static Material Cargo { get; private set; }
         public static Material Vehicle { get; private set; }
+        public static Material Hazard { get; private set; }
+        public static Material Explosive { get; private set; }
+        public static Material Beacon { get; private set; }
         public static Material TrimTeal { get; private set; }
         public static Material TrimViolet { get; private set; }
         public static Material Glass { get; private set; }
@@ -52,6 +55,7 @@ namespace FpsMaps.Dome.EditorTools
             Texture2D holoBars = WriteTexture("Holo_Bars", 256, 256, MakeHoloBars, true, TextureWrapMode.Clamp);
             Texture2D holoRadar = WriteTexture("Holo_Radar", 256, 256, MakeHoloRadar, true, TextureWrapMode.Clamp);
             Texture2D holoGlobe = WriteTexture("Holo_Globe", 256, 256, MakeHoloGlobe, true, TextureWrapMode.Repeat);
+            Texture2D hazardAlbedo = WriteTexture("Hazard_Albedo", 256, 256, MakeHazardAlbedo, true, TextureWrapMode.Repeat);
             Texture2D sky = WriteTexture("Sky_Nebula", 1024, 512, MakeSky, true, TextureWrapMode.Clamp);
 
             Shader tiled = LoadShader("Assets/Maps/Dome/Shaders/DomeWorldTiled.shader", "Dome/WorldTiled");
@@ -73,6 +77,11 @@ namespace FpsMaps.Dome.EditorTools
                 new Color(1f, 1f, 1f) * 1.8f, 2f, 1f, 0.45f, 0.5f, 0f);
             Vehicle = ConfigureTiled("Mat_Vehicle", tiled, crateAlbedo, crateEmission, new Color(0.55f, 0.6f, 0.75f),
                 new Color(0.7f, 0.7f, 1f) * 1.4f, 2.4f, 1f, 0.85f, 0.8f, 0f);
+
+            Hazard = ConfigureTiled("Mat_Hazard", tiled, hazardAlbedo, null, Color.white,
+                new Color(1f, 0.8f, 0.1f) * 0.25f, 1.2f, 1f, 0.35f, 0.15f, 0f);
+            Explosive = ConfigureStandardEmissive("Mat_Explosive", standard, new Color(0.7f, 0.07f, 0.05f), new Color(0.5f, 0.04f, 0.02f));
+            Beacon = ConfigureStandardEmissive("Mat_Beacon", standard, new Color(0.35f, 0.25f, 0.05f), new Color(1f, 0.72f, 0.1f) * 2.8f);
 
             TrimTeal = ConfigureStandardEmissive("Mat_Trim_Teal", standard, new Color(0.02f, 0.05f, 0.06f), Teal * 2.6f);
             TrimViolet = ConfigureStandardEmissive("Mat_Trim_Violet", standard, new Color(0.04f, 0.02f, 0.07f), Violet * 2.6f);
@@ -340,6 +349,21 @@ namespace FpsMaps.Dome.EditorTools
                 (byte)Mathf.Max(o.g, n.g),
                 (byte)Mathf.Max(o.b, n.b),
                 255);
+        }
+
+        private static void MakeHazardAlbedo(Color32[] px, int w, int h)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+                    bool yellow = Mathf.Repeat((u + v) * 4f, 1f) < 0.5f;
+                    px[y * w + x] = edge < 0.035f || !yellow ? ToColor32(new Color(0.06f, 0.06f, 0.07f)) : ToColor32(new Color(0.98f, 0.78f, 0.08f));
+                }
+            }
         }
 
         private static void MakeFloorAlbedo(Color32[] px, int w, int h)

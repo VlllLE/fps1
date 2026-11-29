@@ -20,7 +20,7 @@ public class DomeTacticalLayoutTests
     {
         foreach (DomeBlock b in data.Blocks)
         {
-            if (b.Walkable)
+            if (b.Walkable || !b.Solid)
                 continue;
 
             Bounds box = b.Aabb;

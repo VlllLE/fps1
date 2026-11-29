@@ -101,6 +101,7 @@ namespace FpsMaps.Bazaar
                 Palms();
                 Decor();
                 Markers();
+                BombSites();
                 Lights();
                 Backdrop();
                 Spawns();
@@ -632,6 +633,38 @@ namespace FpsMaps.Bazaar
                 Paint("Arrow_BTunnels", BazaarSurface.PaintWhite, 37f, 39f, -41f, -36f, 0.02f);
             }
 
+            private void BombSites()
+            {
+                G("BombSites");
+                AddBombSite('A', new Vector3(-44.2f, 0f, 29f));
+                AddBombSite('B', new Vector3(17.5f, 0f, 33f));
+            }
+
+            private void AddBombSite(char site, Vector3 origin)
+            {
+                BombSiteSet set = BombSiteProps.Build(site, origin, false, false);
+                foreach (BombSiteProp prop in set.Props)
+                {
+                    BlockSpec b = Box(prop.Name, SurfaceOf(prop.Paint), prop.Center.x - prop.Size.x * 0.5f, prop.Center.x + prop.Size.x * 0.5f,
+                        prop.Center.y - prop.Size.y * 0.5f, prop.Center.y + prop.Size.y * 0.5f,
+                        prop.Center.z - prop.Size.z * 0.5f, prop.Center.z + prop.Size.z * 0.5f, prop.Solid);
+                    b.Round = prop.Round;
+                }
+
+                foreach (BombSiteLight l in set.Lights)
+                    Light(l.Name, l.Position, l.Color, l.Intensity, l.Range);
+            }
+
+            private static BazaarSurface SurfaceOf(BombSitePaint paint)
+            {
+                switch (paint)
+                {
+                    case BombSitePaint.Hazard: return BazaarSurface.Hazard;
+                    case BombSitePaint.Explosive: return BazaarSurface.Explosive;
+                    case BombSitePaint.Beacon: return BazaarSurface.Beacon;
+                    default: return BazaarSurface.MetalGrey;
+                }
+            }
             private void Letter(char c, float cx, float cz)
             {
                 const float w = 3.6f;
