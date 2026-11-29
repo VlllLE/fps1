@@ -23,9 +23,9 @@ public static class MovementArchetypeCatalogBuilder
     private static readonly Spec[] Specs =
     {
         new Spec { id = "Default", assetName = null, description = "The assault baseline: balanced speed, slides and bunny-hops." },
-        new Spec { id = "Scout", assetName = "MovementConfig_Scout", description = "Fast and floaty: high walk and air control, wall-run on." },
+        new Spec { id = "Scout", assetName = "MovementConfig_Scout", description = "Fast and floaty: high walk and air control." },
         new Spec { id = "Heavy", assetName = "MovementConfig_Heavy", description = "Slow and grounded: lower speeds, sticky slides, weaker wall bounce." },
-        new Spec { id = "Acrobat", assetName = "MovementConfig_Acrobat", description = "Mobility focused: long slides, strong bunny-hops, wall-run and extra coyote time." },
+        new Spec { id = "Acrobat", assetName = "MovementConfig_Acrobat", description = "Mobility focused: long slides, strong bunny-hops, wall bounce and extra coyote time." },
         new Spec { id = "Marksman", assetName = "MovementConfig_Marksman", description = "Deliberate: slower sprint and slide, less air aggression." }
     };
 

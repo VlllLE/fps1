@@ -119,7 +119,6 @@ public readonly struct MovementStatSheet
     public readonly float DiveSpeed;
     public readonly float WallBounceForce;
     public readonly bool WallBounce;
-    public readonly bool WallRun;
     public readonly bool Mantle;
 
     public MovementStatSheet(MovementConfig config, float classMultiplier = 1f)
@@ -144,7 +143,6 @@ public readonly struct MovementStatSheet
         DiveSpeed = config.diveForwardSpeed;
         WallBounceForce = config.wallBounceForce;
         WallBounce = config.enableWallBounce;
-        WallRun = config.enableWallRun;
         Mantle = config.enableMantle;
     }
 }

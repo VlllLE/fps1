@@ -239,7 +239,6 @@ public class MovementSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
         GUILayout.Space(6f);
         GUILayout.BeginHorizontal();
-        DrawTrait("Wall run", stats.WallRun);
         DrawTrait("Wall bounce", stats.WallBounce);
         DrawTrait("Mantle", stats.Mantle);
         GUILayout.FlexibleSpace();

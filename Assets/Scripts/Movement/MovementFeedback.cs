@@ -47,7 +47,6 @@ public class MovementFeedback : MonoBehaviour
 
     [Header("Camera Tilt")]
     [SerializeField] private float slideRollDegrees = 4f;
-    [SerializeField] private float wallRunRollDegrees = 8f;
     [SerializeField] private float sprintStrafeRollDegrees = 2f;
     [SerializeField] private float tiltLerpSpeed = 10f;
     [SerializeField] private float wallBounceKickDegrees = 6f;
@@ -256,10 +255,6 @@ public class MovementFeedback : MonoBehaviour
             // Slight bank opposite to horizontal velocity for speed feel
             Vector3 lateral = transform.InverseTransformDirection(movement.Velocity);
             targetRoll = Mathf.Clamp(-lateral.x * 0.35f, -1f, 1f) * slideRollDegrees;
-        }
-        else if (state == MovementController.MovementState.WallRunning)
-        {
-            targetRoll = -movement.WallRunSide * wallRunRollDegrees;
         }
         else if (state == MovementController.MovementState.Sprinting)
         {

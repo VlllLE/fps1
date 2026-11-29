@@ -78,7 +78,6 @@ public class MovementSelectionTests
         Assert.That(smg.EffectiveBhopCap, Is.EqualTo(scout.bhopMaxSpeed * 1.08f).Within(1e-4f));
         Assert.That(smg.JumpHeight, Is.EqualTo(plain.JumpHeight), "jump height is not a speed, the class multiplier must not touch it");
         Assert.That(smg.AirControl, Is.EqualTo(plain.AirControl));
-        Assert.That(smg.WallRun, Is.True);
         Assert.That(smg.ClassMultiplier, Is.EqualTo(1.08f));
     }
 
@@ -106,8 +105,8 @@ public class MovementSelectionTests
         Assert.That(acrobat.SlideDuration, Is.GreaterThan(def.SlideDuration));
         Assert.That(acrobat.BhopCap, Is.GreaterThan(def.BhopCap));
         Assert.That(scout.AirControl, Is.GreaterThan(heavy.AirControl));
-        Assert.That(def.WallRun, Is.False);
-        Assert.That(scout.WallRun && acrobat.WallRun, Is.True);
+        Assert.That(acrobat.WallBounce, Is.True, "the Acrobat keeps wall bounce");
+        Assert.That(acrobat.Mantle, Is.True, "the Acrobat keeps mantling");
     }
 
     [Test]

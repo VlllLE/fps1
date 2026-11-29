@@ -78,7 +78,6 @@ public class MovementTests
         Assert.That(config.diveRecoveryTime, Is.GreaterThanOrEqualTo(0f));
         Assert.That(config.diveCooldown, Is.GreaterThanOrEqualTo(0f));
         Assert.That(config.wallBounceCooldown, Is.GreaterThanOrEqualTo(0f));
-        Assert.That(config.maxWallRunTime, Is.GreaterThan(0f));
         Assert.That(config.mantleDuration, Is.GreaterThan(0f));
     }
 
@@ -93,7 +92,6 @@ public class MovementTests
             "Airborne",
             "Diving",
             "DiveRecovery",
-            "WallRunning",
             "Mantling"
         };
         string[] actual = Enum.GetNames(typeof(MovementController.MovementState));
@@ -106,6 +104,31 @@ public class MovementTests
                 .Distinct()
                 .Count(),
             Is.EqualTo(expected.Length));
+    }
+
+    [Test]
+    public void WallRun_IsGone_FromTheStateMachineConfigAndStatSheet()
+    {
+        Assert.That(Enum.GetNames(typeof(MovementController.MovementState)), Does.Not.Contain("WallRunning"));
+        Assert.That(typeof(MovementController).GetProperty("WallRunSide"), Is.Null);
+        Assert.That(typeof(MovementStatSheet).GetField("WallRun"), Is.Null);
+
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance
+            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        foreach (System.Reflection.FieldInfo field in typeof(MovementConfig).GetFields(all))
+            Assert.That(field.Name.ToLowerInvariant(), Does.Not.Contain("wallrun"), field.Name);
+    }
+
+    [Test]
+    public void WallRun_IsGone_FromEveryShippedMovementProfile()
+    {
+        string[] guids = UnityEditor.AssetDatabase.FindAssets("t:MovementConfig");
+        Assert.That(guids.Length, Is.GreaterThanOrEqualTo(5));
+        foreach (string guid in guids)
+        {
+            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+            Assert.That(System.IO.File.ReadAllText(path).ToLowerInvariant(), Does.Not.Contain("wallrun"), path);
+        }
     }
 
     [Test]
