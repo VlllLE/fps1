@@ -83,6 +83,35 @@ namespace FpsTactical
             }
         }
 
+        /// <summary>One-line call to action shown while class select is open, so starting the round is never a guess.</summary>
+        public static string StartHint(float remaining)
+        {
+            return "CLICK READY OR PRESS ENTER TO START  -  AUTO-START IN " + Clock(remaining);
+        }
+
+        public static string ReadyButtonLabel(float remaining)
+        {
+            return "READY - START ROUND   [ENTER]   " + Clock(remaining);
+        }
+
+        /// <summary>Spawned-bots state of the match: how many combatants are in the world next to the player.</summary>
+        public static string BotsLine(int spawned, int expected)
+        {
+            if (spawned <= 0)
+                return "NO BOTS SPAWNED";
+            if (spawned < expected)
+                return "BOTS SPAWNED: " + spawned + " OF " + expected;
+            return "BOTS SPAWNED: " + spawned + " READY";
+        }
+
+        /// <summary>Pre-match status: the bots are being spawned, or the reason the match could not start.</summary>
+        public static string PreMatchLine(bool failed, string failure, float waited)
+        {
+            if (failed)
+                return "TACTICAL MATCH NOT STARTED: " + (string.IsNullOrEmpty(failure) ? "unknown reason" : failure);
+            return "PREPARING MATCH - SPAWNING BOTS... " + Mathf.FloorToInt(Mathf.Max(0f, waited)) + "s";
+        }
+
         public static string RoundTitle(bool won)
         {
             return won ? "ROUND WON" : "ROUND LOST";

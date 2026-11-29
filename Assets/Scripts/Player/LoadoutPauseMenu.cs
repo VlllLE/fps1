@@ -45,6 +45,17 @@ public class LoadoutPauseMenu : MonoBehaviour
     /// </summary>
     public static bool KeepCursorFree { get; set; }
 
+    /// <summary>
+    /// When set (the tactical class select is open) the menu shows a green button that runs it and closes the menu, so the
+    /// round can be started from the Escape menu as well.
+    /// </summary>
+    public static System.Action ReadyAction { get; set; }
+
+    public static string ReadyLabel { get; set; }
+
+    /// <summary>True while an Escape menu is open (other overlays keep out of its way).</summary>
+    public static bool AnyMenuOpen { get; private set; }
+
     /// <summary>The panel rectangle in virtual (scaled) GUI units for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>.</summary>
     public static Rect PanelRect(float vw, float vh, bool wide)
     {
@@ -109,10 +120,19 @@ public class LoadoutPauseMenu : MonoBehaviour
         SetOpen(true);
     }
 
+    /// <summary>Runs <see cref="ReadyAction"/> (if any) after closing the menu: what the green READY button does.</summary>
+    public void PressReady()
+    {
+        System.Action ready = ReadyAction;
+        SetOpen(false);
+        ready?.Invoke();
+    }
+
     public void SetOpen(bool value)
     {
         bool wasOpen = open;
         open = value;
+        AnyMenuOpen = value;
 
         bool free = open || KeepCursorFree;
         if (firstPersonCamera != null)
@@ -231,7 +251,7 @@ public class LoadoutPauseMenu : MonoBehaviour
             pendingTab = (int)ToolbarOrder[picked];
         GUILayout.Space(8f);
 
-        float footerH = 74f;
+        float footerH = ReadyAction != null ? 120f : 74f;
         float contentH = Mathf.Max(120f, innerH - footerH - 60f);
         if (tab == MenuTab.Map)
         {
@@ -254,6 +274,16 @@ public class LoadoutPauseMenu : MonoBehaviour
 
         GUILayout.FlexibleSpace();
         GUILayout.Label($"Movement: Shift+W then C = slide · hold Space = bhop · hold C = crouch · {loadoutHotkey} = loadout · {movementHotkey} = movement", labelStyle);
+        if (ReadyAction != null)
+        {
+            Color previousBackground = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0.35f, 0.95f, 0.45f);
+            if (GUILayout.Button(string.IsNullOrEmpty(ReadyLabel) ? "READY - START ROUND" : ReadyLabel, buttonStyle, GUILayout.Height(40f)))
+                PressReady();
+
+            GUI.backgroundColor = previousBackground;
+        }
+
         if (GUILayout.Button("Resume (Esc)", buttonStyle, GUILayout.Height(34f)))
             SetOpen(false);
         GUILayout.EndArea();
@@ -372,6 +402,7 @@ public class LoadoutPauseMenu : MonoBehaviour
 
     private void OnDestroy()
     {
+        AnyMenuOpen = false;
         if (pauseTimeScale && Time.timeScale == 0f)
             Time.timeScale = previousTimeScale > 0f ? previousTimeScale : 1f;
     }
