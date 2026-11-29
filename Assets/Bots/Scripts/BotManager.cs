@@ -105,21 +105,7 @@ public sealed class BotManager : MonoBehaviour
     /// </summary>
     public static bool IsRunningUnderTestRunner()
     {
-        if (GameObject.Find("Code-based tests runner") != null)
-            return true;
-
-        Scene active = SceneManager.GetActiveScene();
-        if (active.IsValid() && active.name != null && active.name.StartsWith("InitTestScene", StringComparison.Ordinal))
-            return true;
-
-        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            Type runner = assembly.GetType("UnityEngine.TestTools.TestRunner.PlaymodeTestsController", false);
-            if (runner != null && FindObjectsByType(runner, FindObjectsSortMode.None).Length > 0)
-                return true;
-        }
-
-        return false;
+        return TestRunnerGuard.Current() == TestRunnerState.Active;
     }
 
     /// <summary>Creates the manager for the current scene. Tests call this directly; the bootstrap calls it for real maps.</summary>

@@ -52,7 +52,27 @@ namespace FpsTactical
             BotManager manager = BotManager.Create();
             manager.AutoSpawnCount = 0;
             manager.KeysEnabled = false;
-            TacticalMatch.Create();
+            var rules = new TacticalRules();
+            rules.freezeSeconds = ParseFreezeSeconds(Environment.GetEnvironmentVariable(FreezeEnvironmentVariable), rules.freezeSeconds);
+            TacticalMatch.Create(rules);
+        }
+
+        /// <summary>
+        /// Seconds of class select before the round starts by itself when the player does not press READY. Set
+        /// <c>FPS_TACTICAL_FREEZE</c> to change it (3 to 300).
+        /// </summary>
+        public const string FreezeEnvironmentVariable = "FPS_TACTICAL_FREEZE";
+
+        public const float MinFreezeSeconds = 3f;
+        public const float MaxFreezeSeconds = 300f;
+
+        public static float ParseFreezeSeconds(string value, float fallback)
+        {
+            if (string.IsNullOrWhiteSpace(value)
+                || !float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds)
+                || float.IsNaN(seconds))
+                return fallback;
+            return Mathf.Clamp(seconds, MinFreezeSeconds, MaxFreezeSeconds);
         }
     }
 }

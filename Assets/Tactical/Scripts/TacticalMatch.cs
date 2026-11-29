@@ -50,6 +50,39 @@ namespace FpsTactical
         public TacticalRules Rules { get; private set; } = new TacticalRules();
         public TacticalMatchModel Model { get; private set; }
         public bool IsRunning => started && Model != null;
+
+        /// <summary>Longest wait for the bot manager and its navigation before the match begins anyway.</summary>
+        public float BotWaitSeconds { get; set; } = 20f;
+
+        /// <summary>True from creation until the match has begun or failed to begin.</summary>
+        public bool WaitingForBots { get; private set; }
+
+        public float WaitedForBots { get; private set; }
+
+        /// <summary>Why <see cref="Begin"/> returned false (no plant zone, no spawns...), or null.</summary>
+        public string StartFailure { get; private set; }
+
+        /// <summary>Bots currently placed in the world for both squads.</summary>
+        public int SpawnedBotCount
+        {
+            get
+            {
+                int count = 0;
+                for (int squad = 0; squad < 2; squad++)
+                {
+                    for (int i = 0; i < squadBots[squad].Count; i++)
+                    {
+                        if (squadBots[squad][i] != null)
+                            count++;
+                    }
+                }
+
+                return count;
+            }
+        }
+
+        /// <summary>Bots the rules ask for: every player slot except the human's.</summary>
+        public int ExpectedBotCount => Rules.playersPerSide * 2 - (player != null ? 1 : 0);
         public PlayerHealth Player => player;
         public IReadOnlyList<ITacticalZone> PlantZones => plantZones;
         public IReadOnlyList<Vector3> Waypoints => waypoints;
@@ -130,18 +163,47 @@ namespace FpsTactical
             if (Instance != this || !AutoStart)
                 yield break;
 
-            float waited = 0f;
-            while (waited < 20f)
+            WaitingForBots = true;
+            WaitedForBots = 0f;
+            while (WaitedForBots < BotWaitSeconds)
             {
                 BotManager manager = BotManager.Instance;
                 if (manager != null && manager.IsReady && BotNavigation.IsReady)
                     break;
-                waited += Time.unscaledDeltaTime;
+                WaitedForBots += Time.unscaledDeltaTime;
                 yield return null;
             }
 
-            if (!started)
-                Begin();
+            if (!started && !Begin())
+                Debug.LogWarning("TacticalMatch: the match could not start: " + StartFailure);
+            WaitingForBots = false;
+        }
+
+        private void OnGUI()
+        {
+            if (started || !ShowHud || (!WaitingForBots && string.IsNullOrEmpty(StartFailure)))
+                return;
+
+            float scale = GuiScale.Resolve(Screen.width, Screen.height);
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = GuiScale.Matrix(scale);
+            try
+            {
+                float vw = Screen.width / scale;
+                float w = Mathf.Min(vw - 16f, 560f);
+                var rect = new Rect((vw - w) * 0.5f, 26f, w, 30f);
+                bool failed = !string.IsNullOrEmpty(StartFailure);
+                var style = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                style.normal.textColor = failed ? new Color(1f, 0.45f, 0.4f) : new Color(1f, 0.85f, 0.25f);
+                GUI.color = new Color(0.03f, 0.04f, 0.06f, 0.85f);
+                GUI.DrawTexture(rect, Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUI.Label(rect, TacticalHudText.PreMatchLine(failed, StartFailure, WaitedForBots), style);
+            }
+            finally
+            {
+                GUI.matrix = previous;
+            }
         }
 
         private void OnDestroy()
@@ -169,6 +231,7 @@ namespace FpsTactical
             botManager = BotManager.Instance != null ? BotManager.Instance : BotManager.Create();
             if (!CollectLayout())
                 return false;
+            StartFailure = null;
 
             botManager.KeysEnabled = false;
             botManager.AutoSpawnCount = 0;
@@ -228,7 +291,10 @@ namespace FpsTactical
 
             plantZones.Sort((a, b) => string.CompareOrdinal(a.ZoneSite, b.ZoneSite));
             if (plantZones.Count == 0)
+            {
+                StartFailure = "this map has no bomb sites";
                 return false;
+            }
 
             GameObject[] spawns = GameObject.FindGameObjectsWithTag("Respawn");
             for (int i = 0; i < spawns.Length; i++)
@@ -241,7 +307,10 @@ namespace FpsTactical
             }
 
             if (attackerSpawns.Count == 0 || defenderSpawns.Count == 0)
+            {
+                StartFailure = "no attacker or defender spawn points";
                 return false;
+            }
 
             for (int i = 0; i < BotWaypoint.All.Count; i++)
             {

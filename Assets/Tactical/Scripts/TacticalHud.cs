@@ -14,6 +14,7 @@ namespace FpsTactical
         private const float BarHeight = 46f;
         private const float TopY = 26f;
         private const float KillFeedSeconds = 7f;
+        public const float ReadyButtonHeight = 54f;
 
         private static readonly Color Panel = new Color(0.03f, 0.04f, 0.06f, 0.78f);
         private static readonly Color Gold = new Color(1f, 0.85f, 0.25f);
@@ -72,6 +73,8 @@ namespace FpsTactical
 
             SetClassSelectActive(false);
             LoadoutPauseMenu.KeepCursorFree = false;
+            LoadoutPauseMenu.ReadyAction = null;
+            LoadoutPauseMenu.ReadyLabel = null;
         }
 
         /// <summary>The player pressed READY, or the page asked to continue: skips the rest of freeze time.</summary>
@@ -143,6 +146,8 @@ namespace FpsTactical
             bool open = IsClassSelectOpen;
             SetClassSelectActive(open);
             LoadoutPauseMenu.KeepCursorFree = open;
+            LoadoutPauseMenu.ReadyAction = open ? (System.Action)Ready : null;
+            LoadoutPauseMenu.ReadyLabel = open ? TacticalHudText.ReadyButtonLabel(match.Model.PhaseRemaining) : null;
             if (open && !PauseMenuOpen() && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
                 Ready();
         }
@@ -182,6 +187,8 @@ namespace FpsTactical
                 LoadoutMenuPages.ReleaseView(shownPage);
             shownPage = null;
             LoadoutPauseMenu.KeepCursorFree = false;
+            LoadoutPauseMenu.ReadyAction = null;
+            LoadoutPauseMenu.ReadyLabel = null;
 
             if (PauseMenuOpen())
                 return;
@@ -271,6 +278,8 @@ namespace FpsTactical
                     DrawSpectatorBar();
                     if (!IsClassSelectOpen)
                         DrawBanner();
+                    else
+                        DrawStartChip();
                     if (ScoreboardVisible)
                         DrawScoreboard();
                 }
@@ -596,10 +605,22 @@ namespace FpsTactical
 
         #region Class select
 
+        /// <summary>Always-visible call to action under the top bar while class select is open (the Escape menu has its own READY button).</summary>
+        private void DrawStartChip()
+        {
+            if (LoadoutPauseMenu.AnyMenuOpen)
+                return;
+            float w = Mathf.Min(vw - 12f, 520f);
+            Rect rect = new Rect((vw - w) * 0.5f, TopY + BarHeight + 4f, w, 22f);
+            Fill(rect, new Color(0.05f, 0.3f, 0.1f, 0.92f));
+            Fill(new Rect(rect.x, rect.y, 3f, rect.height), Good);
+            Label(rect, TacticalHudText.StartHint(match.Model.PhaseRemaining), 12, TextAnchor.MiddleCenter, Color.white);
+        }
+
         private void DrawClassSelect()
         {
             ILoadoutMenuPage page = shownPage ?? LoadoutMenuPages.Primary;
-            float top = TopY + BarHeight + 10f;
+            float top = TopY + BarHeight + 30f;
             float w = Mathf.Min(vw - 12f, 780f);
             float h = Mathf.Max(220f, vh - top - 12f);
             Rect panel = new Rect((vw - w) * 0.5f, top, w, h);
@@ -619,11 +640,15 @@ namespace FpsTactical
             GUILayout.Label("CHOOSE YOUR CLASS", title, GUILayout.Height(28f));
             string role = "ROUND " + match.Model.RoundNumber + "  -  YOU " + (match.PlayerSide == CombatTeam.Attackers ? "ATTACK" : "DEFEND")
                 + ". " + TacticalHudText.RoleHint(match.PlayerSide) + ".";
-            GUILayout.Label(role + " Pick your loadout, then click READY or press Enter; the round starts when the timer ends.", hint);
+            GUILayout.Label(role + " Pick your loadout, then click READY or press Enter. If you do nothing the round starts by itself when the timer ends.", hint);
+            int spawned = match.SpawnedBotCount;
+            GUIStyle botsStyle = new GUIStyle(hint) { fontStyle = FontStyle.Bold };
+            botsStyle.normal.textColor = spawned > 0 ? Good : Bad;
+            GUILayout.Label(TacticalHudText.BotsLine(spawned, match.ExpectedBotCount), botsStyle);
             GUILayout.Space(4f);
 
-            float footer = 52f;
-            float contentH = Mathf.Max(100f, innerH - 28f - 34f - footer - 14f);
+            float footer = 66f;
+            float contentH = Mathf.Max(100f, innerH - 28f - 50f - 20f - footer - 14f);
             GUILayout.BeginVertical(GUILayout.Height(contentH));
             if (page != null)
                 page.DrawPage(innerW, contentH);
@@ -632,9 +657,12 @@ namespace FpsTactical
             GUILayout.EndVertical();
 
             GUILayout.FlexibleSpace();
-            string ready = "READY   " + TacticalHudText.Clock(match.Model.PhaseRemaining);
-            if (GUILayout.Button(ready, button, GUILayout.Height(44f)))
+            string ready = TacticalHudText.ReadyButtonLabel(match.Model.PhaseRemaining);
+            Color previousBackground = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0.35f, 0.95f, 0.45f);
+            if (GUILayout.Button(ready, button, GUILayout.Height(ReadyButtonHeight)))
                 Ready();
+            GUI.backgroundColor = previousBackground;
             GUILayout.EndArea();
         }
 
