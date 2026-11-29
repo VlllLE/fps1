@@ -25,6 +25,9 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     private BotBrain brain;
     private BotAimModel aim;
     private BotGun gun;
+    private BotGun primaryGun;
+    private BotGun secondaryGun;
+    private float weaponReadyAt;
     private System.Random rng;
     private HumanoidBody body;
     private Transform eye;
@@ -179,6 +182,13 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     public BotBrain Brain => brain;
     public BotAimModel Aim => aim;
     public BotGun Gun => gun;
+
+    /// <summary>Class, weapons and look this bot was dealt (null for bots created without one).</summary>
+    public BotLoadout Loadout { get; private set; }
+
+    public BotGun PrimaryGun => primaryGun;
+    public BotGun SecondaryGun => secondaryGun;
+    public bool UsingSecondary => secondaryGun != null && gun == secondaryGun;
     public BotSettings Settings => settings;
     public HumanoidBody Body => body;
     public float Health => health;
@@ -241,7 +251,8 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         BotSettings settings,
         WeaponConfig weapon,
         Color tint,
-        int seed)
+        int seed,
+        BotLoadout loadout = null)
     {
         if (settings == null)
             throw new ArgumentNullException(nameof(settings));
@@ -263,13 +274,14 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
             useFeetOffset = true,
             createHitboxes = true,
             armPose = HumanoidArmPose.Relaxed,
-            look = CharacterLooks.ForBot(weapon, seed),
+            look = loadout != null && !string.IsNullOrEmpty(loadout.Look) ? loadout.Look : CharacterLooks.ForBot(weapon, seed),
             lookTint = 0.3f
         };
         HumanoidBody humanoid = HumanoidBody.AddTo(go, bodySettings);
 
         var bot = go.AddComponent<BotController>();
         bot.Initialize(humanoid, settings, weapon, seed);
+        bot.AttachLoadout(loadout);
         return bot;
     }
 
@@ -286,6 +298,7 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         peekTimer = new BotPeekTimer(settings, rng);
         peekHideRoll = peekTimer.RollHideTime();
         gun = new BotGun(weapon, settings, rng);
+        primaryGun = gun;
         health = settings.maxHealth;
         spawnPoint = transform.position;
         spawnRotation = transform.rotation;
@@ -302,6 +315,13 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         EquipBodyWeapon(weapon);
         brain.StateChanged += OnStateChanged;
         UpdateArmPose();
+    }
+
+    private void AttachLoadout(BotLoadout loadout)
+    {
+        Loadout = loadout;
+        if (loadout != null && loadout.Secondary != null && loadout.Secondary != primaryGun.Config)
+            secondaryGun = new BotGun(loadout.Secondary, settings, rng);
     }
 
     private void OnEnable()
@@ -343,7 +363,10 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
             return;
         }
 
-        gun.Tick(now, dt);
+        primaryGun.Tick(now, dt);
+        if (secondaryGun != null)
+            secondaryGun.Tick(now, dt);
+        UpdateWeaponChoice(now);
 
         peekTimer.Tick(dt, brain.State == BotState.Attack && seesCurrentTarget);
         BotSenses senses = GatherSenses();
@@ -356,6 +379,9 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
 
         if (gun.NeedsReload && brain.State != BotState.Attack)
             gun.TryStartReload(now);
+        BotGun holstered = UsingSecondary ? primaryGun : secondaryGun;
+        if (holstered != null && holstered.NeedsReload)
+            holstered.TryStartReload(now);
 
         UpdateCoverSearch(dt, senses);
         Act(dt, now, senses);
@@ -565,7 +591,7 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         FaceToward(facing, dt);
 
         bool fired = false;
-        if (brain.State == BotState.Attack && sees && brain.CanFire && aim.TrackingError <= 12f && !gun.IsReloading)
+        if (brain.State == BotState.Attack && sees && brain.CanFire && aim.TrackingError <= 12f && !gun.IsReloading && now >= weaponReadyAt)
             fired = TryShoot(now, target);
 
         if (fireWatchdog.Update(dt, brain.State == BotState.Attack && !fired && !gun.IsReloading))
@@ -1079,6 +1105,28 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         }
     }
 
+    private void UpdateWeaponChoice(float now)
+    {
+        if (secondaryGun == null || now < weaponReadyAt)
+            return;
+
+        bool hasTarget = currentTarget != null && !currentTarget.IsDead && seesCurrentTarget;
+        float distance = hasTarget ? Vector3.Distance(transform.position, currentTarget.TargetTransform.position) : float.MaxValue;
+        bool wantSecondary = BotLoadouts.ShouldUseSecondary(
+            UsingSecondary,
+            !primaryGun.IsReloading && !primaryGun.IsEmpty,
+            !secondaryGun.IsReloading && !secondaryGun.IsEmpty,
+            BotLoadouts.IsLongRange(primaryGun.Config),
+            hasTarget,
+            distance);
+        if (wantSecondary == UsingSecondary)
+            return;
+
+        gun = wantSecondary ? secondaryGun : primaryGun;
+        weaponReadyAt = now + BotLoadouts.SwapTime;
+        EquipBodyWeapon(gun.Config);
+    }
+
     private void EquipBodyWeapon(WeaponConfig weapon)
     {
         if (body != null)
@@ -1285,7 +1333,16 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         spawnPoint = transform.position;
         spawnRotation = transform.rotation;
         health = settings.maxHealth;
-        gun.Refill();
+        primaryGun.Refill();
+        if (secondaryGun != null)
+            secondaryGun.Refill();
+        if (gun != primaryGun)
+        {
+            gun = primaryGun;
+            EquipBodyWeapon(gun.Config);
+        }
+
+        weaponReadyAt = 0f;
         aim.SnapTo(transform.forward);
         aim.ResetTracking();
         aim.ClearFlinch();
