@@ -193,6 +193,53 @@ public sealed partial class HumanoidAnimator
         return holdWrist[index] + holdHand[index] * new Vector3(0f, -PalmOffset, 0f);
     }
 
+    private float fingerCurlLeft = RelaxedFingerCurl;
+    private float fingerCurlRight = RelaxedFingerCurl;
+
+    /// <summary>Slightly closed hand a relaxed arm hangs with.</summary>
+    public const float RelaxedFingerCurl = 0.30f;
+
+    /// <summary>How far the fingers of a hand are closed (0 = flat, 1 = full fist): wrapped round the grip, cupped under the handguard, loose at the side.</summary>
+    public float GetFingerCurl(bool right)
+    {
+        return right ? fingerCurlRight : fingerCurlLeft;
+    }
+
+    private float GripCurl(bool right)
+    {
+        if (profile == null)
+            return RelaxedFingerCurl;
+        switch (profile.category)
+        {
+            case HoldCategory.Melee:
+                return 1f;
+            case HoldCategory.Pistol:
+                return 0.92f;
+            case HoldCategory.Shotgun:
+                return right ? 0.88f : 0.72f;
+            case HoldCategory.Lmg:
+                return right ? 0.88f : 0.70f;
+            default:
+                return right ? 0.88f : 0.64f;
+        }
+    }
+
+    private void TickFingers(float dt)
+    {
+        float relaxed = RelaxedFingerCurl + 0.18f * runWeight * moveWeight;
+        float left = relaxed;
+        float right = relaxed;
+        if (HoldActive)
+        {
+            float leftGrip = reloading ? 0.5f : GripCurl(false);
+            left = Mathf.Lerp(relaxed, leftGrip, holdArmWeight[LeftIndex]);
+            right = Mathf.Lerp(relaxed, GripCurl(true), holdArmWeight[RightIndex]);
+        }
+
+        fingerCurlLeft = Approach(fingerCurlLeft, left, dt, 14f);
+        fingerCurlRight = Approach(fingerCurlRight, right, dt, 14f);
+    }
+
     /// <summary>Weight with which the given hand follows the weapon (0 for a free support hand).</summary>
     public float GetHandHoldWeight(bool right)
     {
@@ -318,6 +365,26 @@ public sealed partial class HumanoidAnimator
         return t1 <= t0 ? (t >= t1 ? 1f : 0f) : Ease((t - t0) / (t1 - t0));
     }
 
+    /// <summary>Breathing and footfall motion of the held weapon in chest space; calmer while aiming down sights.</summary>
+    private void HoldSway(float aimWeight, out Vector3 offset, out float rollDegrees, out float pitchDegrees)
+    {
+        float idle = 1f - moveWeight * 0.85f;
+        float run = runWeight * moveWeight;
+        float walk = moveWeight * (1f - runWeight);
+        float steady = Mathf.Lerp(1f, 0.35f, aimWeight);
+        float gait = phase * TwoPi;
+
+        offset = new Vector3(
+            0.0035f * Mathf.Sin(idleTime * TwoPi * 0.13f) * idle * steady,
+            0.0045f * Mathf.Sin(idleTime * TwoPi * 0.22f) * idle * steady,
+            0f);
+        offset.y += (0.012f * run + 0.004f * walk) * Mathf.Cos(2f * gait) * steady;
+        offset.x += (0.014f * run + 0.005f * walk) * Mathf.Sin(gait) * steady;
+        rollDegrees = 2.8f * run * Mathf.Sin(gait) * steady;
+        pitchDegrees = (1.4f * run + 0.5f * walk) * Mathf.Cos(2f * gait) * steady
+            + 0.35f * Mathf.Sin(idleTime * TwoPi * 0.22f) * idle * steady;
+    }
+
     private void ComputeHold()
     {
         holdArmWeight[LeftIndex] = 0f;
@@ -331,9 +398,11 @@ public sealed partial class HumanoidAnimator
         Vector3 chestPosition = worldPos[(int)HumanoidBone.Chest];
         HoldStancePose pose = profile.Evaluate(stanceT);
 
-        float pitch = pose.pitchBase + lookPitch * pose.pitchLook - 7.5f * recoil;
-        gunRotation = Quaternion.Euler(pitch, aimYaw + pose.yawOffset, 0f);
-        Vector3 reference = chestPosition + chestRotation * pose.anchor;
+        float aimSteady = Mathf.Clamp01(stanceT - 1f);
+        HoldSway(aimSteady, out Vector3 sway, out float swayRoll, out float swayPitch);
+        float pitch = pose.pitchBase + lookPitch * pose.pitchLook - 7.5f * recoil + swayPitch;
+        gunRotation = Quaternion.Euler(pitch, aimYaw + pose.yawOffset, swayRoll);
+        Vector3 reference = chestPosition + chestRotation * (pose.anchor + sway);
         reference += gunRotation * new Vector3(0f, 0.008f * recoil, -0.065f * recoil);
         if (SwingActive)
         {

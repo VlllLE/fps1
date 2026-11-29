@@ -174,6 +174,7 @@ public sealed partial class HumanoidAnimator
         flinchRoll *= decay;
 
         Evaluate();
+        TickFingers(dt);
     }
 
     private static float Approach(float current, float target, float dt, float rate)
@@ -191,12 +192,12 @@ public sealed partial class HumanoidAnimator
         float crouch = crouchWeight;
         float twist = Mathf.Lerp(3f, 7f, runWeight) * moveWeight * Mathf.Sin(gaitAngle);
 
-        float hipsPitch = (Mathf.Lerp(0f, 9f, runWeight) * moveWeight + 7f * crouch) * 0.5f;
+        float hipsPitch = (Mathf.Lerp(0f, 13f, runWeight) * moveWeight + 7f * crouch) * 0.5f;
         hipsPitch = Mathf.Lerp(hipsPitch, -24f, slideWeight);
         hipsPitch = Mathf.Lerp(hipsPitch, 6f, airWeight);
         hipsPitch = Mathf.Lerp(hipsPitch, 78f, diveWeight);
         float hipsYaw = twist * (1f - slideWeight) * (1f - diveWeight);
-        float hipsRoll = sway * 0.8f * idleWeight;
+        float hipsRoll = sway * 0.8f * idleWeight + 2.6f * runWeight * moveWeight * Mathf.Sin(gaitAngle);
 
         float bob = Mathf.Lerp(0.02f, 0.045f, runWeight) * moveWeight * (0.5f + 0.5f * Mathf.Cos(2f * gaitAngle));
         float hipsY = -bob - CrouchHipsDrop * crouch + 0.004f * breathe * idleWeight;
@@ -205,13 +206,14 @@ public sealed partial class HumanoidAnimator
         hipsY = Mathf.Lerp(hipsY, -0.10f, diveWeight);
         HipsOffset = new Vector3(0.012f * sway * idleWeight, hipsY, 0f);
 
-        float spinePitch = 7f * crouch + 0.6f * breathe;
-        float chestPitch = 0.9f * breathe + flinchPitch;
+        float spinePitch = 7f * crouch + 0.9f * breathe + 2.5f * runWeight * moveWeight;
+        float chestPitch = 1.5f * breathe + flinchPitch;
         float leanSum = hipsPitch + 7f * crouch;
 
         localRot[(int)HumanoidBone.Hips] = Quaternion.Euler(hipsPitch, hipsYaw, hipsRoll);
+        float chestRoll = flinchRoll - 1.8f * runWeight * moveWeight * Mathf.Sin(gaitAngle);
         localRot[(int)HumanoidBone.Spine] = Quaternion.Euler(spinePitch, -hipsYaw * 0.9f, 0f);
-        localRot[(int)HumanoidBone.Chest] = Quaternion.Euler(chestPitch + lookPitch * 0.2f, -hipsYaw * 0.5f, flinchRoll);
+        localRot[(int)HumanoidBone.Chest] = Quaternion.Euler(chestPitch + lookPitch * 0.2f, -hipsYaw * 0.5f, chestRoll);
         localRot[(int)HumanoidBone.Neck] = Quaternion.Euler(lookPitch * 0.25f - 0.25f * leanSum, 0f, 0f);
         localRot[(int)HumanoidBone.Head] = Quaternion.Euler(lookPitch * 0.4f - 0.35f * leanSum, 0f, 0f);
         localRot[(int)HumanoidBone.ShoulderL] = Quaternion.identity;
@@ -245,15 +247,16 @@ public sealed partial class HumanoidAnimator
         float s = Mathf.Sin(legPhase * TwoPi);
         float c = Mathf.Cos(legPhase * TwoPi);
         float amplitude = Mathf.Lerp(0.16f, 0.34f, runWeight) * moveWeight;
+        float stagger = readyWeight * (1f - moveWeight) * (1f - slideWeight) * (1f - airWeight) * (1f - diveWeight);
         float lift = Mathf.Lerp(0.07f, 0.20f, runWeight) * moveWeight * Mathf.Max(0f, s);
         float along = -amplitude * c;
 
         float stance = HumanoidProportions.HipHalfWidth + 0.04f;
         Vector3 ground = new Vector3(
-            side * stance + moveDirX * along,
+            side * (stance + 0.02f * stagger) + moveDirX * along,
             HumanoidProportions.AnkleY + lift,
-            moveDirZ * along - side * 0.05f * crouchWeight);
-        Quaternion groundRotation = Quaternion.Euler(Mathf.Min(lift * 80f, 28f), side * 6f, 0f);
+            moveDirZ * along - side * 0.05f * crouchWeight + stagger * (side < 0f ? 0.11f : -0.06f));
+        Quaternion groundRotation = Quaternion.Euler(Mathf.Min(lift * 80f, 28f), side * 6f + stagger * (side < 0f ? 4f : 14f), 0f);
 
         bool lead = side > 0f;
         Vector3 slide = lead ? new Vector3(0.12f, 0.22f, 0.58f) : new Vector3(-0.13f, 0.20f, -0.30f);
@@ -302,6 +305,10 @@ public sealed partial class HumanoidAnimator
             side * Mathf.Lerp(0.045f, 0.09f, runBlend),
             Mathf.Lerp(-0.50f, -0.34f, runBlend),
             swing);
+        float idleArm = (1f - moveWeight) * (1f - readyWeight);
+        relaxedRel.x += side * 0.012f * idleArm * (0.5f + 0.5f * breathe);
+        relaxedRel.z += 0.014f * idleArm * Mathf.Sin(idleTime * TwoPi * 0.11f + (side < 0f ? 0f : 1.3f));
+        relaxedRel.y += 0.006f * idleArm * breathe;
         Vector3 relaxed = shoulderLocal + relaxedRel;
 
         Vector3 ready = side > 0f ? new Vector3(0.10f, 0.04f, 0.42f) : new Vector3(-0.01f, 0.05f, 0.46f);
@@ -331,9 +338,29 @@ public sealed partial class HumanoidAnimator
 
         SolveLimb(upper, lower, HumanoidProportions.UpperArmLength, HumanoidProportions.ForearmLength,
             target, pole, rollReference, chestRotation * Vector3.up);
-        localRot[(int)hand] = holdArm > 1e-4f
-            ? Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(worldRot[(int)lower]) * HoldHandRotation(side), holdArm)
-            : Quaternion.identity;
+        if (holdArm > 1e-4f)
+        {
+            Quaternion handWorld = Quaternion.Slerp(worldRot[(int)lower], HoldHandRotation(side), holdArm);
+            ShareForearmTwist(lower, handWorld, ForearmTwistShare);
+            localRot[(int)hand] = Quaternion.Inverse(worldRot[(int)lower]) * handWorld;
+        }
+        else
+        {
+            localRot[(int)hand] = Quaternion.identity;
+        }
+    }
+
+    /// <summary>Fraction of the wrist roll a forearm takes over so the skin twists over the elbow and the wrist instead of pinching at the wrist alone.</summary>
+    public const float ForearmTwistShare = 0.5f;
+
+    /// <summary>Rolls the forearm about its own axis by a share of the roll the hand needs, leaving the elbow and wrist positions untouched.</summary>
+    private void ShareForearmTwist(HumanoidBone lower, Quaternion handWorld, float share)
+    {
+        Quaternion relative = Quaternion.Inverse(worldRot[(int)lower]) * handWorld;
+        float twist = 2f * Mathf.Atan2(relative.y, relative.w) * Mathf.Rad2Deg;
+        twist = Mathf.DeltaAngle(0f, twist);
+        localRot[(int)lower] = localRot[(int)lower] * Quaternion.AngleAxis(twist * share, Vector3.up);
+        UpdateWorld(lower);
     }
 
     private void SolveLimb(

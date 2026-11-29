@@ -22,6 +22,31 @@ public sealed class SoldierBuildResult
     public int triangleCount;
     public Bounds restBounds;
 
+    /// <summary>Renderers whose mesh carries the finger curl blend shapes (indices are -1 when the mesh has no vertices of that hand).</summary>
+    public readonly List<FingerCurlTarget> fingerCurl = new List<FingerCurlTarget>();
+
+    public struct FingerCurlTarget
+    {
+        public SkinnedMeshRenderer renderer;
+        public int leftShape;
+        public int rightShape;
+    }
+
+    /// <summary>Sets how far each hand is closed (0 = open, 1 = full fist).</summary>
+    public void SetFingerCurl(float left, float right)
+    {
+        for (int i = 0; i < fingerCurl.Count; i++)
+        {
+            FingerCurlTarget target = fingerCurl[i];
+            if (target.renderer == null)
+                continue;
+            if (target.leftShape >= 0)
+                target.renderer.SetBlendShapeWeight(target.leftShape, Mathf.Clamp01(left) * 100f);
+            if (target.rightShape >= 0)
+                target.renderer.SetBlendShapeWeight(target.rightShape, Mathf.Clamp01(right) * 100f);
+        }
+    }
+
     public void Destroy()
     {
         for (int i = 0; i < renderers.Count; i++)
@@ -37,6 +62,7 @@ public sealed class SoldierBuildResult
         }
 
         renderers.Clear();
+        fingerCurl.Clear();
         ownedObjects.Clear();
         soldierMaterials = null;
         lookMaterials = null;
@@ -213,6 +239,22 @@ public static class SoldierModelBinder
                     build.ownedObjects.Add(build.soldierMaterials[i]);
             }
 
+            HandFingerCurl.HandGeometry handL = default;
+            HandFingerCurl.HandGeometry handR = default;
+            if (!isArms)
+            {
+                var allPositions = new List<Vector3[]>(meshes.Count);
+                var allWeights = new List<BoneWeight[]>(meshes.Count);
+                for (int i = 0; i < meshes.Count; i++)
+                {
+                    allPositions.Add(meshes[i].positions);
+                    allWeights.Add(meshes[i].weights);
+                }
+
+                handL = HandFingerCurl.Analyse(allPositions, allWeights, HumanoidBone.HandL, RestWorldPosition(HumanoidBone.HandL));
+                handR = HandFingerCurl.Analyse(allPositions, allWeights, HumanoidBone.HandR, RestWorldPosition(HumanoidBone.HandR));
+            }
+
             Vector3 hipsRest = RestWorldPosition(HumanoidBone.Hips) * scale;
             Bounds total = new Bounds();
             bool hasBounds = false;
@@ -222,6 +264,13 @@ public static class SoldierModelBinder
                 Mesh mesh = CreateMesh(rest, skeletonIndex, bindPoses, scale);
                 build.ownedObjects.Add(mesh);
                 build.triangleCount += CountTriangles(rest);
+                int leftShape = -1;
+                int rightShape = -1;
+                if (!isArms)
+                {
+                    leftShape = HandFingerCurl.AddBlendShape(mesh, skeletonIndex[(int)HumanoidBone.HandL], RestWorldPosition(HumanoidBone.HandL) * scale, scale, handL, false);
+                    rightShape = HandFingerCurl.AddBlendShape(mesh, skeletonIndex[(int)HumanoidBone.HandR], RestWorldPosition(HumanoidBone.HandR) * scale, scale, handR, true);
+                }
 
                 Transform parent = isArms ? root : ResolveParent(rest.name, bones, root);
                 var go = new GameObject(rest.name);
@@ -257,6 +306,8 @@ public static class SoldierModelBinder
                 Vector3 rootRest = isArms ? RestWorldPosition(skeleton[0]) * scale : hipsRest;
                 smr.localBounds = new Bounds(meshBounds.center - rootRest, meshBounds.size + Vector3.one * (BoundsMargin * 2f * scale));
                 build.renderers.Add(smr);
+                if (leftShape >= 0 || rightShape >= 0)
+                    build.fingerCurl.Add(new SoldierBuildResult.FingerCurlTarget { renderer = smr, leftShape = leftShape, rightShape = rightShape });
 
                 if (!hasBounds)
                 {

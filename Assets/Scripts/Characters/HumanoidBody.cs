@@ -779,6 +779,9 @@ public sealed class HumanoidBody : MonoBehaviour
         Transform hips = bones[(int)HumanoidBone.Hips];
         if (hips != null)
             hips.localPosition = animator.GetLocalPosition(HumanoidBone.Hips) * builtScale;
+
+        if (soldierBuild != null)
+            soldierBuild.SetFingerCurl(animator.GetFingerCurl(false), animator.GetFingerCurl(true));
     }
 
     private HumanoidAnimationInput GatherInput(float dt)
