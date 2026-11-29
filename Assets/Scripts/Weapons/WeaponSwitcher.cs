@@ -178,7 +178,8 @@ public class WeaponSwitcher : MonoBehaviour
         if (Input.GetKeyDown(lastWeaponKey))
             SwitchToLastWeapon();
         
-        if (allowScrollSwitching)
+        WeaponController held = GetCurrentWeapon();
+        if (allowScrollSwitching && (held == null || !held.ConsumesScroll))
         {
             float scroll = Input.GetAxis("Mouse ScrollWheel");
             if (scroll != 0f)
