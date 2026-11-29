@@ -299,7 +299,8 @@ namespace FpsTactical
                 bot.Frozen = true;
                 squadBots[squad].Add(bot);
                 int number = i + 1 + (squad == PlayerSquad && player != null ? 1 : 0);
-                Stats.Add((squad == 0 ? "Alpha " : "Bravo ") + number, squad, false, bot);
+                bot.DisplayName = (squad == 0 ? "Alpha " : "Bravo ") + number;
+                Stats.Add(bot.DisplayName, squad, false, bot);
                 bot.Died += OnBotDied;
             }
         }

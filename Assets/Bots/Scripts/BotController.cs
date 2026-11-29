@@ -110,6 +110,9 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     /// <summary>Side the bot fights on; <see cref="CombatTeam.None"/> keeps the classic practice behaviour.</summary>
     public CombatTeam Team { get; set; }
 
+    /// <summary>Name shown on team markers; falls back to the object name when empty.</summary>
+    public string DisplayName { get; set; }
+
     /// <summary>Source id of the shooter whose hit last damaged this bot (valid while <see cref="HasLastAttacker"/>).</summary>
     public int LastAttackerId { get; private set; }
 

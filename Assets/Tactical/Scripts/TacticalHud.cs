@@ -94,7 +94,7 @@ namespace FpsTactical
                     lastPlayerSide = side;
                     string title = swapped ? "SIDES SWAPPED" : "ROUND " + model.RoundNumber;
                     string sub = "YOU " + (side == CombatTeam.Attackers ? "ATTACK" : "DEFEND") + "  -  " + TacticalHudText.RoleHint(side);
-                    ShowBanner(title, sub, CombatTeams.ColorOf(side), 3.4f);
+                    ShowBanner(title, sub, TeamMarkerStyle.FriendlyColor, 3.4f);
                     classSelectOpen = match.Player != null;
                     break;
                 }
@@ -293,7 +293,7 @@ namespace FpsTactical
 
         private void DrawTeamBlock(Rect rect, int squad, CombatTeam side, bool mine)
         {
-            Color color = CombatTeams.ColorOf(side);
+            Color color = mine ? TeamMarkerStyle.FriendlyColor : TeamMarkerStyle.EnemyColor;
             Fill(rect, Tint(color, 0.3f, 0.82f));
             Fill(new Rect(rect.x, rect.yMax - 3f, rect.width, 3f), color);
 
@@ -482,7 +482,7 @@ namespace FpsTactical
         {
             if (squad < 0)
                 return Color.white;
-            return CombatTeams.ColorOf(match.Model.SideOf(squad));
+            return squad == TacticalMatch.PlayerSquad ? TeamMarkerStyle.FriendlyColor : TeamMarkerStyle.EnemyColor;
         }
 
         private void DrawBanner()
@@ -540,7 +540,7 @@ namespace FpsTactical
             {
                 int squad = order[s];
                 CombatTeam side = model.SideOf(squad);
-                Color color = CombatTeams.ColorOf(side);
+                Color color = squad == mine ? TeamMarkerStyle.FriendlyColor : TeamMarkerStyle.EnemyColor;
                 Fill(new Rect(x + 6f, cy, w - 12f, 26f), Tint(color, 0.35f, 0.9f));
                 string title = TacticalHudText.SquadName(squad) + "  " + TacticalHudText.SideName(side) + (squad == mine ? "  (YOU)" : string.Empty);
                 Label(new Rect(x + 14f, cy, w - 90f, 26f), title, 14, TextAnchor.MiddleLeft, Color.white);
