@@ -89,7 +89,7 @@ public sealed class ThirdPersonGun
                 model = UnityEngine.Object.Instantiate(source, rootObject.transform);
                 model.name = "Model";
                 model.transform.localPosition = Vector3.zero;
-                model.transform.localRotation = Quaternion.identity;
+                model.transform.localRotation = profile.modelRotation;
                 model.transform.localScale = Vector3.one;
                 if (HasMesh(model))
                 {

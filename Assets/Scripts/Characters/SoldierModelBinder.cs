@@ -61,6 +61,9 @@ public sealed class SoldierBuildResult
 /// </summary>
 public static class SoldierModelBinder
 {
+    /// <summary>Skin index of the right hand in the first-person arm mesh (the order of the skeleton passed by <see cref="TryBuildArms"/>).</summary>
+    public const int ArmsHandRightIndex = 5;
+
     private const float MinimumImportScale = 0.001f;
     private const float MaximumImportScale = 1000f;
     private const float BoundsMargin = 0.45f;
