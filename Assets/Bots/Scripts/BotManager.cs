@@ -245,6 +245,11 @@ public sealed class BotManager : MonoBehaviour
 
     public BotController SpawnBot(Vector3? position)
     {
+        return SpawnBot(position, BotRoleHint.Any);
+    }
+
+    public BotController SpawnBot(Vector3? position, BotRoleHint hint)
+    {
         if (settings == null)
             UseOwnedSettings(StartDifficulty);
 
@@ -260,9 +265,10 @@ public sealed class BotManager : MonoBehaviour
         rotation = Quaternion.Euler(0f, rotation.eulerAngles.y + (float)(rng.NextDouble() * 120.0 - 60.0), 0f);
 
         spawnCounter++;
-        WeaponConfig weapon = PickWeapon(spawnCounter);
+        BotLoadout loadout = RollLoadout(hint);
+        WeaponConfig weapon = loadout != null ? loadout.Primary : PickWeapon(spawnCounter);
         Color tint = Tints[spawnCounter % Tints.Length];
-        BotController bot = BotController.Create("Bot_" + spawnCounter, point, rotation, settings, weapon, tint, rng.Next());
+        BotController bot = BotController.Create("Bot_" + spawnCounter, point, rotation, settings, weapon, tint, rng.Next(), loadout);
         bot.Frozen = frozen;
         bots.Add(bot);
         return bot;
@@ -274,14 +280,20 @@ public sealed class BotManager : MonoBehaviour
     /// </summary>
     public BotController SpawnTeamBot(CombatTeam team, Vector3 position, float yaw)
     {
+        return SpawnTeamBot(team, position, yaw, BotRoleHint.Any);
+    }
+
+    public BotController SpawnTeamBot(CombatTeam team, Vector3 position, float yaw, BotRoleHint hint)
+    {
         if (settings == null)
             UseOwnedSettings(StartDifficulty);
 
         spawnCounter++;
-        WeaponConfig weapon = PickWeapon(spawnCounter);
+        BotLoadout loadout = RollLoadout(hint);
+        WeaponConfig weapon = loadout != null ? loadout.Primary : PickWeapon(spawnCounter);
         Color tint = team == CombatTeam.None ? Tints[spawnCounter % Tints.Length] : TeamTint(team, spawnCounter);
         Vector3 point = BotNavigation.Snap(position, null);
-        BotController bot = BotController.Create("Bot_" + spawnCounter, point, Quaternion.Euler(0f, yaw, 0f), settings, weapon, tint, rng.Next());
+        BotController bot = BotController.Create("Bot_" + spawnCounter, point, Quaternion.Euler(0f, yaw, 0f), settings, weapon, tint, rng.Next(), loadout);
         bot.Team = team;
         bot.AutoRespawn = false;
         bot.Frozen = frozen;
@@ -480,6 +492,73 @@ public sealed class BotManager : MonoBehaviour
     {
         int saved = PlayerPrefs.GetInt(DifficultyPrefKey, (int)BotDifficulty.Normal);
         return Enum.IsDefined(typeof(BotDifficulty), saved) ? (BotDifficulty)saved : BotDifficulty.Normal;
+    }
+
+    private System.Random loadoutRng;
+    private int? loadoutSeed;
+    private List<KeyValuePair<string, WeaponConfig>> catalogWeapons;
+
+    /// <summary>When set, every bot loadout (class, weapons, look) is rolled from this seed, so a test gets the same squad each run.</summary>
+    public int? LoadoutSeed
+    {
+        get => loadoutSeed;
+        set
+        {
+            loadoutSeed = value;
+            loadoutRng = value.HasValue ? new System.Random(value.Value) : null;
+        }
+    }
+
+    /// <summary>Rolls the next bot's class, primary, sidearm and look; null when the loadout catalog has no suitable weapons.</summary>
+    public BotLoadout RollLoadout(BotRoleHint hint = BotRoleHint.Any)
+    {
+        if (loadoutRng == null)
+            loadoutRng = new System.Random(rng.Next());
+        return BotLoadouts.Roll(loadoutRng, ResolveWeapon, hint);
+    }
+
+    /// <summary>Finds a catalog weapon whose id or display name contains <paramref name="token"/> (case-insensitive).</summary>
+    public WeaponConfig ResolveWeapon(string token)
+    {
+        if (catalogWeapons == null)
+            catalogWeapons = BuildCatalogWeapons();
+        for (int i = 0; i < catalogWeapons.Count; i++)
+        {
+            if (catalogWeapons[i].Key.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
+                return catalogWeapons[i].Value;
+        }
+
+        return null;
+    }
+
+    private static List<KeyValuePair<string, WeaponConfig>> BuildCatalogWeapons()
+    {
+        var list = new List<KeyValuePair<string, WeaponConfig>>();
+        WeaponLoadoutCatalog catalog = WeaponLoadoutCatalog.LoadFromResources();
+        if (catalog == null || catalog.weapons == null)
+            return list;
+
+        for (int i = 0; i < catalog.weapons.Length; i++)
+        {
+            LoadoutWeaponEntry entry = catalog.weapons[i];
+            if (entry == null)
+                continue;
+
+            WeaponConfig config = entry.config;
+            if (config == null && entry.prefab != null)
+            {
+                WeaponController controller = entry.prefab.GetComponent<WeaponController>();
+                config = controller != null ? controller.Config : null;
+            }
+
+            if (config == null || config.IsMelee || config.fireRate <= 0f)
+                continue;
+            if (entry.prefab != null)
+                WeaponPrefabs[config] = entry.prefab;
+            list.Add(new KeyValuePair<string, WeaponConfig>(entry.Id + " " + entry.DisplayName, config));
+        }
+
+        return list;
     }
 
     private WeaponConfig PickWeapon(int index)

@@ -288,6 +288,16 @@ namespace FpsTactical
             player.OnDied += OnPlayerDied;
         }
 
+        private static BotRoleHint RoleHintFor(CombatTeam side, int index)
+        {
+            switch (index % 3)
+            {
+                case 0: return side == CombatTeam.Attackers ? BotRoleHint.Entry : BotRoleHint.Anchor;
+                case 1: return BotRoleHint.Support;
+                default: return BotRoleHint.Flanker;
+            }
+        }
+
         private void CreateSquad(int squad, int count)
         {
             CombatTeam side = squad == 0 ? CombatTeam.Attackers : CombatTeam.Defenders;
@@ -295,7 +305,7 @@ namespace FpsTactical
             for (int i = 0; i < count; i++)
             {
                 Transform spawn = spawns[i % spawns.Count];
-                BotController bot = botManager.SpawnTeamBot(side, spawn.position, spawn.eulerAngles.y);
+                BotController bot = botManager.SpawnTeamBot(side, spawn.position, spawn.eulerAngles.y, RoleHintFor(side, i));
                 bot.Frozen = true;
                 squadBots[squad].Add(bot);
                 int number = i + 1 + (squad == PlayerSquad && player != null ? 1 : 0);
