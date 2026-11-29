@@ -58,10 +58,6 @@ MonoBehaviour:
   minWallBounceSpeed: 6
   wallBounceCooldown: 0.4
   wallBounceAngleThreshold: 45
-  enableWallRun: 1
-  wallRunSpeed: 11
-  maxWallRunTime: 1.5
-  wallRunGravityReduction: 0.7
   enableMantle: 1
   maxMantleHeight: 2
   mantleCheckDistance: 0.8

@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 
 /// <summary>
 /// Loads the generated Shipment scene (run Tools/Maps/Build Shipment first) and checks the player,
-/// spawn points and collision layers that wall-run / wall-bounce / slide / bhop rely on.
+/// spawn points and collision layers that wall-bounce / slide / bhop rely on.
 /// </summary>
 public class ShipmentSmokeTests
 {

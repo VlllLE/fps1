@@ -19,7 +19,7 @@ MonoBehaviour:
     config: {fileID: 11400000, guid: eb34a1ce0a614b04aacd6acb25d8ede8, type: 2}
   - id: Scout
     displayName: Scout
-    description: 'Fast and floaty: high walk and air control, wall-run on.'
+    description: 'Fast and floaty: high walk and air control.'
     config: {fileID: 11400000, guid: 7d8e01234567df40f5162789abcdef03, type: 2}
   - id: Heavy
     displayName: Heavy
@@ -27,7 +27,7 @@ MonoBehaviour:
     config: {fileID: 11400000, guid: 8e9f01234567e051f62789abcdef0124, type: 2}
   - id: Acrobat
     displayName: Acrobat
-    description: 'Mobility focused: long slides, strong bunny-hops, wall-run and extra coyote time.'
+    description: 'Mobility focused: long slides, strong bunny-hops, wall bounce and extra coyote time.'
     config: {fileID: 11400000, guid: 9fa001234567f162f789abcdef012345, type: 2}
   - id: Marksman
     displayName: Marksman

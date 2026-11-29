@@ -5,9 +5,9 @@
 | Asset | Feel | Notes |
 |-------|------|--------|
 | `../DefaultMovementConfig.asset` | Assault baseline | Used by TestRange today |
-| `MovementConfig_Scout.asset` | Fast / floaty | Higher walk & air control, wall-run on |
+| `MovementConfig_Scout.asset` | Fast / floaty | Higher walk & air control |
 | `MovementConfig_Heavy.asset` | Slow / grounded | Lower speeds, stickier slides, weaker bounce |
-| `MovementConfig_Acrobat.asset` | Mobility focused | Strong slides, bhop, wall-run, coyote |
+| `MovementConfig_Acrobat.asset` | Mobility focused | Strong slides, bhop, wall bounce, coyote |
 | `MovementConfig_Marksman.asset` | Deliberate | Slower sprint/slide, less air aggression |
 
 Swap at runtime:
@@ -24,7 +24,7 @@ These tune `MovementConfig` only. Class loadout `moveSpeedMultiplier` still stac
 
 Open the loadout menu on the **MOVEMENT** tab (`M`, or the tab in the `L` / `Esc` menu). It lists Default, Scout, Heavy,
 Acrobat and Marksman with bars for their key stats (walk, sprint, jump height, air control and acceleration, slide boost
-and length, bunny-hop cap and speed kept, dive speed, wall bounce) and the wall run, wall bounce and mantle traits.
+and length, bunny-hop cap and speed kept, dive speed, wall bounce) and the wall bounce and mantle traits.
 
 - Hover an archetype to compare it with the selected one (white tick plus a percentage difference). Click it, or press
   `1` to `5`, to switch. The selected one is marked `SELECTED`.
@@ -73,4 +73,4 @@ Physics defaults on `DefaultMovementConfig` are unchanged aside from serializing
 
 ## Events added on `MovementController`
 
-`StateChanged`, `Jumped`, `Landed`, `SlideStarted`, `SlideCancelled`, `WallBounced`, `Dived`, `BunnyHopped`, plus `SetConfig`, `Config`, `LastWallNormal`, `WallRunSide`.
+`StateChanged`, `Jumped`, `Landed`, `SlideStarted`, `SlideCancelled`, `WallBounced`, `Dived`, `BunnyHopped`, plus `SetConfig`, `Config`, `LastWallNormal`.

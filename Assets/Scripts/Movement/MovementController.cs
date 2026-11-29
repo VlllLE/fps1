@@ -37,7 +37,6 @@ public class MovementController : MonoBehaviour
         Airborne,
         Diving,
         DiveRecovery,
-        WallRunning,
         Mantling
     }
     
@@ -53,7 +52,6 @@ public class MovementController : MonoBehaviour
     public bool IsGrounded => isGrounded;
     public MovementConfig Config => config;
     public Vector3 LastWallNormal => lastWallNormal;
-    public int WallRunSide => wallRunSide;
     public int BhopChainCount => bhopChainCount;
 
     /// <summary>Fired when <see cref="CurrentState"/> changes (after movement tick).</summary>
@@ -112,9 +110,6 @@ public class MovementController : MonoBehaviour
     // Wall Mechanics
     private float lastWallBounceTime = -999f;
     private Vector3 lastWallNormal;
-    private float wallRunStartTime;
-    private bool isWallRunning;
-    private int wallRunSide; // -1 = left, 1 = right
     
     // Mantling
     private bool isMantling;
@@ -380,10 +375,6 @@ public class MovementController : MonoBehaviour
                 ExecuteJump();
             }
         }
-        else if (currentState == MovementState.WallRunning)
-        {
-            ExecuteWallJump();
-        }
         else if (config.enableWallBounce && CanWallBounce())
         {
             ExecuteWallBounce();
@@ -451,10 +442,6 @@ public class MovementController : MonoBehaviour
                 
             case MovementState.DiveRecovery:
                 UpdateDiveRecoveryState();
-                break;
-                
-            case MovementState.WallRunning:
-                UpdateWallRunState();
                 break;
                 
             case MovementState.Mantling:
@@ -572,12 +559,6 @@ public class MovementController : MonoBehaviour
             return;
         }
         
-        // Check for wall interactions
-        if (config.enableWallRun && CheckForWallRun())
-        {
-            return;
-        }
-        
         // Check for mantle opportunity
         if (config.enableMantle && CheckForMantle())
         {
@@ -624,32 +605,6 @@ public class MovementController : MonoBehaviour
             currentState = MovementState.Walking;
             lastDiveTime = Time.time;
         }
-    }
-    
-    private void UpdateWallRunState()
-    {
-        if (!config.enableWallRun)
-        {
-            currentState = MovementState.Airborne;
-            return;
-        }
-        
-        float wallRunElapsed = Time.time - wallRunStartTime;
-        
-        // Check wall run end conditions
-        if (wallRunElapsed >= config.maxWallRunTime || isGrounded || !IsStillOnWall())
-        {
-            EndWallRun();
-            return;
-        }
-        
-        // Apply wall run movement
-        Vector3 wallRunDir = Vector3.Cross(lastWallNormal, Vector3.up) * wallRunSide;
-        velocity = wallRunDir * config.wallRunSpeed;
-        
-        // Reduced gravity
-        velocity.y -= Physics.gravity.magnitude * config.gravityMultiplier * 
-            (1f - config.wallRunGravityReduction) * Time.deltaTime;
     }
     
     private void UpdateMantleState()
@@ -917,82 +872,6 @@ public class MovementController : MonoBehaviour
         WallBounced?.Invoke();
     }
     
-    private bool CheckForWallRun()
-    {
-        if (!input.HasMoveInput) return false;
-        if (velocity.y > 2f) return false; // Don't grab wall while jumping up
-        
-        // Check left and right for walls
-        Vector3 right = transform.right;
-        Vector3 left = -right;
-        
-        RaycastHit hitRight, hitLeft;
-        bool wallOnRight = Physics.Raycast(transform.position + Vector3.up * 0.5f, right, 
-            out hitRight, config.wallCheckDistance, config.wallLayers);
-        bool wallOnLeft = Physics.Raycast(transform.position + Vector3.up * 0.5f, left, 
-            out hitLeft, config.wallCheckDistance, config.wallLayers);
-        
-        RaycastHit wallHit;
-        int side;
-        
-        if (wallOnRight && (!wallOnLeft || hitRight.distance < hitLeft.distance))
-        {
-            wallHit = hitRight;
-            side = 1;
-        }
-        else if (wallOnLeft)
-        {
-            wallHit = hitLeft;
-            side = -1;
-        }
-        else
-        {
-            return false;
-        }
-        
-        // Verify it's a wall (not floor/ceiling)
-        float angle = Vector3.Angle(wallHit.normal, Vector3.up);
-        if (angle < config.minWallAngle) return false;
-        
-        // Start wall run
-        currentState = MovementState.WallRunning;
-        wallRunStartTime = Time.time;
-        lastWallNormal = wallHit.normal;
-        wallRunSide = side;
-        isWallRunning = true;
-        
-        return true;
-    }
-    
-    private bool IsStillOnWall()
-    {
-        Vector3 checkDir = wallRunSide > 0 ? transform.right : -transform.right;
-        return Physics.Raycast(transform.position + Vector3.up * 0.5f, checkDir, 
-            config.wallCheckDistance * 1.2f, config.wallLayers);
-    }
-    
-    private void EndWallRun()
-    {
-        isWallRunning = false;
-        currentState = MovementState.Airborne;
-    }
-    
-    private void ExecuteWallJump()
-    {
-        // Jump away from wall
-        Vector3 jumpDir = lastWallNormal + Vector3.up;
-        jumpDir.Normalize();
-        
-        velocity = jumpDir * config.jumpForce * 1.2f;
-        velocity.y = config.jumpForce;
-        
-        EndWallRun();
-        hasJumpedThisAirtime = true;
-        isGrounded = false;
-        lastJumpInputTime = -999f;
-        input.ConsumeJump();
-    }
-    
     #endregion
 
     #region Mantling
@@ -1153,7 +1032,6 @@ public class MovementController : MonoBehaviour
             && currentState != MovementState.Sliding
             && currentState != MovementState.Diving
             && currentState != MovementState.DiveRecovery
-            && currentState != MovementState.WallRunning
             && velocity.y <= 0.1f
             && (velocity.x * velocity.x + velocity.z * velocity.z) < 0.0001f;
 
@@ -1174,8 +1052,7 @@ public class MovementController : MonoBehaviour
             return;
         
         if (currentState == MovementState.Sliding || currentState == MovementState.Diving ||
-            currentState == MovementState.DiveRecovery || currentState == MovementState.Mantling ||
-            currentState == MovementState.WallRunning)
+            currentState == MovementState.DiveRecovery || currentState == MovementState.Mantling)
         {
             return;
         }
@@ -1428,7 +1305,6 @@ public class MovementController : MonoBehaviour
         lastJumpInputTime = -999f;
         isSlideQueued = false;
         isMantling = false;
-        isWallRunning = false;
         
         controller.height = defaultHeight;
         controller.center = defaultCenter;

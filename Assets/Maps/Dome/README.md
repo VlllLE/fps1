@@ -70,7 +70,7 @@ Compass: azimuth 0 is +Z, 90 is +X. Spawns are tagged `Respawn`; `PlayerSpawn` i
 ## Movement notes
 
 Every world collider is on the `Default` layer, which is included in every `MovementConfig.wallLayers`
-(Everything), so wall run / wall bounce / slide / bhop see all geometry. Decor (glass, trim, holo
-displays, floor circuitry) has no colliders so it can never block wall-run or ground raycasts. Ramps are
-about 22 degrees, walls and drums are vertical (wall-run needs 70+ degrees), the dome shell is a double-sided
+(Everything), so wall bounce / slide / bhop see all geometry. Decor (glass, trim, holo
+displays, floor circuitry) has no colliders so it can never block wall-bounce or ground raycasts. Ramps are
+about 22 degrees, walls and drums are vertical (wall bounce needs 70+ degrees), the dome shell is a double-sided
 mesh collider that keeps players inside, and the perimeter walls keep the arena closed.

@@ -173,20 +173,6 @@ public class MovementConfig : ScriptableObject
     [Tooltip("Required approach angle for bounce (degrees from wall normal)")]
     public float wallBounceAngleThreshold = 45f;
     
-    [Header("Wall Run (Optional)")]
-    [Tooltip("Enable wall running")]
-    public bool enableWallRun = false;
-    
-    [Tooltip("Speed while wall running")]
-    public float wallRunSpeed = 10f;
-    
-    [Tooltip("Maximum wall run duration")]
-    public float maxWallRunTime = 1.5f;
-    
-    [Tooltip("Gravity reduction while wall running (0 = no gravity)")]
-    [Range(0f, 1f)]
-    public float wallRunGravityReduction = 0.7f;
-    
     #endregion
 
     #region Mantling

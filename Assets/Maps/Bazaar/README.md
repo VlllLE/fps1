@@ -104,7 +104,7 @@ Bots use the shared runtime NavMesh built from colliders and patrol `BotWaypoint
 
 ## Movement and bot notes and assumptions
 
-- Every world collider is on the `Default` layer so wall run, slide and mantle see all geometry. Backdrop buildings
+- Every world collider is on the `Default` layer so wall bounce, slide and mantle see all geometry. Backdrop buildings
   outside the walls have no colliders.
 - Bots cannot jump or drop, so every walkable area is reachable by stairs or doors. The crate jump routes and drops
   are player-only extras.

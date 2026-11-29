@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 
 /// <summary>
 /// Loads the generated Dome scene (run Tools/Maps/Build Dome first) and checks the player, spawn points,
-/// dome structure and the collision layers that wall-run / wall-bounce / slide / bhop rely on.
+/// dome structure and the collision layers that wall-bounce / slide / bhop rely on.
 /// </summary>
 public class DomeSmokeTests
 {

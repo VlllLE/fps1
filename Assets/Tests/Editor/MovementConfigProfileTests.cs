@@ -45,19 +45,14 @@ public class MovementConfigProfileTests
         acrobat.coyoteTime = 0.16f;
         acrobat.slideCancelBoost = 1.4f;
         acrobat.bhopSpeedRetention = 0.96f;
-        acrobat.enableWallRun = true;
 
         marksman.coyoteTime = 0.12f;
         marksman.slideCancelBoost = 1.2f;
         marksman.bhopSpeedRetention = 0.85f;
-        marksman.enableWallRun = false;
 
         Assert.That(acrobat.coyoteTime, Is.GreaterThanOrEqualTo(marksman.coyoteTime));
         Assert.That(acrobat.slideCancelBoost, Is.GreaterThan(marksman.slideCancelBoost));
         Assert.That(acrobat.bhopSpeedRetention, Is.GreaterThan(marksman.bhopSpeedRetention));
-        Assert.That(acrobat.enableWallRun, Is.True);
-        Assert.That(marksman.enableWallRun, Is.False);
-
         Object.DestroyImmediate(acrobat);
         Object.DestroyImmediate(marksman);
     }

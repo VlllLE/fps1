@@ -27,6 +27,6 @@ The builder writes `Assets/Scenes/Shipment.unity`, generates textures/materials 
 ## Movement notes
 
 All world colliders are `BoxCollider`s on the `Default` layer, which is included in every
-`MovementConfig.wallLayers` (Everything), so wall run / wall bounce / slide / bhop see them. Walls are
+`MovementConfig.wallLayers` (Everything), so wall bounce / slide / bhop see them. Walls are
 perfectly vertical; stacked container sides give wall-bounce surfaces. An invisible bounds cap, east
 blocker and ceiling keep players inside the arena.

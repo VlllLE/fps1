@@ -66,7 +66,7 @@ colliders (no baked data) and patrol `BotWaypoint` markers named per route: `Lan
 
 ## Movement and bot notes
 
-Every world collider is on the `Default` layer, so wall run, slide and mantle see all geometry. Decor
+Every world collider is on the `Default` layer, so wall bounce, slide and mantle see all geometry. Decor
 (skyline, lamps, signs) has no colliders. Stairs and ramps are shallow enough for the controller's step
 offset and for bots, which cannot jump; the crate stacks that give players a mantle route onto roofs are
 extra, not required for bots. Stair approaches are wide and axial on purpose because bots get stuck in

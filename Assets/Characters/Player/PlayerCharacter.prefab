@@ -2938,7 +2938,6 @@ MonoBehaviour:
   maxShakeOffset: 0.02
   maxShakeAngle: 2.5
   slideRollDegrees: 4
-  wallRunRollDegrees: 8
   sprintStrafeRollDegrees: 2
   tiltLerpSpeed: 10
   wallBounceKickDegrees: 6

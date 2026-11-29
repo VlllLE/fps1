@@ -85,7 +85,7 @@ The menu can override any slot (including the shotgun and LMG), so the class is 
 ### Movement menu
 
 - Press `M` (or open the **MOVEMENT** tab in the `L` / `Esc` menu) to choose a movement archetype: **Default**, **Scout**, **Heavy**, **Acrobat** or **Marksman**.
-- Each archetype shows its key stats as bars: walk and sprint speed, jump height, air control and acceleration, slide boost and length, bunny-hop cap and speed kept, dive speed and wall bounce, plus the wall run, wall bounce and mantle traits.
+- Each archetype shows its key stats as bars: walk and sprint speed, jump height, air control and acceleration, slide boost and length, bunny-hop cap and speed kept, dive speed and wall bounce, plus the wall bounce and mantle traits.
 - Hover an archetype to compare it against the selected one (the white tick marks the selected value and the percentage is the difference). Click it, or press `1` to `5` while the tab is open, to switch. The chosen one is marked `SELECTED`.
 - The choice applies to the live player straight away, with no restart, and is saved in `PlayerPrefs` (key `FPS.Movement.v1`), so it comes back next session and on every map.
 - It is an explicit choice, independent of class: the default is **Default** (whatever config the scene already uses) and nothing is saved until you pick one. **Reset movement to default** clears it.

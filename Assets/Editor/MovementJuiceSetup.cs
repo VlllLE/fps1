@@ -169,8 +169,6 @@ public static class MovementJuiceSetup
         c.diveForwardSpeed = 15.5f;
         c.wallBounceForce = 11f;
         c.wallBounceUpForce = 6.5f;
-        c.enableWallRun = true;
-        c.wallRunSpeed = 11f;
         c.wallLayers = ~0;
         c.showDebugGizmos = false;
     }
@@ -203,7 +201,6 @@ public static class MovementJuiceSetup
         c.wallBounceForce = 7f;
         c.wallBounceUpForce = 4.5f;
         c.minWallBounceSpeed = 7f;
-        c.enableWallRun = false;
         c.maxMantleHeight = 1.6f;
         c.wallLayers = ~0;
         c.showDebugGizmos = false;
@@ -237,10 +234,6 @@ public static class MovementJuiceSetup
         c.wallBounceForce = 12f;
         c.wallBounceUpForce = 7.5f;
         c.wallBounceCooldown = 0.3f;
-        c.enableWallRun = true;
-        c.wallRunSpeed = 12f;
-        c.maxWallRunTime = 2f;
-        c.wallRunGravityReduction = 0.85f;
         c.mantleDuration = 0.25f;
         c.wallLayers = ~0;
         c.showDebugGizmos = false;
@@ -271,7 +264,6 @@ public static class MovementJuiceSetup
         c.wallBounceForce = 8f;
         c.wallBounceUpForce = 5f;
         c.minWallBounceSpeed = 6.5f;
-        c.enableWallRun = false;
         c.wallLayers = ~0;
         c.showDebugGizmos = false;
     }
