@@ -314,11 +314,29 @@ public sealed class HumanoidBody : MonoBehaviour
         }
     }
 
-    /// <summary>Starts the melee swing of the held knife (arm sweep, torso twist, lunge).</summary>
+    private int autoComboIndex;
+    private float lastAutoSwingTime = -100f;
+
+    /// <summary>Starts the melee swing of the held knife (arm sweep, torso twist, lunge); the style follows an internal combo that restarts after a pause.</summary>
     public void NotifySwing()
     {
+        autoComboIndex = MeleeCombo.NextIndex(autoComboIndex, Time.time - lastAutoSwingTime, lastAutoSwingTime > -50f);
+        lastAutoSwingTime = Time.time;
+        NotifySwing(MeleeCombo.StyleAt(autoComboIndex));
+    }
+
+    /// <summary>Starts a melee swing of the given style.</summary>
+    public void NotifySwing(MeleeStyle style)
+    {
         if (animator != null && death == null)
-            animator.NotifySwing();
+            animator.NotifySwing(style);
+    }
+
+    /// <summary>Plays a knife draw, inspect or idle flourish on the body.</summary>
+    public void NotifyFlourish(MeleeFlourish kind)
+    {
+        if (animator != null && death == null)
+            animator.NotifyFlourish(kind);
     }
 
     /// <summary>Feeds reload state to the hands (magazine swap, bolt cycling).</summary>

@@ -65,7 +65,18 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
     private WeaponController heldWeapon;
     private GunHoldProfile heldProfile;
     private Transform heldMagazine;
+    private Transform heldMeleeModel;
+    private float meleeBlend;
     private float nextWeaponScan;
+
+    /// <summary>Rest point (camera space) the free hand drops to while a one-handed melee weapon is held; below the view frame.</summary>
+    public static readonly Vector3 MeleeFreeHandRest = new Vector3(-0.30f, -0.80f, 0.10f);
+
+    /// <summary>True while a melee weapon is held: only the right hand grips it and the left arm hangs out of view.</summary>
+    public bool HoldsMelee => ResolveHeldWeapon() && heldProfile != null && heldProfile.category == HoldCategory.Melee;
+
+    /// <summary>0 = left hand follows the gun, 1 = left arm fully dropped to its rest (melee held).</summary>
+    public float MeleeBlend => meleeBlend;
 
     public bool IsBuilt => armsRoot != null;
     /// <summary>True when the imported Blender arm model (one skinned mesh) is displayed.</summary>
@@ -114,15 +125,28 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             return;
 
         idleTime += Time.deltaTime;
+        meleeBlend = Mathf.MoveTowards(meleeBlend, HoldsMelee ? 1f : 0f, Time.deltaTime * 6f);
         Solve();
     }
 
     /// <summary>Hand position the solver aims for (camera space) for the given side.</summary>
     public Vector3 GetGripTargetLocal(bool right)
     {
-        if (TryGetWeaponGrip(right, out Vector3 weaponTarget))
-            return weaponTarget;
+        if (HoldsMelee)
+        {
+            if (right)
+                return GetMeleeRightTarget();
+            return Vector3.Lerp(GetFixedGripTarget(false), MeleeFreeHandRest, meleeBlend);
+        }
 
+        Vector3 baseTarget = TryGetWeaponGrip(right, out Vector3 weaponTarget) ? weaponTarget : GetFixedGripTarget(right);
+        if (!right && meleeBlend > 0f)
+            baseTarget = Vector3.Lerp(baseTarget, MeleeFreeHandRest, meleeBlend);
+        return baseTarget;
+    }
+
+    private Vector3 GetFixedGripTarget(bool right)
+    {
         Vector3 grip = right ? rightGrip : leftGrip;
         Transform holder = ResolveWeaponHolder();
         if (holder == null)
@@ -147,6 +171,15 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         }
 
         return best;
+    }
+
+    private Vector3 GetMeleeRightTarget()
+    {
+        Transform model = heldMeleeModel != null ? heldMeleeModel : heldWeapon.transform;
+        Vector3 point = transform.InverseTransformPoint(model.TransformPoint(heldProfile.rightGrip));
+        Vector3 toShoulder = rightShoulder - point;
+        float backOff = HumanoidAnimator.PalmOffset * armScale;
+        return toShoulder.sqrMagnitude > 1e-6f ? point + toShoulder.normalized * backOff : point;
     }
 
     private bool TryGetWeaponGrip(bool right, out Vector3 target)
@@ -195,6 +228,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         heldWeapon = null;
         heldProfile = null;
         heldMagazine = null;
+        heldMeleeModel = null;
         if (Time.unscaledTime < nextWeaponScan)
             return false;
         nextWeaponScan = Time.unscaledTime + 0.2f;
@@ -209,6 +243,8 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         heldWeapon = found;
         heldProfile = GunHoldCatalog.Get(found.Config, found.gameObject);
         heldMagazine = FindDescendant(found.transform, "Magazine");
+        MeleeSlashAnimator slash = found.GetComponentInChildren<MeleeSlashAnimator>(true);
+        heldMeleeModel = slash != null ? slash.Model : null;
         return true;
     }
 

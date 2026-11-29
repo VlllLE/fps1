@@ -42,6 +42,9 @@ public class PlayerWeaponBridge : MonoBehaviour
     /// <summary>When true the player cannot fire or aim (round freeze time, round end); button holds are released.</summary>
     public bool FireLocked { get; set; }
 
+    /// <summary>Key that plays the knife's inspect flip.</summary>
+    public const KeyCode InspectKey = KeyCode.F;
+
     private bool InputLive =>
         !requireLiveInput || (Application.isFocused && Cursor.lockState == CursorLockMode.Locked);
 
@@ -149,6 +152,9 @@ public class PlayerWeaponBridge : MonoBehaviour
         
         if (reloadInput())
             active.TryReload();
+
+        if (active.IsMelee && Input.GetKeyDown(InspectKey))
+            active.TryPlayFlourish(MeleeFlourish.Inspect);
         
         wasFiring = isFiring;
         wasAiming = isAiming;

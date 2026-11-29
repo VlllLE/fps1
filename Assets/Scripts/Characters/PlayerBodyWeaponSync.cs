@@ -93,7 +93,10 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
 
         current.OnWeaponFired += HandleFired;
         current.OnMeleeSwing += HandleSwing;
+        current.OnMeleeFlourish += HandleFlourish;
         body.EquipWeapon(current.Config, current.gameObject);
+        if (current.ActiveFlourish != MeleeFlourish.None)
+            body.NotifyFlourish(current.ActiveFlourish);
     }
 
     private void Unsubscribe()
@@ -102,6 +105,7 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
             return;
         current.OnWeaponFired -= HandleFired;
         current.OnMeleeSwing -= HandleSwing;
+        current.OnMeleeFlourish -= HandleFlourish;
     }
 
     private void HandleFired()
@@ -116,6 +120,12 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
     private void HandleSwing()
     {
         if (body != null)
-            body.NotifySwing();
+            body.NotifySwing(current != null ? current.LastMeleeStyle : MeleeStyle.Forehand);
+    }
+
+    private void HandleFlourish(MeleeFlourish kind)
+    {
+        if (body != null)
+            body.NotifyFlourish(kind);
     }
 }

@@ -23,15 +23,29 @@ public class MeleeSlashAnimator : MonoBehaviour
     [SerializeField, Range(0.05f, 0.5f)] private float windupEnd = 0.2f;
     [SerializeField, Range(0.2f, 0.8f)] private float strikeEnd = 0.5f;
 
+    [Header("Flourish")]
+    [Tooltip("Local axis the knife spins about during flips (through the finger ring, across the blade).")]
+    [SerializeField] private Vector3 spinAxis = Vector3.right;
+
     private Vector3 restPosition;
     private Quaternion restRotation = Quaternion.identity;
     private bool restCaptured;
     private bool swinging;
-    private bool mirror;
+    private bool flourishing;
+    private MeleeStyle style;
+    private MeleeFlourish flourish;
     private float elapsed;
+    private float flourishDuration;
+    private bool lastMirror;
 
     public bool IsSwinging => swinging;
+    public bool IsFlourishing => flourishing;
     public float Duration => duration;
+    public MeleeStyle CurrentStyle => style;
+    public MeleeFlourish CurrentFlourish => flourishing ? flourish : MeleeFlourish.None;
+
+    /// <summary>The visual child that animates (the slash and flips move this, never the weapon root).</summary>
+    public Transform Model => model;
 
     private void Awake()
     {
@@ -44,31 +58,45 @@ public class MeleeSlashAnimator : MonoBehaviour
         ResolveReferences();
         CaptureRest();
         if (weapon != null)
+        {
             weapon.OnMeleeSwing += HandleSwing;
+            weapon.OnMeleeFlourish += HandleFlourish;
+        }
     }
 
     private void OnDisable()
     {
         if (weapon != null)
+        {
             weapon.OnMeleeSwing -= HandleSwing;
+            weapon.OnMeleeFlourish -= HandleFlourish;
+        }
         swinging = false;
+        flourishing = false;
         ApplyRest();
     }
 
     private void Update()
     {
-        if (!swinging || model == null)
+        if (model == null || (!swinging && !flourishing))
             return;
 
         elapsed += Time.deltaTime;
-        float t = duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
-        Evaluate(t, mirror, out Vector3 pos, out Quaternion rot);
+        float length = swinging ? duration : flourishDuration;
+        float t = length > 0f ? Mathf.Clamp01(elapsed / length) : 1f;
+        Vector3 pos;
+        Quaternion rot;
+        if (swinging)
+            Evaluate(style, t, out pos, out rot);
+        else
+            EvaluateFlourish(flourish, t, out pos, out rot);
         model.localPosition = restPosition + pos;
         model.localRotation = restRotation * rot;
 
         if (t >= 1f)
         {
             swinging = false;
+            flourishing = false;
             ApplyRest();
         }
     }
@@ -76,22 +104,89 @@ public class MeleeSlashAnimator : MonoBehaviour
     /// <summary>Starts a slash. Alternates sides each call.</summary>
     public void Play()
     {
-        HandleSwing();
+        lastMirror = !lastMirror;
+        StartSwing(lastMirror ? MeleeStyle.Backhand : MeleeStyle.Forehand);
     }
 
     /// <summary>
-    /// Samples the slash at normalised time <paramref name="t"/>. Returns zero offsets at t = 0 and t = 1.
+    /// Samples a forehand (or its mirror, the backhand) at normalised time <paramref name="t"/>. Returns zero offsets at t = 0 and t = 1.
     /// </summary>
     public void Evaluate(float t, bool mirrored, out Vector3 positionOffset, out Quaternion rotationOffset)
     {
-        t = Mathf.Clamp01(t);
-        float sign = mirrored ? -1f : 1f;
+        SampleSideSlash(t, mirrored ? -1f : 1f, out positionOffset, out rotationOffset);
+    }
 
+    /// <summary>Samples any attack style at normalised time <paramref name="t"/>; the pose is rest (zero offsets) at both ends.</summary>
+    public void Evaluate(MeleeStyle attack, float t, out Vector3 positionOffset, out Quaternion rotationOffset)
+    {
+        t = Mathf.Clamp01(t);
+        switch (attack)
+        {
+            case MeleeStyle.Backhand:
+                SampleSideSlash(t, -1f, out positionOffset, out rotationOffset);
+                break;
+            case MeleeStyle.Overhead:
+                SampleKeyed(t, new Vector3(0.02f, 0.13f, -0.05f), new Vector3(-65f, 8f, -10f),
+                    new Vector3(-0.03f, -0.12f, 0.17f), new Vector3(60f, -6f, 10f), out positionOffset, out rotationOffset);
+                break;
+            case MeleeStyle.Thrust:
+                SampleKeyed(t, new Vector3(0.05f, -0.01f, -0.13f), new Vector3(-6f, 14f, -18f),
+                    new Vector3(-0.02f, -0.03f, 0.30f), new Vector3(10f, -8f, 6f), out positionOffset, out rotationOffset);
+                break;
+            case MeleeStyle.FlipSlash:
+                SampleSideSlash(t, 1f, out positionOffset, out rotationOffset);
+                float spin = 360f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(windupEnd * 0.6f, strikeEnd + 0.1f, t));
+                rotationOffset = rotationOffset * Quaternion.AngleAxis(spin, spinAxis.normalized);
+                break;
+            default:
+                SampleSideSlash(t, 1f, out positionOffset, out rotationOffset);
+                break;
+        }
+    }
+
+    /// <summary>Samples a draw, inspect or idle flourish at normalised time <paramref name="t"/>. Zero offsets at both ends.</summary>
+    public void EvaluateFlourish(MeleeFlourish kind, float t, out Vector3 positionOffset, out Quaternion rotationOffset)
+    {
+        t = Mathf.Clamp01(t);
+        float lift = MeleeCombo.FlourishLift(kind, t);
+        float spin = MeleeCombo.FlourishSpin(kind, t);
+        Vector3 pos = new Vector3(0f, lift, lift * 0.5f);
+        Quaternion rot = Quaternion.AngleAxis(spin, spinAxis.normalized);
+
+        if (kind == MeleeFlourish.Draw)
+        {
+            float rise = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.45f, t));
+            pos += new Vector3(0.04f, -0.24f, -0.06f) * rise;
+            rot = Quaternion.Euler(-40f * rise, 0f, 25f * rise) * rot;
+        }
+        else if (kind == MeleeFlourish.Inspect)
+        {
+            float present = Mathf.Sin(Mathf.Clamp01(Mathf.InverseLerp(0.05f, 0.95f, t)) * Mathf.PI);
+            pos += new Vector3(-0.07f, 0.03f, 0.05f) * present;
+            rot = Quaternion.Euler(8f * present, -28f * present, -18f * present) * rot;
+        }
+
+        positionOffset = pos;
+        rotationOffset = rot;
+    }
+
+    private void SampleSideSlash(float t, float sign, out Vector3 positionOffset, out Quaternion rotationOffset)
+    {
+        t = Mathf.Clamp01(t);
         Vector3 wp = MirrorPosition(windupPosition, sign);
         Vector3 sp = MirrorPosition(strikePosition, sign);
         Quaternion wr = Quaternion.Euler(MirrorEuler(windupEuler, sign));
         Quaternion sr = Quaternion.Euler(MirrorEuler(strikeEuler, sign));
+        SampleKeyed(t, wp, wr, sp, sr, out positionOffset, out rotationOffset);
+    }
 
+    private void SampleKeyed(float t, Vector3 wp, Vector3 windupEulerAngles, Vector3 sp, Vector3 strikeEulerAngles, out Vector3 positionOffset, out Quaternion rotationOffset)
+    {
+        SampleKeyed(t, wp, Quaternion.Euler(windupEulerAngles), sp, Quaternion.Euler(strikeEulerAngles), out positionOffset, out rotationOffset);
+    }
+
+    private void SampleKeyed(float t, Vector3 wp, Quaternion wr, Vector3 sp, Quaternion sr, out Vector3 positionOffset, out Quaternion rotationOffset)
+    {
         float wEnd = Mathf.Clamp(windupEnd, 0.01f, 0.95f);
         float sEnd = Mathf.Clamp(strikeEnd, wEnd + 0.01f, 0.99f);
 
@@ -128,13 +223,29 @@ public class MeleeSlashAnimator : MonoBehaviour
 
     private void HandleSwing()
     {
+        StartSwing(weapon != null ? weapon.LastMeleeStyle : MeleeStyle.Forehand);
+    }
+
+    private void StartSwing(MeleeStyle attack)
+    {
         if (weapon != null && weapon.Config != null && weapon.Config.meleeSwingDuration > 0f)
             duration = weapon.Config.meleeSwingDuration;
 
         CaptureRest();
-        mirror = !mirror;
+        style = attack;
         elapsed = 0f;
+        flourishing = false;
         swinging = true;
+    }
+
+    private void HandleFlourish(MeleeFlourish kind)
+    {
+        CaptureRest();
+        flourish = kind;
+        flourishDuration = MeleeCombo.FlourishDuration(kind);
+        elapsed = 0f;
+        swinging = false;
+        flourishing = true;
     }
 
     private void ResolveReferences()
@@ -150,7 +261,7 @@ public class MeleeSlashAnimator : MonoBehaviour
 
     private void CaptureRest()
     {
-        if (model == null || (restCaptured && swinging))
+        if (model == null || (restCaptured && (swinging || flourishing)))
             return;
 
         restPosition = model.localPosition;
