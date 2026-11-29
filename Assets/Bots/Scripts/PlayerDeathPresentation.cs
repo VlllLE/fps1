@@ -97,6 +97,9 @@ public sealed class PlayerDeathPresentation : MonoBehaviour
         weaponBridge = GetComponent<PlayerWeaponBridge>();
         presenting = true;
 
+        foreach (WeaponController weapon in GetComponentsInChildren<WeaponController>(true))
+            weapon.ReleaseScope();
+
         Vector3 velocity = movement != null ? movement.Velocity : Vector3.zero;
         slide = new Vector3(velocity.x, 0f, velocity.z) * 0.9f;
         verticalSpeed = Mathf.Min(0f, velocity.y);

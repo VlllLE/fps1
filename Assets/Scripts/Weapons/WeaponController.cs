@@ -182,6 +182,7 @@ public class WeaponController : MonoBehaviour
 
     private void OnDisable()
     {
+        ReleaseScope();
         if (reloadCoroutine != null)
         {
             StopCoroutine(reloadCoroutine);
@@ -1070,10 +1071,212 @@ public class WeaponController : MonoBehaviour
         
         if (playerCamera != null)
         {
-            playerCamera.fieldOfView = Mathf.Lerp(defaultFOV, config.adsFOV, adsProgress);
+            ScopeProfile profile = Scope;
+            float adsFov = profile != null ? ScopeFovTarget(profile) : config.adsFOV;
+            playerCamera.fieldOfView = Mathf.Lerp(defaultFOV, adsFov, adsProgress);
+            if (profile != null && adsProgress > 0f)
+                scopeFovApplied = true;
         }
+
+        UpdateScope();
     }
     
+    #endregion
+
+    #region Scope
+
+    private ScopeProfile scopeProfile;
+    private WeaponConfig scopeProfileConfig;
+    private int scopeStep;
+    private float scopeFov;
+    private bool scoped;
+    private bool scopeFovApplied;
+    private bool scopeRigActive;
+    private FirstPersonCamera scopeLook;
+    private ScopeSway scopeSwayState;
+    private ScopeSway scopeSway => scopeSwayState ?? (scopeSwayState = new ScopeSway(UnityEngine.Random.value * 100f));
+    private readonly List<Renderer> scopeHiddenRenderers = new List<Renderer>();
+
+    public event Action<bool> OnScopeChanged;
+
+    /// <summary>Reads the hold-breath control (default: left shift). Tests replace it.</summary>
+    public Func<bool> HoldBreathInput { get; set; }
+
+    /// <summary>Returns -1, 0 or +1 to step the scope zoom (default: mouse wheel, or the Z key to cycle). Tests replace it.</summary>
+    public Func<int> ZoomStepInput { get; set; }
+
+    /// <summary>The optical scope of this weapon, or null for weapons that use plain iron-sight ADS.</summary>
+    public ScopeProfile Scope
+    {
+        get
+        {
+            if (scopeProfileConfig != config)
+            {
+                scopeProfileConfig = config;
+                scopeProfile = ScopeProfile.For(config);
+                scopeStep = 0;
+                scopeFov = 0f;
+            }
+            return scopeProfile;
+        }
+    }
+
+    public bool HasScope => Scope != null;
+
+    /// <summary>True while the scope picture is up: aiming a scoped weapon with the sights fully raised.</summary>
+    public bool IsScoped => scoped;
+
+    public int ScopeStep => scopeStep;
+    public float ScopeMagnification => Scope != null ? Scope.Clamp(scopeStep) : 1f;
+    public float ScopeBreath => scopeSway.Breath;
+    public bool ScopeHoldingBreath => scoped && scopeSway.Holding;
+    public bool ScopeWinded => scoped && scopeSway.Winded;
+    public Vector2 ScopeSwayOffset => scoped ? scopeSway.Offset : Vector2.zero;
+
+    /// <summary>Whether the mouse wheel currently zooms the scope instead of switching weapons.</summary>
+    public bool ConsumesScroll => scoped && Scope != null && Scope.Variable;
+
+    /// <summary>Steps the scope magnification by one (clamped). Returns true when the zoom changed.</summary>
+    public bool CycleScopeZoom(int direction)
+    {
+        ScopeProfile profile = Scope;
+        if (profile == null || direction == 0)
+            return false;
+
+        int next = Mathf.Clamp(scopeStep + (direction > 0 ? 1 : -1), 0, profile.Magnifications.Length - 1);
+        if (next == scopeStep)
+            return false;
+        scopeStep = next;
+        return true;
+    }
+
+    private float ScopeFovTarget(ScopeProfile profile)
+    {
+        float target = ScopeProfile.FovFor(defaultFOV, profile.Clamp(scopeStep));
+        if (scopeFov <= 0f)
+            scopeFov = target;
+        else
+            scopeFov = Mathf.Lerp(scopeFov, target, 1f - Mathf.Exp(-14f * Time.deltaTime));
+        return scopeFov;
+    }
+
+    private void UpdateScope()
+    {
+        ScopeProfile profile = Scope;
+        bool want = profile != null && isEquipped && isAiming && adsProgress >= ScopeProfile.OverlayThreshold;
+        if (want != scoped)
+        {
+            scoped = want;
+            SetScopeViewModelHidden(want);
+            if (want)
+                ScopeOverlay.Attach(this);
+            else
+                ResetScopeRig();
+            OnScopeChanged?.Invoke(want);
+        }
+
+        if (!scoped)
+            return;
+
+        int step = ZoomStepInput != null ? ZoomStepInput() : ReadZoomInput(profile);
+        if (step != 0)
+            CycleScopeZoom(step);
+
+        bool hold = HoldBreathInput != null ? HoldBreathInput() : Input.GetKey(KeyCode.LeftShift);
+        scopeSway.Tick(Time.deltaTime, Time.time, hold);
+
+        if (scopeLook == null && playerCamera != null)
+            scopeLook = playerCamera.GetComponentInParent<FirstPersonCamera>();
+        if (scopeLook != null)
+        {
+            scopeLook.AimOffset = scopeSway.Offset;
+            scopeLook.LookScale = ScopeProfile.SensitivityScale(playerCamera.fieldOfView, defaultFOV);
+            scopeRigActive = true;
+        }
+    }
+
+    private int ReadZoomInput(ScopeProfile profile)
+    {
+        if (!profile.Variable)
+            return 0;
+        if (Input.GetKeyDown(KeyCode.Z))
+            return scopeStep + 1 < profile.Magnifications.Length ? 1 : -(profile.Magnifications.Length - 1);
+        float scroll = Input.GetAxis("Mouse ScrollWheel");
+        return scroll > 0f ? 1 : scroll < 0f ? -1 : 0;
+    }
+
+    private void ResetScopeRig()
+    {
+        if (scopeRigActive && scopeLook != null)
+        {
+            scopeLook.AimOffset = Vector2.zero;
+            scopeLook.LookScale = 1f;
+        }
+        scopeRigActive = false;
+        scopeSway.Reset();
+    }
+
+    private void SetScopeViewModelHidden(bool hide)
+    {
+        if (!hide)
+        {
+            for (int i = 0; i < scopeHiddenRenderers.Count; i++)
+            {
+                if (scopeHiddenRenderers[i] != null)
+                    scopeHiddenRenderers[i].enabled = true;
+            }
+            scopeHiddenRenderers.Clear();
+            return;
+        }
+
+        HideRenderers(GetComponentsInChildren<Renderer>(false));
+        if (playerCamera != null)
+        {
+            foreach (ProceduralFirstPersonArms arms in playerCamera.transform.root.GetComponentsInChildren<ProceduralFirstPersonArms>(false))
+            {
+                if (arms.ArmsRoot != null)
+                    HideRenderers(arms.ArmsRoot.GetComponentsInChildren<Renderer>(false));
+            }
+        }
+    }
+
+    private void HideRenderers(Renderer[] renderers)
+    {
+        foreach (Renderer r in renderers)
+        {
+            if (r == null || !r.enabled || r is ParticleSystemRenderer || scopeHiddenRenderers.Contains(r))
+                continue;
+            r.enabled = false;
+            scopeHiddenRenderers.Add(r);
+        }
+    }
+
+    /// <summary>
+    /// Drops out of the scope immediately: restores the camera field of view, look sensitivity, sway and the gun model.
+    /// Called when the weapon is holstered, disabled, reset or the player dies.
+    /// </summary>
+    public void ReleaseScope()
+    {
+        bool wasScoped = scoped;
+        scoped = false;
+        if (Scope != null)
+            isAiming = false;
+        SetScopeViewModelHidden(false);
+        ResetScopeRig();
+        scopeFov = 0f;
+
+        if (scopeFovApplied)
+        {
+            scopeFovApplied = false;
+            adsProgress = 0f;
+            if (playerCamera != null)
+                playerCamera.fieldOfView = defaultFOV;
+        }
+
+        if (wasScoped)
+            OnScopeChanged?.Invoke(false);
+    }
+
     #endregion
     
     #region Sway & Bob
@@ -1224,6 +1427,7 @@ public class WeaponController : MonoBehaviour
     {
         isEquipped = false;
         isAiming = false;
+        ReleaseScope();
         ClearFireState();
         
         if (reloadCoroutine != null)
@@ -1305,6 +1509,7 @@ public class WeaponController : MonoBehaviour
         isAiming = false;
         ClearFireState();
         adsProgress = 0f;
+        ReleaseScope();
         ResetReloadVisuals();
         
         if (recoilSystem != null)

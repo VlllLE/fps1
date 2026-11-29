@@ -77,6 +77,8 @@ public class WeaponConfig : ScriptableObject
     [Tooltip("Sway reduction while ADS (0-1)")]
     [Range(0f, 1f)]
     public float adsSwayReduction = 0.7f;
+    [Tooltip("Optical scope magnification steps (one entry = fixed zoom). Leave empty for the default: snipers get a scope, other weapons use adsFOV.")]
+    public float[] scopeMagnifications;
     
     [Header("Recoil - Vertical")]
     [Tooltip("Vertical recoil curve over magazine")]
