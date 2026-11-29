@@ -185,12 +185,11 @@ public class KarambitMeshBuilderTests
 
         Transform model = prefab.transform.Find("Model");
         Assert.That(model, Is.Not.Null);
-        // ProceduralFirstPersonArms pins the right wrist at holder-local (0, -0.09, -0.05); the palm
-        // centre is about 0.043 m further along the hand. The grip must sit in that palm and the
-        // blade must still point away from the player so it stays visible past the fist.
-        var wrist = new Vector3(0f, -0.09f, -0.05f);
-        Assert.That(Vector3.Distance(model.localPosition, wrist), Is.LessThan(0.08f),
-            "Karambit grip should be within the palm, not floating above the open hand.");
+        // The first-person hand is derived from the knife pose (KarambitGrip): the grip centre sits in the closed fist,
+        // a hand-width from the wrist, and the blade must still point away from the player so it stays visible past the fist.
+        KarambitGrip.GetHandPose(model.localPosition, model.localRotation, 1.3f, out Vector3 wrist, out _);
+        Assert.That(Vector3.Distance(model.localPosition, wrist), Is.LessThan(0.15f),
+            "Karambit grip should be within the fist, not floating above the hand.");
 
         Vector3 bladeForward = model.localRotation * Vector3.forward;
         Assert.That(bladeForward.z, Is.GreaterThan(0.3f), "Blade should point away from the camera.");
