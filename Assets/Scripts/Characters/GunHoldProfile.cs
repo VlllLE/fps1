@@ -118,6 +118,9 @@ public sealed class GunHoldProfile
     public Vector3 magFingers = new Vector3(0f, -0.4f, 0.9f);
     public Vector3 magPalmNormal = Vector3.right;
 
+    /// <summary>Orientation of the imported model inside the weapon frame the profile's points are measured in (identity for guns).</summary>
+    public Quaternion modelRotation = Quaternion.identity;
+
     /// <summary>Third-person recoil scale: 1 = rifle round. Muzzle rise, push back and torso rock all scale with it.</summary>
     public float recoilKick = 1f;
     /// <summary>Extra forward lean (degrees) and knee bend (0..1) while aiming, for a braced bipod stance.</summary>
@@ -390,13 +393,11 @@ public static class GunHoldCatalog
                 p.stocked = false;
                 p.twoHanded = false;
                 p.supportHandFreeWhenLowered = true;
-                p.rightGrip = V(0f, 0f, -0.005f);
+                KarambitGrip.ApplyTo(p);
                 p.leftGrip = p.rightGrip;
                 p.leftGripRear = p.rightGrip;
                 p.magwell = p.rightGrip;
                 p.muzzle = V(0f, -0.030f, 0.100f);
-                p.rightFingers = V(0f, -0.55f, 0.83f);
-                p.rightPalmNormal = Vector3.left;
                 p.lowered = new HoldStancePose(V(0.17f, -0.26f, 0.20f), 20f, 0.2f, 0f, 8f);
                 p.ready = new HoldStancePose(V(0.17f, -0.05f, 0.34f), 5f, 0.4f, 0f, 14f);
                 p.aim = new HoldStancePose(V(0.14f, 0.02f, 0.40f), 0f, 0.8f, 0f, 14f);

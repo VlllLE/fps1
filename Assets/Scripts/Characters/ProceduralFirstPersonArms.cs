@@ -67,6 +67,8 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
     private Transform heldMagazine;
     private Transform heldMeleeModel;
     private float meleeBlend;
+    private float fistWeight;
+    private readonly List<SkinnedMeshRenderer> fistRenderers = new List<SkinnedMeshRenderer>();
     private float nextWeaponScan;
 
     /// <summary>Rest point (camera space) the free hand drops to while a one-handed melee weapon is held; below the view frame.</summary>
@@ -175,11 +177,17 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
 
     private Vector3 GetMeleeRightTarget()
     {
+        GetMeleeHandPose(out Vector3 wrist, out _);
+        return wrist;
+    }
+
+    /// <summary>Wrist position and hand rotation (camera space) that keep the held knife rigidly in the closed right hand.</summary>
+    private void GetMeleeHandPose(out Vector3 wristLocal, out Quaternion handLocal)
+    {
         Transform model = heldMeleeModel != null ? heldMeleeModel : heldWeapon.transform;
-        Vector3 point = transform.InverseTransformPoint(model.TransformPoint(heldProfile.rightGrip));
-        Vector3 toShoulder = rightShoulder - point;
-        float backOff = HumanoidAnimator.PalmOffset * armScale;
-        return toShoulder.sqrMagnitude > 1e-6f ? point + toShoulder.normalized * backOff : point;
+        KarambitGrip.GetHandPose(model.position, model.rotation, armScale, out Vector3 wristWorld, out Quaternion handWorld);
+        wristLocal = transform.InverseTransformPoint(wristWorld);
+        handLocal = Quaternion.Inverse(transform.rotation) * handWorld;
     }
 
     private bool TryGetWeaponGrip(bool right, out Vector3 target)
@@ -301,6 +309,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         }
 
         armsRoot = null;
+        fistRenderers.Clear();
         rightArm.upper = rightArm.lower = rightArm.hand = null;
         leftArm.upper = leftArm.lower = leftArm.hand = null;
         if (soldierBuild != null)
@@ -319,8 +328,65 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             return;
 
         float breathe = Mathf.Sin(idleTime * Mathf.PI * 2f * 0.22f) * 0.004f;
-        SolveArm(rightArm, rightShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(true));
-        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false));
+        Quaternion? rightHandRotation = null;
+        Vector3 rightTarget;
+        if (HoldsMelee)
+        {
+            GetMeleeHandPose(out rightTarget, out Quaternion meleeHand);
+            rightHandRotation = meleeHand;
+
+            // A swing that would take the wrist beyond the arm's reach drags the knife back with it, so the blade never leaves the fist.
+            Vector3 toWrist = rightTarget - (rightShoulder + new Vector3(0f, breathe, 0f));
+            float reach = MaxReach;
+            if (toWrist.sqrMagnitude > reach * reach)
+            {
+                Vector3 pull = toWrist.normalized * reach - toWrist;
+                Transform model = heldMeleeModel != null ? heldMeleeModel : heldWeapon.transform;
+                model.position += transform.TransformVector(pull);
+                rightTarget += pull;
+            }
+        }
+        else
+        {
+            rightTarget = GetGripTargetLocal(true);
+        }
+
+        SolveArm(rightArm, rightShoulder + new Vector3(0f, breathe, 0f), rightTarget, rightHandRotation);
+        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null);
+        ApplyFist(HoldsMelee ? 1f : 0f);
+    }
+
+    /// <summary>Current weight (0-1) of the closed-fist blend shape on the right hand.</summary>
+    public float FistWeight => fistWeight;
+
+    /// <summary>Re-bakes the fist blend shape from <see cref="HandFistPose"/> (after its joint or curl values changed).</summary>
+    public void RebuildFistShape()
+    {
+        fistRenderers.Clear();
+        if (soldierBuild == null)
+            return;
+
+        Vector3 handRest = SoldierModelBinder.RestWorldPosition(HumanoidBone.HandR) * armScale;
+        for (int i = 0; i < soldierBuild.renderers.Count; i++)
+        {
+            SkinnedMeshRenderer renderer = soldierBuild.renderers[i];
+            if (renderer != null && HandFistPose.AddBlendShape(renderer.sharedMesh, SoldierModelBinder.ArmsHandRightIndex, handRest, armScale))
+                fistRenderers.Add(renderer);
+        }
+    }
+
+    private void ApplyFist(float target)
+    {
+        fistWeight = Mathf.MoveTowards(fistWeight, target, Application.isPlaying ? Time.deltaTime * 7f : 1f);
+        for (int i = 0; i < fistRenderers.Count; i++)
+        {
+            SkinnedMeshRenderer renderer = fistRenderers[i];
+            if (renderer == null)
+                continue;
+            int index = renderer.sharedMesh.GetBlendShapeIndex(HandFistPose.ShapeName);
+            if (index >= 0)
+                renderer.SetBlendShapeWeight(index, fistWeight * 100f);
+        }
     }
 
     private void BuildArm(Arm arm)
@@ -368,6 +434,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             }
 
             soldierBuild = build;
+            RebuildFistShape();
             return true;
         }
         catch (System.Exception exception)
@@ -414,7 +481,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         renderer.receiveShadows = false;
     }
 
-    private void SolveArm(Arm arm, Vector3 shoulderLocal, Vector3 targetLocal)
+    private void SolveArm(Arm arm, Vector3 shoulderLocal, Vector3 targetLocal, Quaternion? handRotation)
     {
         if (arm.upper == null || arm.lower == null || arm.hand == null)
             return;
@@ -434,7 +501,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         arm.hand.localPosition = wrist;
 
         Vector3 handForward = (targetLocal - wrist).sqrMagnitude > 1e-6f ? lowerDir : Vector3.forward;
-        arm.hand.localRotation = AimDown(handForward, new Vector3(-arm.side, 0f, 0f));
+        arm.hand.localRotation = handRotation ?? AimDown(handForward, new Vector3(-arm.side, 0f, 0f));
     }
 
     private Transform ResolveWeaponHolder()
