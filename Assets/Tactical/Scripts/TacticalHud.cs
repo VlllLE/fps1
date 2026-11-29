@@ -71,6 +71,7 @@ namespace FpsTactical
             }
 
             SetClassSelectActive(false);
+            LoadoutPauseMenu.KeepCursorFree = false;
         }
 
         /// <summary>The player pressed READY, or the page asked to continue: skips the rest of freeze time.</summary>
@@ -137,9 +138,12 @@ namespace FpsTactical
             if (match == null || !match.IsRunning)
                 return;
 
-            bool show = IsClassSelectOpen && !PauseMenuOpen();
-            SetClassSelectActive(show);
-            if (show && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
+            // The class-select state (page, cursor, weapon switching) stays as it is while the Escape menu is open on top;
+            // only its drawing and the Enter shortcut pause.
+            bool open = IsClassSelectOpen;
+            SetClassSelectActive(open);
+            LoadoutPauseMenu.KeepCursorFree = open;
+            if (open && !PauseMenuOpen() && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
                 Ready();
         }
 
@@ -163,7 +167,7 @@ namespace FpsTactical
                 {
                     shownPage = LoadoutMenuPages.Primary;
                     if (shownPage != null)
-                        shownPage.OnPageShown();
+                        LoadoutMenuPages.AcquireView(shownPage);
                     pageShown = true;
                 }
 
@@ -174,9 +178,10 @@ namespace FpsTactical
                 return;
 
             pageShown = false;
-            if (shownPage != null && (!(shownPage is Object unityObject) || unityObject != null))
-                shownPage.OnPageHidden();
+            if (shownPage != null)
+                LoadoutMenuPages.ReleaseView(shownPage);
             shownPage = null;
+            LoadoutPauseMenu.KeepCursorFree = false;
 
             if (PauseMenuOpen())
                 return;
@@ -254,25 +259,29 @@ namespace FpsTactical
             vw = Screen.width / Scale;
             vh = Screen.height / Scale;
             Matrix4x4 previousMatrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(Scale, Scale, 1f));
-
-            if (Event.current.type == EventType.Repaint)
+            GUI.matrix = GuiScale.Matrix(Scale);
+            try
             {
-                DrawTopBar();
-                DrawBombChip();
-                DrawProgress();
-                DrawKillFeed();
-                DrawSpectatorBar();
-                if (!IsClassSelectOpen)
-                    DrawBanner();
-                if (ScoreboardVisible)
-                    DrawScoreboard();
+                if (Event.current.type == EventType.Repaint)
+                {
+                    DrawTopBar();
+                    DrawBombChip();
+                    DrawProgress();
+                    DrawKillFeed();
+                    DrawSpectatorBar();
+                    if (!IsClassSelectOpen)
+                        DrawBanner();
+                    if (ScoreboardVisible)
+                        DrawScoreboard();
+                }
+
+                if (IsClassSelectOpen && !PauseMenuOpen())
+                    DrawClassSelect();
             }
-
-            if (IsClassSelectOpen && !PauseMenuOpen())
-                DrawClassSelect();
-
-            GUI.matrix = previousMatrix;
+            finally
+            {
+                GUI.matrix = previousMatrix;
+            }
         }
 
         #region Top bar

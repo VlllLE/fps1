@@ -84,7 +84,47 @@ public static class LoadoutMenuPages
     public static void Unregister(ILoadoutMenuPage page)
     {
         if (page != null)
+        {
             pages.Remove(page);
+            viewers.Remove(page);
+        }
+    }
+
+    private static readonly Dictionary<ILoadoutMenuPage, int> viewers = new Dictionary<ILoadoutMenuPage, int>();
+
+    /// <summary>
+    /// A screen (the Escape menu, the tactical class select) starts showing <paramref name="page"/>. The page is told it is
+    /// shown for the first viewer only, so one screen opening over the other never switches the page off underneath it.
+    /// </summary>
+    public static void AcquireView(ILoadoutMenuPage page)
+    {
+        if (page == null)
+            return;
+        viewers.TryGetValue(page, out int count);
+        viewers[page] = count + 1;
+        if (count == 0)
+            page.OnPageShown();
+    }
+
+    /// <summary>The matching release of <see cref="AcquireView"/>; the page is hidden when the last viewer leaves.</summary>
+    public static void ReleaseView(ILoadoutMenuPage page)
+    {
+        if (page == null || !viewers.TryGetValue(page, out int count))
+            return;
+        if (count > 1)
+        {
+            viewers[page] = count - 1;
+            return;
+        }
+
+        viewers.Remove(page);
+        if (!(page is Object unityObject) || unityObject != null)
+            page.OnPageHidden();
+    }
+
+    public static int ViewerCount(ILoadoutMenuPage page)
+    {
+        return page != null && viewers.TryGetValue(page, out int count) ? count : 0;
     }
 
     private static void Prune()

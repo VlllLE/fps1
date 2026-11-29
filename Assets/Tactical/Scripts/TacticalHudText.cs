@@ -5,8 +5,8 @@ namespace FpsTactical
     /// <summary>Wording and sizing rules of the tactical HUD, kept free of IMGUI so they can be unit-tested.</summary>
     public static class TacticalHudText
     {
-        public const float MinUiWidth = 520f;
-        public const float BaseUiHeight = 720f;
+        public const float MinUiWidth = GuiScale.MinUiWidth;
+        public const float BaseUiHeight = GuiScale.BaseUiHeight;
 
         /// <summary>
         /// Scale of the IMGUI HUD: 1 at 720p landscape, bigger on tall or high-resolution screens, and small enough that
@@ -14,9 +14,7 @@ namespace FpsTactical
         /// </summary>
         public static float ResolveScale(float screenWidth, float screenHeight)
         {
-            if (screenWidth <= 0f || screenHeight <= 0f)
-                return 1f;
-            return Mathf.Max(0.5f, Mathf.Min(screenHeight / BaseUiHeight, screenWidth / MinUiWidth));
+            return GuiScale.Resolve(screenWidth, screenHeight);
         }
 
         /// <summary>Whole seconds, rounded up, as m:ss.</summary>

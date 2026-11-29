@@ -38,6 +38,23 @@ public class LoadoutPauseMenu : MonoBehaviour
     private bool stylesReady;
 
     public bool IsOpen => open;
+
+    /// <summary>
+    /// Another full-screen menu (the tactical class select) needs the cursor free, so closing this menu must not lock it
+    /// again. The owner sets it every frame while its screen is up.
+    /// </summary>
+    public static bool KeepCursorFree { get; set; }
+
+    /// <summary>The panel rectangle in virtual (scaled) GUI units for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>.</summary>
+    public static Rect PanelRect(float vw, float vh, bool wide)
+    {
+        float w = wide ? Mathf.Min(1040f, vw - 30f) : Mathf.Min(460f, vw - 20f);
+        float h = Mathf.Min(wide ? 680f : 560f, vh - 20f);
+        return new Rect((vw - w) * 0.5f, (vh - h) * 0.5f, w, h);
+    }
+
+    /// <summary>The GUI scale the menu is drawn with at the current window size.</summary>
+    public static float CurrentScale => GuiScale.Resolve(Screen.width, Screen.height);
     public MenuTab CurrentTab => tab;
     public KeyCode LoadoutHotkey => loadoutHotkey;
     public KeyCode MovementHotkey => movementHotkey;
@@ -97,12 +114,13 @@ public class LoadoutPauseMenu : MonoBehaviour
         bool wasOpen = open;
         open = value;
 
+        bool free = open || KeepCursorFree;
         if (firstPersonCamera != null)
-            firstPersonCamera.SetCursorLock(!open);
+            firstPersonCamera.SetCursorLock(!free);
         else
         {
-            Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = open;
+            Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = free;
         }
 
         if (pauseTimeScale)
@@ -133,10 +151,10 @@ public class LoadoutPauseMenu : MonoBehaviour
             return;
 
         if (IsAlive(shownPage))
-            shownPage.OnPageHidden();
+            LoadoutMenuPages.ReleaseView(shownPage);
         shownPage = wanted;
         if (IsAlive(shownPage))
-            shownPage.OnPageShown();
+            LoadoutMenuPages.AcquireView(shownPage);
     }
 
     private static bool IsAlive(ILoadoutMenuPage page)
@@ -172,14 +190,31 @@ public class LoadoutPauseMenu : MonoBehaviour
         if (!open)
             return;
 
+        float scale = CurrentScale;
+        Matrix4x4 previousMatrix = GUI.matrix;
+        int previousDepth = GUI.depth;
+        GUI.matrix = GuiScale.Matrix(scale);
+        try
+        {
+            DrawMenu(Screen.width / scale, Screen.height / scale);
+        }
+        finally
+        {
+            GUI.matrix = previousMatrix;
+            GUI.depth = previousDepth;
+        }
+    }
+
+    private void DrawMenu(float vw, float vh)
+    {
         EnsureStyles();
 
         ILoadoutMenuPage page = tab == MenuTab.Movement ? LoadoutMenuPages.MovementPage : LoadoutMenuPages.Primary;
         bool wide = page != null && tab != MenuTab.Map;
 
-        float w = wide ? Mathf.Min(1040f, Screen.width - 30f) : Mathf.Min(460f, Screen.width - 20f);
-        float h = Mathf.Min(wide ? 680f : 560f, Screen.height - 20f);
-        Rect panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        Rect panel = PanelRect(vw, vh, wide);
+        float w = panel.width;
+        float h = panel.height;
         GUI.Box(panel, GUIContent.none);
 
         float innerW = w - 40f;
