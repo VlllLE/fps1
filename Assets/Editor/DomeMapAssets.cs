@@ -28,8 +28,6 @@ namespace FpsMaps.Dome.EditorTools
         public static Material HoloBars { get; private set; }
         public static Material HoloRadar { get; private set; }
         public static Material HoloGlobe { get; private set; }
-        public static Material TargetBody { get; private set; }
-        public static Material TargetHead { get; private set; }
         public static Material Skybox { get; private set; }
 
         public static Mesh GlassMesh { get; private set; }
@@ -78,8 +76,6 @@ namespace FpsMaps.Dome.EditorTools
 
             TrimTeal = ConfigureStandardEmissive("Mat_Trim_Teal", standard, new Color(0.02f, 0.05f, 0.06f), Teal * 2.6f);
             TrimViolet = ConfigureStandardEmissive("Mat_Trim_Violet", standard, new Color(0.04f, 0.02f, 0.07f), Violet * 2.6f);
-            TargetBody = ConfigureStandardEmissive("Mat_Target_Body", standard, new Color(0.12f, 0.04f, 0.14f), new Color(0.95f, 0.2f, 0.7f) * 1.2f);
-            TargetHead = ConfigureStandardEmissive("Mat_Target_Head", standard, new Color(0.9f, 0.95f, 1f), new Color(0.5f, 0.9f, 1f) * 0.8f);
 
             Glass = ConfigureGlass("Mat_EnergyGlass", glass);
             HoloBars = ConfigureHolo("Mat_Holo_Bars", holo, holoBars, Teal, 1.7f);
