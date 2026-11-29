@@ -81,10 +81,32 @@ public sealed partial class HumanoidAnimator
         fireCycleTime = 0f;
     }
 
+    private MeleeStyle swingStyle;
+    private MeleeFlourish flourishKind;
+    private float flourishTime = 10f;
+
+    /// <summary>The attack style of the swing in progress (or the last one).</summary>
+    public MeleeStyle SwingStyle => swingStyle;
+
+    /// <summary>True while a draw, inspect or idle flourish is playing.</summary>
+    public bool IsFlourishing => flourishKind != MeleeFlourish.None && flourishTime < MeleeCombo.FlourishDuration(flourishKind);
+
+    /// <summary>0..1 through the current flourish (1 once it is over).</summary>
+    public float FlourishProgress => flourishKind == MeleeFlourish.None ? 1f : Mathf.Clamp01(flourishTime / Mathf.Max(0.0001f, MeleeCombo.FlourishDuration(flourishKind)));
+
     /// <summary>Starts a melee swing: wind-up, slash across the body with a lunge and torso twist, recovery.</summary>
-    public void NotifySwing()
+    public void NotifySwing(MeleeStyle style = MeleeStyle.Forehand)
     {
         swingTime = 0f;
+        swingStyle = style;
+        flourishKind = MeleeFlourish.None;
+    }
+
+    /// <summary>Starts a knife flourish (draw, inspect or idle flip): the blade spins about the hand and the arm lifts.</summary>
+    public void NotifyFlourish(MeleeFlourish kind)
+    {
+        flourishKind = kind;
+        flourishTime = 0f;
     }
 
     private void SwingPose(out float yaw, out float pitch, out float roll, out float lunge)
@@ -93,12 +115,40 @@ public sealed partial class HumanoidAnimator
         float wind = Segment(u, 0f, 0.28f);
         float slash = Segment(u, 0.28f, 0.58f);
         float back = Segment(u, 0.58f, 1f);
-        yaw = 42f * wind - 100f * slash + 58f * back;
-        pitch = -18f * wind + 48f * slash - 30f * back;
-        roll = 25f * wind - 70f * slash + 45f * back;
-        lunge = -0.04f * wind + 0.16f * slash - 0.12f * back;
+        switch (swingStyle)
+        {
+            case MeleeStyle.Backhand:
+                yaw = -42f * wind + 100f * slash - 58f * back;
+                pitch = -18f * wind + 48f * slash - 30f * back;
+                roll = -25f * wind + 70f * slash - 45f * back;
+                lunge = -0.04f * wind + 0.16f * slash - 0.12f * back;
+                break;
+            case MeleeStyle.Overhead:
+                yaw = 8f * wind - 18f * slash + 10f * back;
+                pitch = -62f * wind + 125f * slash - 63f * back;
+                roll = 0f;
+                lunge = -0.03f * wind + 0.14f * slash - 0.11f * back;
+                break;
+            case MeleeStyle.FlipSlash:
+                yaw = 42f * wind - 100f * slash + 58f * back;
+                pitch = -18f * wind + 48f * slash - 30f * back;
+                roll = 25f * wind - 70f * slash + 45f * back + 360f * Segment(u, 0.2f, 0.7f);
+                lunge = -0.04f * wind + 0.16f * slash - 0.12f * back;
+                break;
+            case MeleeStyle.Thrust:
+                yaw = 10f * wind - 14f * slash + 4f * back;
+                pitch = -4f * wind + 8f * slash - 4f * back;
+                roll = 0f;
+                lunge = -0.10f * wind + 0.34f * slash - 0.24f * back;
+                break;
+            default:
+                yaw = 42f * wind - 100f * slash + 58f * back;
+                pitch = -18f * wind + 48f * slash - 30f * back;
+                roll = 25f * wind - 70f * slash + 45f * back;
+                lunge = -0.04f * wind + 0.16f * slash - 0.12f * back;
+                break;
+        }
     }
-
     private bool SwingActive => IsSwinging && profile != null && profile.category == HoldCategory.Melee;
 
     /// <summary>Kicks the weapon (and the hands holding it) for one shot. Strength 1 is a rifle round.</summary>
@@ -175,6 +225,7 @@ public sealed partial class HumanoidAnimator
         TickRecoil(dt);
         fireCycleTime += dt;
         swingTime += dt;
+        flourishTime += dt;
         reloading = input.reloading;
         reloadProgress = Mathf.Clamp01(input.reloadProgress);
         reloadCycles = Mathf.Max(1, input.reloadCycles);
@@ -290,6 +341,12 @@ public sealed partial class HumanoidAnimator
             Quaternion facing = Quaternion.Euler(0f, aimYaw + pose.yawOffset, 0f);
             reference += facing * Vector3.forward * swingLunge;
             gunRotation *= Quaternion.Euler(swingPitch, swingYaw, swingRoll);
+        }
+        if (profile.category == HoldCategory.Melee && IsFlourishing)
+        {
+            float f = FlourishProgress;
+            reference += Vector3.up * MeleeCombo.FlourishLift(flourishKind, f);
+            gunRotation *= Quaternion.AngleAxis(MeleeCombo.FlourishSpin(flourishKind, f), Vector3.right);
         }
         gunPosition = reference - gunRotation * profile.ReferencePoint;
 

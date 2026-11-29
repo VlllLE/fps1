@@ -91,6 +91,36 @@ public class WeaponController : MonoBehaviour
     public event Action OnWeaponHolstered;
     /// <summary>Raised when a melee slash starts (drives the slash animation).</summary>
     public event Action OnMeleeSwing;
+    /// <summary>Raised when a melee weapon starts a draw, inspect or idle flourish.</summary>
+    public event Action<MeleeFlourish> OnMeleeFlourish;
+
+    private int meleeComboIndex;
+    private float lastMeleeSwingTime = -100f;
+    private float lastMeleeActionTime;
+    private float flourishUntil;
+    private MeleeFlourish activeFlourish;
+
+    /// <summary>Style of the swing that raised the latest <see cref="OnMeleeSwing"/>.</summary>
+    public MeleeStyle LastMeleeStyle { get; private set; }
+    public MeleeFlourish ActiveFlourish => Time.time < flourishUntil ? activeFlourish : MeleeFlourish.None;
+
+    /// <summary>
+    /// Plays a draw, inspect or idle flourish (visual only). Ignored for non-melee weapons, unequipped weapons,
+    /// during an attack or while another flourish is still playing. Returns true when it started.
+    /// </summary>
+    public bool TryPlayFlourish(MeleeFlourish kind)
+    {
+        if (!IsMelee || !isEquipped || kind == MeleeFlourish.None)
+            return false;
+        if (Time.time < flourishUntil || Time.time < lastMeleeSwingTime + config.meleeSwingDuration)
+            return false;
+
+        activeFlourish = kind;
+        flourishUntil = Time.time + MeleeCombo.FlourishDuration(kind);
+        lastMeleeActionTime = Time.time;
+        OnMeleeFlourish?.Invoke(kind);
+        return true;
+    }
 
     /// <summary>Value broadcast through <see cref="OnAmmoChanged"/> by weapons that do not use ammo.</summary>
     public const int NoAmmoDisplay = -1;
@@ -177,6 +207,8 @@ public class WeaponController : MonoBehaviour
         ApplyFireKick();
         ApplyFireBoltCycle();
         UpdateSpreadRecovery();
+        if (IsMelee && Time.time > lastMeleeActionTime + MeleeCombo.IdleFidgetDelay)
+            TryPlayFlourish(MeleeFlourish.Idle);
     }
 
     /// <summary>Current first-person kick spring (0 at rest, about 0.7 at the peak of one shot). Visual only.</summary>
@@ -595,6 +627,13 @@ public class WeaponController : MonoBehaviour
 
         if (config.fireSound != null && audioSource != null)
             audioSource.PlayOneShot(config.fireSound, config.fireSoundVolume);
+
+        bool hadPrevious = lastMeleeSwingTime > -50f;
+        meleeComboIndex = MeleeCombo.NextIndex(meleeComboIndex, Time.time - lastMeleeSwingTime, hadPrevious);
+        lastMeleeSwingTime = Time.time;
+        lastMeleeActionTime = Time.time;
+        flourishUntil = 0f;
+        LastMeleeStyle = MeleeCombo.StyleAt(meleeComboIndex);
 
         OnMeleeSwing?.Invoke();
         OnWeaponFired?.Invoke();
@@ -1170,6 +1209,15 @@ public class WeaponController : MonoBehaviour
             recoilSystem.SetWeaponConfig(config);
         
         OnWeaponEquipped?.Invoke();
+
+        if (IsMelee)
+        {
+            lastMeleeActionTime = Time.time;
+            flourishUntil = 0f;
+            meleeComboIndex = 0;
+            lastMeleeSwingTime = -100f;
+            TryPlayFlourish(MeleeFlourish.Draw);
+        }
     }
     
     public void Holster()
