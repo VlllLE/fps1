@@ -85,7 +85,7 @@ namespace FpsMaps.Dome.EditorTools
             BuildOuterRing(DomeTacticalLayout.Create());
             BuildCover();
             BuildHolograms();
-            SpawnPointsAndTargets();
+            SpawnPoints();
             SetEnvironmentLayers();
             SpawnPlayer();
 
@@ -862,9 +862,9 @@ namespace FpsMaps.Dome.EditorTools
 
         #endregion
 
-        #region Spawns, targets, player
+        #region Spawns, player
 
-        private static void SpawnPointsAndTargets()
+        private static void SpawnPoints()
         {
             Transform spawns = Group("SpawnPoints");
             Vector3[] points =
@@ -895,35 +895,6 @@ namespace FpsMaps.Dome.EditorTools
                 go.transform.rotation = Quaternion.Euler(0f, s.Yaw, 0f);
                 go.tag = "Respawn";
             }
-
-            Transform targets = Group("Targets");
-            CreateTarget(targets, "Target_Near", new Vector3(0f, 1f, -22f), 1f);
-            CreateTarget(targets, "Target_Dome_N", new Vector3(0f, 1f, 9f), 1f);
-            CreateTarget(targets, "Target_Dome_S", new Vector3(0f, 1f, -9f), 1f);
-            Vector3 catwalk = DomeLayout.Direction(75f) * DomeLayout.CatwalkRadius;
-            CreateTarget(targets, "Target_Catwalk", new Vector3(catwalk.x, DomeLayout.CatwalkTopY + 1f, catwalk.z), 1f);
-            CreateTarget(targets, "Target_Tower_NE", new Vector3(30f, DomeLayout.TowerTopY + 1f, 30f), 1f);
-            CreateTarget(targets, "Target_Tower_SW", new Vector3(-30f, DomeLayout.TowerTopY + 1f, -30f), 1f);
-            CreateTarget(targets, "Target_Gantry", new Vector3(-30f, 4.5f + 1f, 32f), 1f);
-            CreateTarget(targets, "Target_Yard_SE", new Vector3(22f, 1f, -30f), 1f);
-            CreateTarget(targets, "Target_Far", new Vector3(0f, 1.5f, 30f), 1.5f);
-        }
-
-        private static void CreateTarget(Transform parent, string name, Vector3 pos, float scale)
-        {
-            var root = new GameObject(name);
-            root.transform.SetParent(parent, false);
-            root.transform.position = pos;
-
-            GameObject body = Prim(PrimitiveType.Cylinder, "Body", root.transform, Vector3.zero, Quaternion.identity,
-                new Vector3(0.8f * scale, 1f * scale, 0.8f * scale), DomeMapAssets.TargetBody, true, false);
-            body.AddComponent<HitZone>().Configure(HitZoneType.Body);
-
-            GameObject head = Prim(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.3f * scale, 0f), Quaternion.identity,
-                Vector3.one * 0.5f * scale, DomeMapAssets.TargetHead, true, false);
-            head.AddComponent<HitZone>().Configure(HitZoneType.Head);
-
-            root.AddComponent<Target>();
         }
 
         private static void SpawnPlayer()

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using FpsMaps.Dome;
 using NUnit.Framework;
 using UnityEngine;
@@ -118,7 +119,7 @@ public class DomeSmokeTests
     }
 
     [UnityTest]
-    public IEnumerator Scene_HasLightingAndTargets()
+    public IEnumerator Scene_HasLighting()
     {
         Assert.IsNotNull(RenderSettings.skybox, "Skybox should be assigned");
         Assert.IsTrue(RenderSettings.fog, "Fog should be enabled");
@@ -126,26 +127,18 @@ public class DomeSmokeTests
         int lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Length;
         Assert.GreaterOrEqual(lights, 6, "Dome should be lit by directional and coloured point lights");
 
-        int targets = Object.FindObjectsByType<Target>(FindObjectsSortMode.None).Length;
-        Assert.GreaterOrEqual(targets, 6, "Dome should have practice targets");
         yield return null;
     }
 
     [UnityTest]
-    public IEnumerator Targets_WearAMixOfCharacterLooksWithHitZones()
+    public IEnumerator Scene_HasNoStaticTrainingDummies()
     {
-        var looks = new System.Collections.Generic.HashSet<string>();
-        foreach (Target target in Object.FindObjectsByType<Target>(FindObjectsSortMode.None))
-        {
-            var body = target.GetComponent<HumanoidBody>();
-            Assert.IsNotNull(body, target.name + " has a humanoid body");
-            Assert.IsFalse(string.IsNullOrEmpty(body.ActiveLookId), target.name + " wears a character look: " + body.LookFallbackReason);
-            looks.Add(body.ActiveLookId);
-            Assert.IsNotNull(target.transform.Find("Head")?.GetComponent<HitZone>(), target.name + " keeps its head zone");
-            Assert.IsNotNull(target.transform.Find("Body")?.GetComponent<HitZone>(), target.name + " keeps its body zone");
-        }
-
-        Assert.AreEqual(3, looks.Count, "Soldier, Operator and Ghillie are all in use");
+        Assert.AreEqual(0, Object.FindObjectsByType<Target>(FindObjectsSortMode.None).Length, "the Dome has no static training targets");
+        Assert.AreEqual(0, Object.FindObjectsByType<HumanoidBody>(FindObjectsSortMode.None)
+            .Count(b => b.GetComponent<Target>() != null), "no dummy wears a character look");
+        Assert.IsNull(GameObject.Find("Targets"), "the Targets group is gone");
+        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            Assert.IsFalse(t.name.StartsWith("Target_"), t.name + " is a leftover dummy");
         yield return null;
     }
 
