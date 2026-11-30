@@ -55,6 +55,7 @@ Re-sync scene player: **Tools → Sync Test Range Player (Character + Classes)**
 
 - **LOADOUT** tab: pick a **class**, then override the **primary** and **secondary** (the Karambit is secondary-only) and choose a **skin per weapon**. The preview on the right turns the focused weapon; hover a skin to preview it before picking.
 - Choices apply to the player immediately and are saved in `PlayerPrefs` (key `FPS.Loadout.v1`), so they survive scene / map changes and restarts. `F1`–`F4` class picks are saved too. **Reset loadout to defaults** clears the save.
+- Under the lists, a **Gun volume** slider scales every gun shot sound (saved in `PlayerPrefs` key `GunSoundVolume`). Shots are procedural per weapon class, a fitted suppressor plays a quieter, duller sound, and bots' shots are 3D with distance falloff.
 - **MAP** tab: the map selector (unchanged).
 - The catalog also offers the **Pump Shotgun** (9 pellets, short range, per-shell reload) and the **LMG** (100-round belt, slow reload, heavy recoil) as primary or secondary.
 - The weapon/skin/class lists come from `Assets/Resources/WeaponLoadoutCatalog.asset`; after adding a weapon prefab, skin or class run **Tools → Loadout → Rebuild Weapon Catalog**.

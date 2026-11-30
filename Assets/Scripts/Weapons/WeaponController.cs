@@ -729,10 +729,7 @@ public class WeaponController : MonoBehaviour
             Destroy(shell, 3f);
         }
         
-        if (config.fireSound != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(config.fireSound, config.fireSoundVolume);
-        }
+        GunSounds.PlayLocal(audioSource, config);
     }
     
     private void PlayEmptySound()

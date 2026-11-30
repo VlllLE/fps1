@@ -282,7 +282,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             pending.Enqueue(() => focus = newFocus);
         }
 
-        float previewHeight = Mathf.Clamp(height * 0.42f, 140f, 280f);
+        float previewHeight = Mathf.Clamp(height * 0.34f, 100f, 280f);
         Rect previewRect = GUILayoutUtility.GetRect(rightWidth, previewHeight, GUILayout.ExpandWidth(true));
         GUI.Box(previewRect, GUIContent.none);
         if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
@@ -315,6 +315,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             pending.Enqueue(() => svc.ResetToDefaults());
     }
 
+    private string attachmentCaption = string.Empty;
+
     private void DrawAttachmentSection(WeaponLoadoutService svc, LoadoutWeaponEntry weapon)
     {
         WeaponConfig config = weapon.EffectiveConfig;
@@ -327,27 +329,41 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
         IReadOnlyList<WeaponAttachment> kinds = WeaponAttachments.Kinds;
+        string hovered = null;
+        string fittedText = string.Empty;
+        GUILayout.BeginHorizontal();
         for (int i = 0; i < kinds.Count; i++)
         {
             WeaponAttachment kind = kinds[i];
             bool allowed = WeaponAttachments.IsAllowed(config, kind);
             bool on = (fitted & kind) != 0;
+            string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
+            if (on)
+                fittedText += (fittedText.Length > 0 ? "\n" : string.Empty) + WeaponAttachments.DisplayName(kind) + ": " + detail;
 
             GUI.enabled = allowed;
-            bool toggled = GUILayout.Toggle(on, (on ? "[x]  " : "[  ]  ") + WeaponAttachments.DisplayName(kind), toggleStyle, GUILayout.Height(26f));
+            Rect rect = GUILayoutUtility.GetRect(GUIContent.none, toggleStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+            bool toggled = GUI.Toggle(rect, on, (on ? "[x]  " : "[  ]  ") + WeaponAttachments.DisplayName(kind), toggleStyle);
             GUI.enabled = true;
+            if (rect.Contains(Event.current.mousePosition))
+                hovered = WeaponAttachments.DisplayName(kind) + ": " + detail;
             if (allowed && toggled != on)
             {
                 string weaponId = weapon.Id;
                 WeaponAttachment captured = kind;
                 pending.Enqueue(() => svc.ToggleAttachment(weaponId, captured));
             }
-
-            string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
-            GUILayout.Label(detail, captionSmallStyle);
         }
-    }
 
+        GUILayout.EndHorizontal();
+
+        if (Event.current.type == EventType.Repaint)
+        {
+            attachmentCaption = hovered ?? (fittedText.Length > 0 ? fittedText : "Hover an attachment for details.");
+        }
+
+        GUILayout.Label(attachmentCaption, captionSmallStyle, GUILayout.Height(44f));
+    }
     private static string UnavailableReason(WeaponConfig config, WeaponAttachment kind)
     {
         if (kind == WeaponAttachment.RedDot && ScopeProfile.For(config) != null)
