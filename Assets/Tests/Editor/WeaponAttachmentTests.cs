@@ -115,7 +115,7 @@ public class WeaponAttachmentTests
         WeaponConfig fitted = WeaponAttachments.Apply(rifle, WeaponAttachment.ExtendedMag);
 
         Assert.AreNotSame(rifle, fitted);
-        Assert.AreEqual(45, fitted.magazineSize);
+        Assert.AreEqual(50, fitted.magazineSize, "30 + 20");
         Assert.AreEqual(2.2f * WeaponAttachments.ExtendedMagReloadTime, fitted.reloadTime, 0.0001f);
         Assert.AreEqual(1.8f * WeaponAttachments.ExtendedMagReloadTime, fitted.tacticalReloadTime, 0.0001f);
         Assert.AreEqual(1.5f * WeaponAttachments.ExtendedMagReloadTime, fitted.reloadAmmoTime, 0.0001f);
@@ -126,12 +126,49 @@ public class WeaponAttachmentTests
     }
 
     [Test]
-    public void ExtendedMag_RoundsUp_ForSmallMagazines()
+    public void ExtendedMag_AddsExactlyTwentyRounds_OnEveryMagazineSize()
     {
+        Assert.AreEqual(20, WeaponAttachments.ExtendedMagBonus);
+        foreach (int size in new[] { 2, 5, 10, 20, 30, 100 })
+        {
+            WeaponConfig gun = Rifle();
+            gun.magazineSize = size;
+            Assert.AreEqual(size + 20, WeaponAttachments.Apply(gun, WeaponAttachment.ExtendedMag).magazineSize, "mag " + size);
+            Assert.AreEqual(size + 20, WeaponAttachments.ExtendedMagSize(size));
+        }
+
         WeaponConfig bolt = BoltSniper();
         bolt.magazineSize = 5;
-        Assert.AreEqual(8, WeaponAttachments.Apply(bolt, WeaponAttachment.ExtendedMag).magazineSize);
+        Assert.AreEqual(25, WeaponAttachments.Apply(bolt, WeaponAttachment.ExtendedMag).magazineSize);
         Assert.AreEqual(1, WeaponAttachments.ExtendedMagSize(1), "a single-shot weapon stays single-shot");
+    }
+
+    [Test]
+    public void ExtendedMag_BotGuns_StartFullAndRefillToTheBiggerMagazine()
+    {
+        WeaponConfig rifle = Rifle();
+        WeaponConfig fitted = WeaponAttachments.Apply(rifle, WeaponAttachment.ExtendedMag);
+        BotSettings settings = BotSettings.CreatePreset(BotDifficulty.Normal);
+        try
+        {
+            var gun = new BotGun(fitted, settings, new System.Random(3));
+            Assert.AreEqual(50, gun.MagazineSize);
+            Assert.AreEqual(50, gun.Ammo, "a bot spawns with a full extended mag");
+
+            Assert.IsTrue(gun.TryFire(10f));
+            Assert.AreEqual(49, gun.Ammo);
+            gun.Refill();
+            Assert.AreEqual(50, gun.Ammo, "a respawn / round start refills to it");
+
+            gun.TryFire(20f);
+            Assert.IsTrue(gun.TryStartReload(30f));
+            gun.Tick(30f + BotGun.ReloadDuration(fitted, gun.Ammo) + 0.1f, 0.02f);
+            Assert.AreEqual(50, gun.Ammo, "a reload tops it up to the extended size");
+        }
+        finally
+        {
+            Object.DestroyImmediate(settings);
+        }
     }
 
     [Test]
@@ -168,7 +205,7 @@ public class WeaponAttachmentTests
         WeaponConfig rifle = Rifle();
         WeaponConfig fitted = WeaponAttachments.Apply(rifle, WeaponAttachment.ExtendedMag | WeaponAttachment.RedDot | WeaponAttachment.Suppressor);
 
-        Assert.AreEqual(45, fitted.magazineSize);
+        Assert.AreEqual(50, fitted.magazineSize);
         Assert.Less(fitted.adsSpeed, rifle.adsSpeed);
         Assert.Less(fitted.damage, rifle.damage);
         Assert.AreEqual((WeaponAttachment)7, WeaponAttachments.Fitted(fitted));
@@ -214,7 +251,7 @@ public class WeaponAttachmentTests
     public void Describe_MentionsTheNumbers()
     {
         WeaponConfig rifle = Rifle();
-        StringAssert.Contains("30 > 45", WeaponAttachments.Describe(WeaponAttachment.ExtendedMag, rifle));
+        StringAssert.Contains("+20 rounds (30 > 50)", WeaponAttachments.Describe(WeaponAttachment.ExtendedMag, rifle));
         StringAssert.Contains("12%", WeaponAttachments.Describe(WeaponAttachment.RedDot, rifle));
         StringAssert.Contains("-8%", WeaponAttachments.Describe(WeaponAttachment.Suppressor, rifle));
     }

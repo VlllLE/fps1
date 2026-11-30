@@ -22,7 +22,7 @@ public enum WeaponAttachment
 /// </summary>
 public static class WeaponAttachments
 {
-    public const float ExtendedMagCapacity = 1.5f;
+    public const int ExtendedMagBonus = 20;
     public const float ExtendedMagReloadTime = 1.12f;
     public const float RedDotAdsSpeed = 0.88f;
     public const float RedDotAdsSpread = 0.8f;
@@ -54,7 +54,7 @@ public static class WeaponAttachments
         {
             case WeaponAttachment.ExtendedMag:
                 int size = config != null ? config.magazineSize : 0;
-                return "Magazine " + size + " > " + ExtendedMagSize(size) + ", reload " + Percent(ExtendedMagReloadTime) + " slower";
+                return "+" + ExtendedMagBonus + " rounds (" + size + " > " + ExtendedMagSize(size) + "), reload " + Percent(ExtendedMagReloadTime) + " slower";
             case WeaponAttachment.RedDot:
                 return "Red dot reticle when aiming. Aims " + Mathf.RoundToInt((1f - RedDotAdsSpeed) * 100f) + "% faster, aimed spread "
                     + Mathf.RoundToInt((1f - RedDotAdsSpread) * 100f) + "% tighter";
@@ -73,7 +73,7 @@ public static class WeaponAttachments
 
     public static int ExtendedMagSize(int baseSize)
     {
-        return baseSize <= 1 ? baseSize : Mathf.CeilToInt(baseSize * ExtendedMagCapacity);
+        return baseSize <= 1 ? baseSize : baseSize + ExtendedMagBonus;
     }
 
     /// <summary>The attachments actually fitted to <paramref name="config"/>: the weapon's own fit when it is a fitted copy.</summary>
