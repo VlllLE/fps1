@@ -192,7 +192,8 @@ public class MapSelector : MonoBehaviour
             labelStyle = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 13,
-                alignment = TextAnchor.UpperRight
+                alignment = TextAnchor.UpperRight,
+                wordWrap = true
             };
             labelStyle.normal.textColor = new Color(0.9f, 0.95f, 1f);
             shadowStyle = new GUIStyle(labelStyle);
@@ -205,7 +206,8 @@ public class MapSelector : MonoBehaviour
         if (!string.IsNullOrEmpty(status))
             text += "\n" + status;
 
-        var rect = new Rect(Screen.width - 800f, 6f, 790f, 40f);
+        float labelWidth = Mathf.Min(790f, Screen.width - 20f);
+        var rect = new Rect(Screen.width - labelWidth - 10f, 6f, labelWidth, 60f);
         GUI.depth = 10;
         GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), text, shadowStyle);
         GUI.Label(rect, text, labelStyle);

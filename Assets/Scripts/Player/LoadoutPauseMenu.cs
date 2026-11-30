@@ -36,6 +36,7 @@ public class LoadoutPauseMenu : MonoBehaviour
     private GUIStyle buttonStyle;
     private GUIStyle labelStyle;
     private bool stylesReady;
+    private Vector2 mapScroll;
 
     public bool IsOpen => open;
 
@@ -230,7 +231,7 @@ public class LoadoutPauseMenu : MonoBehaviour
         EnsureStyles();
 
         ILoadoutMenuPage page = tab == MenuTab.Movement ? LoadoutMenuPages.MovementPage : LoadoutMenuPages.Primary;
-        bool wide = page != null && tab != MenuTab.Map;
+        bool wide = page != null || tab == MenuTab.Map;
 
         Rect panel = PanelRect(vw, vh, wide);
         float w = panel.width;
@@ -255,7 +256,7 @@ public class LoadoutPauseMenu : MonoBehaviour
         float contentH = Mathf.Max(120f, innerH - footerH - 60f);
         if (tab == MenuTab.Map)
         {
-            DrawMapSection();
+            DrawMapSection(MapViewSize(vw, vh, ReadyAction != null));
         }
         else if (page != null)
         {
@@ -323,37 +324,46 @@ public class LoadoutPauseMenu : MonoBehaviour
         }
     }
 
-    private void DrawMapSection()
+    /// <summary>
+    /// Size (virtual GUI units) of the map card scroll view for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>:
+    /// the panel's inner area minus the toolbar, the heading and status lines and the footer buttons.
+    /// </summary>
+    public static Vector2 MapViewSize(float vw, float vh, bool readyButton)
+    {
+        Rect panel = PanelRect(vw, vh, true);
+        float innerW = panel.width - 40f;
+        float innerH = panel.height - 32f;
+        float footerH = readyButton ? 120f : 74f;
+        if (innerW < 600f)
+            footerH += 40f;
+        return new Vector2(innerW, Mathf.Max(120f, innerH - footerH - 60f - 46f));
+    }
+
+    /// <summary>What clicking a map card does: loads the map and closes the menu when the load starts.</summary>
+    public bool ActivateMapCard(int index)
+    {
+        var selector = MapSelector.EnsureInstance();
+        if (!selector.TryLoadMap(index))
+            return false;
+        SetOpen(false);
+        return true;
+    }
+
+    private void DrawMapSection(Vector2 viewSize)
     {
         var selector = MapSelector.EnsureInstance();
         int current = MapSelector.CurrentMapIndex;
         string currentName = current >= 0 ? MapCatalog.Maps[current].DisplayName : MapSelector.CurrentSceneName;
-        GUILayout.Label($"Map: {currentName}  ({MapCatalog.HotKeySummary()}, PgUp/PgDn)", labelStyle);
+        GUILayout.Label($"Map: {currentName}  ·  click a map or use its hotkey  ·  PgUp/PgDn cycles", labelStyle);
 
-        GUILayout.BeginHorizontal();
-        for (int i = 0; i < MapCatalog.Count; i++)
-        {
-            var entry = MapCatalog.Maps[i];
-            bool available = selector.IsMapAvailable(i);
-            bool isCurrent = i == current;
-            string label = isCurrent ? $"{entry.DisplayName} (current)" : available ? entry.DisplayName : $"{entry.DisplayName} (n/a)";
-
-            bool wasEnabled = GUI.enabled;
-            GUI.enabled = wasEnabled && available && !isCurrent && !selector.IsLoading;
-            if (GUILayout.Button(label, buttonStyle, GUILayout.Height(32f)))
-            {
-                if (selector.TryLoadMap(i))
-                    SetOpen(false);
-            }
-            GUI.enabled = wasEnabled;
-        }
-        GUILayout.EndHorizontal();
+        int clicked = MapCardsView.Draw(viewSize.x, viewSize.y, ref mapScroll, current, selector);
+        if (clicked >= 0)
+            ActivateMapCard(clicked);
 
         string status = selector.StatusMessage;
         if (!string.IsNullOrEmpty(status))
             GUILayout.Label(status, labelStyle);
     }
-
     private void DrawClassButton(string label, ClassDefinition definition)
     {
         if (!GUILayout.Button(label, buttonStyle, GUILayout.Height(34f)))

@@ -145,6 +145,31 @@ public class EscapeMenuPlayTests
     }
 
     [UnityTest]
+    public IEnumerator MapTab_OverClassSelect_ClickingACardLoadsThatMap()
+    {
+        yield return Boot();
+        var selector = MapSelector.EnsureInstance();
+        int target = MapCatalog.IndexOfScene("Dome");
+        Assume.That(target >= 0 && selector.IsMapAvailable(target), "Dome must be in Build Settings");
+
+        menu.OpenTab(LoadoutPauseMenu.MenuTab.Map);
+        yield return null;
+        yield return null;
+        Assert.IsTrue(menu.IsOpen);
+        Assert.AreEqual(LoadoutPauseMenu.MenuTab.Map, menu.CurrentTab);
+        Assert.IsTrue(match.Hud.IsClassSelectOpen, "the class select is still underneath");
+
+        Assert.IsTrue(menu.ActivateMapCard(target));
+        Assert.IsFalse(menu.IsOpen);
+
+        float deadline = Time.realtimeSinceStartup + 30f;
+        while (selector.IsLoading && Time.realtimeSinceStartup < deadline)
+            yield return null;
+
+        Assert.AreEqual("Dome", SceneManager.GetActiveScene().name);
+    }
+
+    [UnityTest]
     public IEnumerator Menu_OpenedDuringTheRound_ReleasesAndRestoresTheCursor()
     {
         yield return Boot();
