@@ -4,20 +4,35 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/// <summary>What a map is for; shown as the small tag on its card in the map picker.</summary>
+public enum MapKind
+{
+    Training,
+    Practice1v1,
+    Tactical
+}
+
 public readonly struct MapEntry
 {
     public readonly string DisplayName;
     public readonly string SceneName;
     public readonly string ScenePath;
     public readonly KeyCode HotKey;
+    public readonly MapKind Kind;
 
-    public MapEntry(string displayName, string sceneName, string scenePath, KeyCode hotKey)
+    public MapEntry(string displayName, string sceneName, string scenePath, KeyCode hotKey, MapKind kind = MapKind.Tactical)
     {
         DisplayName = displayName;
         SceneName = sceneName;
         ScenePath = scenePath;
         HotKey = hotKey;
+        Kind = kind;
     }
+
+    /// <summary>Resources path of the card thumbnail (Assets/Resources/MapThumbs/&lt;scene&gt;.jpg).</summary>
+    public string ThumbnailResource => "MapThumbs/" + SceneName;
+
+    public string KindLabel => MapCatalog.KindLabel(Kind);
 }
 
 /// <summary>Known playable maps plus pure helpers for Build Settings lookups and cycling.</summary>
@@ -25,14 +40,24 @@ public static class MapCatalog
 {
     public static readonly MapEntry[] Maps =
     {
-        new MapEntry("TestRange", "TestRange", "Assets/Scenes/TestRange.unity", KeyCode.F5),
-        new MapEntry("Shipment", "Shipment", "Assets/Scenes/Shipment.unity", KeyCode.F6),
+        new MapEntry("TestRange", "TestRange", "Assets/Scenes/TestRange.unity", KeyCode.F5, MapKind.Training),
+        new MapEntry("Shipment", "Shipment", "Assets/Scenes/Shipment.unity", KeyCode.F6, MapKind.Practice1v1),
         new MapEntry("Dome", "Dome", "Assets/Scenes/Dome.unity", KeyCode.F7),
         new MapEntry("Triad", "Triad", "Assets/Scenes/Triad.unity", KeyCode.Home),
         new MapEntry("Bazaar", "Bazaar", "Assets/Scenes/Bazaar.unity", KeyCode.End),
         new MapEntry("Wasteland", "Wasteland", "Assets/Scenes/Wasteland.unity", KeyCode.Insert),
         new MapEntry("Moon", "Moon", "Assets/Scenes/Moon.unity", KeyCode.Delete),
     };
+
+    public static string KindLabel(MapKind kind)
+    {
+        switch (kind)
+        {
+            case MapKind.Tactical: return "TACTICAL";
+            case MapKind.Practice1v1: return "1V1 PRACTICE";
+            default: return "TRAINING";
+        }
+    }
 
     public static int Count => Maps.Length;
 
