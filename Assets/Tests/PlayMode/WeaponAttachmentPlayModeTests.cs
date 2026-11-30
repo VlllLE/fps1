@@ -48,7 +48,7 @@ public class WeaponAttachmentPlayModeTests
         weapon = service.GetEquippedWeapon(SlotType.Primary);
         Assert.AreNotSame(baseConfig, weapon.Config);
         Assert.AreSame(baseConfig, weapon.Config.BaseConfig);
-        Assert.Greater(weapon.Config.magazineSize, baseConfig.magazineSize);
+        Assert.AreEqual(baseConfig.magazineSize + 20, weapon.Config.magazineSize);
         Assert.AreEqual(weapon.Config.magazineSize, weapon.CurrentAmmo);
         Assert.Less(weapon.Config.damage, baseConfig.damage);
         Assert.AreEqual(all, WeaponAttachmentHost.Get(weapon).Fitted);
