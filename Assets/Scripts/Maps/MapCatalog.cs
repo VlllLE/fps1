@@ -30,6 +30,7 @@ public static class MapCatalog
         new MapEntry("Dome", "Dome", "Assets/Scenes/Dome.unity", KeyCode.F7),
         new MapEntry("Triad", "Triad", "Assets/Scenes/Triad.unity", KeyCode.Home),
         new MapEntry("Bazaar", "Bazaar", "Assets/Scenes/Bazaar.unity", KeyCode.End),
+        new MapEntry("Wasteland", "Wasteland", "Assets/Scenes/Wasteland.unity", KeyCode.Insert),
     };
 
     public static int Count => Maps.Length;

@@ -11,7 +11,8 @@
         "Tactical",
         "BazaarMap",
         "DomeMap",
-        "TriadMap"
+        "TriadMap",
+        "WastelandMap"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
