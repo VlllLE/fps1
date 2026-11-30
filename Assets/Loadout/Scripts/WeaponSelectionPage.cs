@@ -3,18 +3,25 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The weapon selection screen inside <see cref="LoadoutPauseMenu"/>: class, primary, secondary, a skin per weapon and
-/// a live preview of the weapon / skin being looked at (hover a skin to preview it before picking).
+/// The weapon selection screen inside <see cref="LoadoutPauseMenu"/>: class and primary on the left; on the right a live
+/// preview of the primary plus two tabs, the weapon summary and "Camo &amp; Attachments" (a camo with a small swatch of its
+/// texture each, and the attachments, for the equipped primary; hover a camo to preview it before picking). The secondary
+/// is always the karambit and is not selectable.
 /// Every click is queued and executed in Update, never inside OnGUI, so the IMGUI layout stays stable.
 /// </summary>
 [DisallowMultipleComponent]
 public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 {
-    public enum FocusSlot
+    public enum PageTab
     {
-        Primary = 0,
-        Secondary = 1
+        Weapon = 0,
+        CamoAttachments = 1
     }
+
+    public const string CamoTabLabel = "Camo & Attachments";
+    private const float CamoRowHeight = 36f;
+    private const float CamoTwoColumnWidth = 420f;
+    private const float NarrowPageWidth = 640f;
 
     [SerializeField] private WeaponLoadoutService service;
 
@@ -22,7 +29,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     private readonly List<KeyValuePair<Rect, WeaponSkinDefinition>> skinRects = new List<KeyValuePair<Rect, WeaponSkinDefinition>>(32);
     private WeaponPreviewRig rig;
     private bool shown;
-    private FocusSlot focus = FocusSlot.Primary;
+    private PageTab tab = PageTab.Weapon;
     private Vector2 leftScroll;
     private Vector2 skinScroll;
     private bool hasHover;
@@ -32,6 +39,9 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
     private GUIStyle headerStyle;
     private GUIStyle toggleStyle;
+    private GUIStyle camoStyle;
+    private GUIStyle attachStyle;
+    private GUIStyle tabStyle;
     private GUIStyle labelStyle;
     private GUIStyle captionStyle;
     private GUIStyle captionSmallStyle;
@@ -40,7 +50,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     public string PageTitle => "LOADOUT";
     public int SortOrder => 0;
     public bool IsShown => shown;
-    public FocusSlot Focus => focus;
+    public PageTab Tab => tab;
     public WeaponPreviewRig PreviewRig => rig;
 
     public WeaponLoadoutService Service
@@ -98,18 +108,15 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         rig?.SetActive(false);
     }
 
-    public void SetFocus(FocusSlot slot)
+    public void SetTab(PageTab value)
     {
-        focus = slot;
+        tab = value;
     }
 
-    private string FocusedWeaponId()
+    private string PrimaryWeaponId()
     {
         WeaponLoadoutService svc = Service;
-        if (svc == null)
-            return string.Empty;
-        LoadoutSelection selection = svc.Selection;
-        return focus == FocusSlot.Primary ? selection.PrimaryId : selection.SecondaryId;
+        return svc == null ? string.Empty : svc.Selection.PrimaryId;
     }
 
     private void UpdatePreview()
@@ -118,7 +125,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         if (svc == null || rig == null)
             return;
 
-        LoadoutWeaponEntry entry = svc.Catalog.FindWeapon(FocusedWeaponId());
+        LoadoutWeaponEntry entry = svc.Catalog.FindWeapon(PrimaryWeaponId());
         rig.SetPrefab(entry != null ? entry.prefab : null);
         if (entry != null)
         {
@@ -149,7 +156,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             skinRects.Clear();
         }
 
-        float leftWidth = Mathf.Min(340f, width * 0.4f);
+        float leftWidth = width < NarrowPageWidth ? width * 0.36f : Mathf.Min(340f, width * 0.4f);
         float rightWidth = Mathf.Max(200f, width - leftWidth - 16f);
 
         GUILayout.BeginHorizontal(GUILayout.Height(height));
@@ -158,7 +165,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         leftScroll = GUILayout.BeginScrollView(leftScroll, false, false, GUILayout.Width(leftWidth), GUILayout.Height(height));
         DrawClassSection(svc, catalog, selection);
         DrawPrimarySection(svc, catalog, selection);
-        DrawSecondarySection(svc, catalog, selection);
+        DrawSidearmSection(catalog, selection);
         GUILayout.EndScrollView();
         GUILayout.EndVertical();
 
@@ -234,90 +241,92 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             if (SelectButton(WeaponLabel(entry), selected, 30f))
             {
                 LoadoutWeaponEntry captured = entry;
-                pending.Enqueue(() =>
-                {
-                    svc.SelectPrimary(captured);
-                    focus = FocusSlot.Primary;
-                });
+                pending.Enqueue(() => svc.SelectPrimary(captured));
             }
         }
         GUILayout.Space(8f);
     }
 
-    private void DrawSecondarySection(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutSelection selection)
+    private void DrawSidearmSection(WeaponLoadoutCatalog catalog, LoadoutSelection selection)
     {
-        GUILayout.Label("SECONDARY", headerStyle);
-        List<LoadoutWeaponEntry> options = catalog.GetSecondaryOptions(selection.PrimaryId);
-        for (int i = 0; i < options.Count; i++)
-        {
-            LoadoutWeaponEntry entry = options[i];
-            bool selected = selection.SecondaryId == entry.Id;
-            if (SelectButton(WeaponLabel(entry), selected, 30f))
-            {
-                LoadoutWeaponEntry captured = entry;
-                pending.Enqueue(() =>
-                {
-                    svc.SelectSecondary(captured);
-                    focus = FocusSlot.Secondary;
-                });
-            }
-        }
+        GUILayout.Label("SIDEARM", headerStyle);
+        LoadoutWeaponEntry sidearm = catalog.FindWeapon(selection.SecondaryId);
+        GUILayout.Label((sidearm != null ? sidearm.DisplayName : "Karambit") + "  (always equipped)", labelStyle);
         GUILayout.Space(8f);
     }
 
     private void DrawPreviewSection(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutSelection selection, float rightWidth, float height)
     {
         LoadoutWeaponEntry primary = catalog.FindWeapon(selection.PrimaryId);
-        LoadoutWeaponEntry secondary = catalog.FindWeapon(selection.SecondaryId);
 
         string[] tabs =
         {
             "Primary: " + (primary != null ? primary.DisplayName : "-"),
-            "Secondary: " + (secondary != null ? secondary.DisplayName : "-")
+            CamoTabLabel
         };
-        int pickedFocus = GUILayout.Toolbar((int)focus, tabs, toggleStyle, GUILayout.Height(28f));
-        if (pickedFocus != (int)focus)
+        int pickedTab = GUILayout.Toolbar((int)tab, tabs, tabStyle, GUILayout.Height(28f));
+        if (pickedTab != (int)tab)
         {
-            FocusSlot newFocus = (FocusSlot)pickedFocus;
-            pending.Enqueue(() => focus = newFocus);
+            PageTab newTab = (PageTab)pickedTab;
+            pending.Enqueue(() => tab = newTab);
         }
 
-        float previewHeight = Mathf.Clamp(height * 0.34f, 100f, 280f);
+        bool camoTab = tab == PageTab.CamoAttachments;
+        float previewHeight = camoTab ? Mathf.Clamp(height * 0.22f, 64f, 200f) : Mathf.Clamp(height * 0.34f, 90f, 280f);
         Rect previewRect = GUILayoutUtility.GetRect(rightWidth, previewHeight, GUILayout.ExpandWidth(true));
         GUI.Box(previewRect, GUIContent.none);
         if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
             GUI.DrawTexture(previewRect, rig.Texture, ScaleMode.ScaleToFit, false);
 
-        LoadoutWeaponEntry focused = focus == FocusSlot.Primary ? primary : secondary;
-        if (focused == null)
+        if (primary == null)
         {
             GUILayout.Label("No weapon selected.", labelStyle);
             return;
         }
 
-        WeaponSkinDefinition chosen = svc.GetSelectedSkin(focused.Id);
-        WeaponSkinDefinition displayed = hasHover ? hoveredSkin : chosen;
-        string skinLine = hasHover
-            ? $"Previewing: {WeaponLoadoutCatalog.SkinDisplayName(displayed)}"
-            : $"Skin: {WeaponLoadoutCatalog.SkinDisplayName(chosen)}";
-        GUILayout.Label($"{focused.DisplayName}  ·  {focused.WeaponType}", captionStyle);
-        GUILayout.Label(skinLine + (displayed != null ? $"  ({displayed.rarity})" : string.Empty), labelStyle);
+        if (camoTab)
+        {
+            DrawCamoAttachmentsTab(svc, catalog, primary, rightWidth);
+            return;
+        }
 
-        GUILayout.Space(4f);
-        DrawAttachmentSection(svc, focused);
-
-        GUILayout.Space(4f);
-        GUILayout.Label($"SKINS — {focused.DisplayName}", headerStyle);
-        DrawSkinList(svc, catalog, focused, chosen);
-
+        DrawWeaponTab(svc, catalog, primary);
         GUILayout.Space(4f);
         if (GUILayout.Button("Reset loadout to defaults", toggleStyle, GUILayout.Height(28f)))
             pending.Enqueue(() => svc.ResetToDefaults());
     }
 
+    private void DrawWeaponTab(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutWeaponEntry primary)
+    {
+        WeaponSkinDefinition chosen = svc.GetSelectedSkin(primary.Id);
+        WeaponAttachment fitted = svc.GetAttachments(primary.Id);
+        WeaponConfig config = WeaponAttachments.Apply(primary.EffectiveConfig, fitted);
+
+        GUILayout.Label($"{primary.DisplayName}  ·  {primary.WeaponType}", captionStyle);
+        if (config != null)
+            GUILayout.Label($"Magazine {config.magazineSize}  ·  Reload {config.reloadTime:0.0}s", labelStyle);
+        GUILayout.Label("Camo: " + WeaponLoadoutCatalog.SkinDisplayName(chosen) + (chosen != null ? $"  ({chosen.rarity})" : string.Empty), labelStyle);
+        GUILayout.Label("Attachments: " + FittedNames(fitted), labelStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label("Pick a camo and attachments on the " + CamoTabLabel + " tab. The sidearm is always the karambit.", captionSmallStyle);
+        GUILayout.FlexibleSpace();
+    }
+
+    private void DrawCamoAttachmentsTab(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutWeaponEntry primary, float rightWidth)
+    {
+        WeaponSkinDefinition chosen = svc.GetSelectedSkin(primary.Id);
+        WeaponSkinDefinition displayed = hasHover ? hoveredSkin : chosen;
+        string camoName = WeaponLoadoutCatalog.SkinDisplayName(displayed) + (displayed != null ? $" ({displayed.rarity})" : string.Empty);
+        GUILayout.Label((hasHover ? "CAMO — previewing " : "CAMO — ") + camoName, headerStyle);
+        DrawCamoList(svc, catalog, primary, chosen, rightWidth);
+
+        GUILayout.Space(4f);
+        DrawAttachmentSection(svc, primary, rightWidth < CamoTwoColumnWidth - 20f);
+    }
+
     private string attachmentCaption = string.Empty;
 
-    private void DrawAttachmentSection(WeaponLoadoutService svc, LoadoutWeaponEntry weapon)
+    private void DrawAttachmentSection(WeaponLoadoutService svc, LoadoutWeaponEntry weapon, bool compact)
     {
         WeaponConfig config = weapon.EffectiveConfig;
         GUILayout.Label($"ATTACHMENTS — {weapon.DisplayName}", headerStyle);
@@ -342,8 +351,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 fittedText += (fittedText.Length > 0 ? "\n" : string.Empty) + WeaponAttachments.DisplayName(kind) + ": " + detail;
 
             GUI.enabled = allowed;
-            Rect rect = GUILayoutUtility.GetRect(GUIContent.none, toggleStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
-            bool toggled = GUI.Toggle(rect, on, (on ? "[x]  " : "[  ]  ") + WeaponAttachments.DisplayName(kind), toggleStyle);
+            Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+            bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (compact ? ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
             GUI.enabled = true;
             if (rect.Contains(Event.current.mousePosition))
                 hovered = WeaponAttachments.DisplayName(kind) + ": " + detail;
@@ -362,8 +371,31 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             attachmentCaption = hovered ?? (fittedText.Length > 0 ? fittedText : "Hover an attachment for details.");
         }
 
-        GUILayout.Label(attachmentCaption, captionSmallStyle, GUILayout.Height(44f));
+        GUILayout.Label(attachmentCaption, captionSmallStyle, GUILayout.Height(compact ? 44f : 32f));
     }
+    private static string ShortName(WeaponAttachment kind)
+    {
+        switch (kind)
+        {
+            case WeaponAttachment.ExtendedMag: return "Ext. Mag";
+            case WeaponAttachment.RedDot: return "Red Dot";
+            default: return WeaponAttachments.DisplayName(kind);
+        }
+    }
+
+    private static string FittedNames(WeaponAttachment fitted)
+    {
+        string names = string.Empty;
+        IReadOnlyList<WeaponAttachment> kinds = WeaponAttachments.Kinds;
+        for (int i = 0; i < kinds.Count; i++)
+        {
+            if ((fitted & kinds[i]) != 0)
+                names += (names.Length > 0 ? ", " : string.Empty) + WeaponAttachments.DisplayName(kinds[i]);
+        }
+
+        return names.Length > 0 ? names : "none";
+    }
+
     private static string UnavailableReason(WeaponConfig config, WeaponAttachment kind)
     {
         if (kind == WeaponAttachment.RedDot && ScopeProfile.For(config) != null)
@@ -373,7 +405,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         return "Not available on this weapon.";
     }
 
-    private void DrawSkinList(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutWeaponEntry weapon, WeaponSkinDefinition chosen)
+    private void DrawCamoList(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutWeaponEntry weapon, WeaponSkinDefinition chosen, float rightWidth)
     {
         bool repaint = Event.current.type == EventType.Repaint;
         Vector2 mouseOuter = Event.current.mousePosition;
@@ -381,7 +413,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         skinScroll = GUILayout.BeginScrollView(skinScroll, false, false, GUILayout.ExpandHeight(true));
 
         int count = (catalog.skins != null ? catalog.skins.Length : 0) + 1;
-        int perRow = 2;
+        int perRow = rightWidth >= CamoTwoColumnWidth ? 2 : 1;
         for (int index = 0; index < count;)
         {
             GUILayout.BeginHorizontal();
@@ -401,15 +433,19 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 }
 
                 bool selected = skin == chosen;
+                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, camoStyle, GUILayout.Height(CamoRowHeight), GUILayout.ExpandWidth(true));
                 Color previous = GUI.contentColor;
                 GUI.contentColor = RarityColor(skin);
-                bool clicked = SelectButton(WeaponLoadoutCatalog.SkinDisplayName(skin), selected, 28f);
+                bool now = GUI.Toggle(rect, selected, WeaponLoadoutCatalog.SkinDisplayName(skin), camoStyle);
                 GUI.contentColor = previous;
 
                 if (repaint)
-                    skinRects.Add(new KeyValuePair<Rect, WeaponSkinDefinition>(GUILayoutUtility.GetLastRect(), skin));
+                {
+                    DrawSwatch(rect, skin);
+                    skinRects.Add(new KeyValuePair<Rect, WeaponSkinDefinition>(rect, skin));
+                }
 
-                if (clicked)
+                if (now && !selected)
                 {
                     WeaponSkinDefinition captured = skin;
                     string weaponId = weapon.Id;
@@ -438,6 +474,22 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 }
             }
         }
+    }
+
+    private static void DrawSwatch(Rect row, WeaponSkinDefinition skin)
+    {
+        float size = row.height - 8f;
+        Rect tile = new Rect(row.x + 6f, row.y + 4f, size, size);
+        Texture texture = CamoSwatch.TileTexture(skin, out Rect uv);
+        GUI.DrawTextureWithTexCoords(tile, texture, uv, false);
+
+        Color previous = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.85f);
+        GUI.DrawTexture(new Rect(tile.x - 1f, tile.y - 1f, tile.width + 2f, 1f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(tile.x - 1f, tile.yMax, tile.width + 2f, 1f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(tile.x - 1f, tile.y, 1f, tile.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(tile.xMax, tile.y, 1f, tile.height), Texture2D.whiteTexture);
+        GUI.color = previous;
     }
 
     private bool SelectButton(string label, bool selected, float height)
@@ -480,6 +532,14 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         headerStyle.normal.textColor = new Color(1f, 0.85f, 0.4f);
         toggleStyle = new GUIStyle(GUI.skin.button) { fontSize = 14, alignment = TextAnchor.MiddleLeft };
         toggleStyle.padding = new RectOffset(10, 6, 2, 2);
+        toggleStyle.clipping = TextClipping.Clip;
+        tabStyle = new GUIStyle(toggleStyle) { fontSize = 13, alignment = TextAnchor.MiddleCenter };
+        tabStyle.padding = new RectOffset(4, 4, 2, 2);
+        attachStyle = new GUIStyle(toggleStyle) { fontSize = 12, clipping = TextClipping.Clip };
+        attachStyle.padding = new RectOffset(6, 2, 2, 2);
+        camoStyle = new GUIStyle(toggleStyle) { fontSize = 13 };
+        camoStyle.padding = new RectOffset((int)(CamoRowHeight + 6f), 4, 2, 2);
+        camoStyle.clipping = TextClipping.Clip;
         labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         labelStyle.normal.textColor = new Color(0.9f, 0.9f, 0.9f);
         captionSmallStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true };

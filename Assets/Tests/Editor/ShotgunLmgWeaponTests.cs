@@ -204,7 +204,7 @@ public class ShotgunLmgWeaponTests
     // ------------------------------------------------------------------ Catalog
 
     [Test]
-    public void ShippedCatalog_ListsShotgunAndLmgAsPrimaryAndSecondaryOptions()
+    public void ShippedCatalog_ListsShotgunAndLmgAsPrimaryOptions()
     {
         WeaponLoadoutCatalog catalog = WeaponLoadoutCatalog.LoadFromResources();
         Assert.That(catalog, Is.Not.Null);
@@ -232,7 +232,7 @@ public class ShotgunLmgWeaponTests
     }
 
     [Test]
-    public void Catalog_Normalize_KeepsShotgunPrimaryAndLmgSecondary()
+    public void Catalog_Normalize_KeepsShotgunPrimary_AndAnOldLmgSecondaryLoadsAsTheKarambit()
     {
         WeaponLoadoutCatalog catalog = WeaponLoadoutCatalog.LoadFromResources();
         var selection = new LoadoutSelection { PrimaryId = "Shotgun", SecondaryId = "LMG" };
@@ -241,7 +241,7 @@ public class ShotgunLmgWeaponTests
         catalog.Normalize(selection);
 
         Assert.That(selection.PrimaryId, Is.EqualTo("Shotgun"));
-        Assert.That(selection.SecondaryId, Is.EqualTo("LMG"));
+        Assert.That(selection.SecondaryId, Is.EqualTo("Karambit"), "a saved gun secondary is ignored, the sidearm is always the karambit");
         Assert.That(selection.GetSkinId("LMG"), Is.EqualTo("Skin_Prism"));
     }
 
@@ -252,7 +252,7 @@ public class ShotgunLmgWeaponTests
         Assert.That(entry.prefab, Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath)));
         Assert.That(entry.config, Is.SameAs(AssetDatabase.LoadAssetAtPath<WeaponConfig>(configPath)));
         Assert.That(entry.WeaponType, Is.EqualTo(type));
-        Assert.That(entry.allowPrimary && entry.allowSecondary, Is.True);
+        Assert.That(entry.allowPrimary, Is.True);
         Assert.That(entry.IsMelee, Is.False);
         Assert.That(entry.DisplayName, Is.Not.Empty);
     }

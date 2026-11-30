@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Applies and persists the weapon selection (class, primary, secondary, skin per weapon) on the player.
+/// Applies and persists the weapon selection (class, primary, camo and attachments per weapon) on the player. The secondary is always the karambit.
 /// Weapons are spawned through <see cref="ClassLoadoutApplier"/> / <see cref="WeaponSwitcher"/> and skins through
 /// <see cref="WeaponSkinApplier"/>; this component only decides what to spawn and stores the choice.
 /// Added to the player automatically by <see cref="LoadoutBootstrap"/>, so no scene or prefab edits are required.
@@ -133,24 +133,8 @@ public class WeaponLoadoutService : MonoBehaviour
         if (entry == null || entry.prefab == null || !entry.allowPrimary)
             return false;
 
-        string previousPrimary = selection.PrimaryId;
-        if (selection.SecondaryId == entry.Id)
-            selection.SecondaryId = previousPrimary;
         selection.PrimaryId = entry.Id;
         return ApplySelection(0);
-    }
-
-    public bool SelectSecondary(LoadoutWeaponEntry entry)
-    {
-        EnsureReady();
-        if (entry == null || entry.prefab == null || !entry.allowSecondary)
-            return false;
-
-        string previousSecondary = selection.SecondaryId;
-        if (selection.PrimaryId == entry.Id)
-            selection.PrimaryId = previousSecondary;
-        selection.SecondaryId = entry.Id;
-        return ApplySelection(1);
     }
 
     /// <summary>

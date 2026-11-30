@@ -19,22 +19,22 @@ public enum BotRoleHint
     Flanker
 }
 
-/// <summary>What one bot carries and wears: class, primary, optional sidearm and character look.</summary>
+/// <summary>
+/// What one bot carries and wears: class, a primary gun and a character look. Like the player, a bot's secondary is
+/// always the karambit; it never carries a second gun (and does not use the knife).
+/// </summary>
 public sealed class BotLoadout
 {
     public BotClass Class;
     public WeaponConfig Primary;
-    public WeaponConfig Secondary;
     public string Look;
     public string PrimaryToken;
-    public string SecondaryToken;
-    /// <summary>Attachments fitted to the primary / sidearm. <see cref="Primary"/> and <see cref="Secondary"/> already carry them (they are the fitted copies).</summary>
+    /// <summary>Attachments fitted to the primary. <see cref="Primary"/> already carries them (it is the fitted copy).</summary>
     public WeaponAttachment PrimaryAttachments;
-    public WeaponAttachment SecondaryAttachments;
 
     public override string ToString()
     {
-        return Class + " " + (Primary != null ? Primary.weaponName : "-") + " / " + (Secondary != null ? Secondary.weaponName : "-") + " (" + Look + ")";
+        return Class + " " + (Primary != null ? Primary.weaponName : "-") + " (" + Look + ")";
     }
 }
 
@@ -45,23 +45,12 @@ public sealed class BotLoadout
 /// </summary>
 public static class BotLoadouts
 {
-    /// <summary>A sniper-class primary gives way to the sidearm when the target is closer than this (metres).</summary>
-    public const float CloseRange = 8f;
-
-    /// <summary>How long a bot needs to bring the other gun up.</summary>
-    public const float SwapTime = 0.45f;
-
     private static readonly BotClass[] Classes = { BotClass.Assault, BotClass.SMG, BotClass.Sniper, BotClass.Hybrid };
 
     private static readonly string[] AssaultPrimary = { "m4a1", "m4a1", "scar", "scar", "lmg" };
     private static readonly string[] SmgPrimary = { "ump45", "ump45", "ump45", "shotgun" };
     private static readonly string[] SniperPrimary = { "bolt", "bolt", "bolt", "dmr" };
     private static readonly string[] HybridPrimary = { "dmr", "dmr", "scar" };
-
-    private static readonly string[] AssaultSecondary = { "ump45", "shotgun" };
-    private static readonly string[] SmgSecondary = { "shotgun", "m4a1" };
-    private static readonly string[] SniperSecondary = { "ump45", "shotgun", "m4a1" };
-    private static readonly string[] HybridSecondary = { "ump45", "shotgun" };
 
     public static float[] ClassWeights(BotRoleHint hint)
     {
@@ -114,27 +103,18 @@ public static class BotLoadouts
         if (primary == null)
             return null;
 
-        string secondaryToken = PickResolvable(rng, SecondaryTokens(botClass), resolve, primary, out WeaponConfig secondary);
-
-        // Rolled last so the class, look and weapons of a seed never change when attachments are on or off.
+        // Rolled last so the class, look and weapon of a seed never change when attachments are on or off.
         WeaponAttachment primaryFit = WeaponAttachment.None;
-        WeaponAttachment secondaryFit = WeaponAttachment.None;
         if (attachments)
-        {
             primaryFit = WeaponAttachments.RollForBot(rng, primary, botClass == BotClass.Sniper ? 0.45f : 0.2f);
-            secondaryFit = WeaponAttachments.RollForBot(rng, secondary, 0.1f);
-        }
 
         return new BotLoadout
         {
             Class = botClass,
             Primary = WeaponAttachments.Apply(primary, primaryFit),
-            Secondary = secondary != null ? WeaponAttachments.Apply(secondary, secondaryFit) : null,
             Look = look,
             PrimaryToken = primaryToken,
-            SecondaryToken = secondary != null ? secondaryToken : null,
-            PrimaryAttachments = primaryFit,
-            SecondaryAttachments = secondary != null ? secondaryFit : WeaponAttachment.None
+            PrimaryAttachments = primaryFit
         };
     }
 
@@ -147,38 +127,6 @@ public static class BotLoadouts
             case BotClass.Hybrid: return HybridPrimary;
             default: return AssaultPrimary;
         }
-    }
-
-    public static string[] SecondaryTokens(BotClass botClass)
-    {
-        switch (botClass)
-        {
-            case BotClass.SMG: return SmgSecondary;
-            case BotClass.Sniper: return SniperSecondary;
-            case BotClass.Hybrid: return HybridSecondary;
-            default: return AssaultSecondary;
-        }
-    }
-
-    public static bool IsLongRange(WeaponConfig weapon)
-    {
-        return weapon != null && weapon.weaponType == WeaponType.Sniper;
-    }
-
-    /// <summary>
-    /// Whether the bot should hold its sidearm now: the primary is empty or reloading, or a sniper-class primary has a
-    /// target inside <see cref="CloseRange"/>. The sidearm is only chosen when it can actually shoot, and a small
-    /// hysteresis keeps a close-range swap from flickering.
-    /// </summary>
-    public static bool ShouldUseSecondary(bool usingSecondary, bool primaryUsable, bool secondaryUsable, bool primaryLongRange, bool hasTarget, float targetDistance)
-    {
-        float closeLimit = usingSecondary ? CloseRange + 3f : CloseRange;
-        bool closeSniper = primaryLongRange && hasTarget && targetDistance < closeLimit;
-        if (closeSniper && secondaryUsable)
-            return true;
-        if (!primaryUsable)
-            return secondaryUsable || usingSecondary;
-        return false;
     }
 
     private static string PickResolvable(Random rng, string[] tokens, Func<string, WeaponConfig> resolve, WeaponConfig exclude, out WeaponConfig weapon)

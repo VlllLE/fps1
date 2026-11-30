@@ -144,20 +144,34 @@ public class LoadoutSelectionTests
         catalog.Normalize(selection);
 
         Assert.That(selection.PrimaryId, Is.EqualTo("Rifle"));
-        Assert.That(selection.SecondaryId, Is.EqualTo("Smg"));
+        Assert.That(selection.SecondaryId, Is.EqualTo("Knife"), "the old gun secondary is ignored");
     }
 
     [Test]
-    public void Normalize_NeverLeavesSamePrimaryAndSecondary()
+    public void Normalize_OldSaveWithAGunSecondary_LoadsAsTheKnife()
     {
         WeaponLoadoutCatalog catalog = CreateCatalog(out _, out _, out _, out _);
-        var selection = new LoadoutSelection { ClassId = "Assault", PrimaryId = "Smg", SecondaryId = "Smg" };
 
-        catalog.Normalize(selection);
+        foreach (string oldSecondary in new[] { "Smg", "Rifle", "AlsoGone", string.Empty })
+        {
+            var selection = new LoadoutSelection { ClassId = "Assault", PrimaryId = "Smg", SecondaryId = oldSecondary };
+            catalog.Normalize(selection);
+            Assert.That(selection.PrimaryId, Is.EqualTo("Smg"), oldSecondary);
+            Assert.That(selection.SecondaryId, Is.EqualTo("Knife"), "old secondary '" + oldSecondary + "' loads as the knife");
+        }
+    }
 
-        Assert.That(selection.PrimaryId, Is.EqualTo("Smg"));
-        Assert.That(selection.SecondaryId, Is.Not.EqualTo("Smg"));
-        Assert.That(catalog.FindWeapon(selection.SecondaryId), Is.Not.Null);
+    [Test]
+    public void Normalize_OldSavedJsonWithAGunSecondary_LoadsCleanlyThroughTheStore()
+    {
+        WeaponLoadoutCatalog catalog = CreateCatalog(out _, out _, out _, out _);
+        const string legacy = "{\"classId\":\"Assault\",\"primaryId\":\"Rifle\",\"secondaryId\":\"Smg\",\"skins\":[]}";
+        LoadoutSelection loaded = JsonUtility.FromJson<LoadoutSelection>(legacy);
+
+        catalog.Normalize(loaded);
+
+        Assert.That(loaded.PrimaryId, Is.EqualTo("Rifle"));
+        Assert.That(loaded.SecondaryId, Is.EqualTo("Knife"));
     }
 
     [Test]
@@ -178,7 +192,7 @@ public class LoadoutSelectionTests
     }
 
     [Test]
-    public void Options_PrimaryExcludesMelee_SecondaryExcludesPrimary()
+    public void Options_PrimaryExcludesMelee_SidearmIsAlwaysTheKnife()
     {
         WeaponLoadoutCatalog catalog = CreateCatalog(out _, out _, out _, out _);
 
@@ -186,10 +200,10 @@ public class LoadoutSelectionTests
         Assert.That(primary.Count, Is.EqualTo(2));
         Assert.That(primary.Exists(e => e.Id == "Knife"), Is.False);
 
-        List<LoadoutWeaponEntry> secondary = catalog.GetSecondaryOptions("Rifle");
-        Assert.That(secondary.Exists(e => e.Id == "Rifle"), Is.False);
-        Assert.That(secondary.Exists(e => e.Id == "Knife"), Is.True);
-        Assert.That(secondary.Exists(e => e.Id == "Smg"), Is.True);
+        Assert.That(catalog.FindSidearm(), Is.Not.Null);
+        Assert.That(catalog.FindSidearm().Id, Is.EqualTo("Knife"));
+        Assert.That(catalog.FindSidearm().IsMelee, Is.True);
+        Assert.That(catalog.FindSidearm(catalog.FindClass("Gunner")).Id, Is.EqualTo("Knife"), "never a gun, whatever the class");
     }
 
     [Test]
@@ -322,7 +336,7 @@ public class LoadoutSelectionTests
         {
             new LoadoutWeaponEntry { displayName = "Rifle", prefab = rifle, allowPrimary = true, allowSecondary = true },
             new LoadoutWeaponEntry { displayName = "Smg", prefab = smg, allowPrimary = true, allowSecondary = true },
-            new LoadoutWeaponEntry { displayName = "Knife", prefab = knife, allowPrimary = false, allowSecondary = true }
+            new LoadoutWeaponEntry { displayName = "Knife", prefab = knife, config = NewMeleeConfig(), allowPrimary = false, allowSecondary = true }
         };
         catalog.skins = new[] { skin };
         catalog.classes = new[]
@@ -331,6 +345,15 @@ public class LoadoutSelectionTests
             NewClass("Gunner", smg, knife, null, null)
         };
         return catalog;
+    }
+
+    private WeaponConfig NewMeleeConfig()
+    {
+        var config = ScriptableObject.CreateInstance<WeaponConfig>();
+        config.weaponName = "Knife";
+        config.weaponType = WeaponType.Melee;
+        created.Add(config);
+        return config;
     }
 
     private GameObject NewPrefab(string name)

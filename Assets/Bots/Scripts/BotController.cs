@@ -26,8 +26,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     private BotAimModel aim;
     private BotGun gun;
     private BotGun primaryGun;
-    private BotGun secondaryGun;
-    private float weaponReadyAt;
     private System.Random rng;
     private HumanoidBody body;
     private Transform eye;
@@ -187,8 +185,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     public BotLoadout Loadout { get; private set; }
 
     public BotGun PrimaryGun => primaryGun;
-    public BotGun SecondaryGun => secondaryGun;
-    public bool UsingSecondary => secondaryGun != null && gun == secondaryGun;
     public BotSettings Settings => settings;
     public HumanoidBody Body => body;
     public float Health => health;
@@ -320,8 +316,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     private void AttachLoadout(BotLoadout loadout)
     {
         Loadout = loadout;
-        if (loadout != null && loadout.Secondary != null && loadout.Secondary != primaryGun.Config)
-            secondaryGun = new BotGun(loadout.Secondary, settings, rng);
     }
 
     private void OnEnable()
@@ -364,9 +358,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         }
 
         primaryGun.Tick(now, dt);
-        if (secondaryGun != null)
-            secondaryGun.Tick(now, dt);
-        UpdateWeaponChoice(now);
 
         peekTimer.Tick(dt, brain.State == BotState.Attack && seesCurrentTarget);
         BotSenses senses = GatherSenses();
@@ -379,9 +370,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
 
         if (gun.NeedsReload && brain.State != BotState.Attack)
             gun.TryStartReload(now);
-        BotGun holstered = UsingSecondary ? primaryGun : secondaryGun;
-        if (holstered != null && holstered.NeedsReload)
-            holstered.TryStartReload(now);
 
         UpdateCoverSearch(dt, senses);
         Act(dt, now, senses);
@@ -591,7 +579,7 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         FaceToward(facing, dt);
 
         bool fired = false;
-        if (brain.State == BotState.Attack && sees && brain.CanFire && aim.TrackingError <= 12f && !gun.IsReloading && now >= weaponReadyAt)
+        if (brain.State == BotState.Attack && sees && brain.CanFire && aim.TrackingError <= 12f && !gun.IsReloading)
             fired = TryShoot(now, target);
 
         if (fireWatchdog.Update(dt, brain.State == BotState.Attack && !fired && !gun.IsReloading))
@@ -1105,28 +1093,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         }
     }
 
-    private void UpdateWeaponChoice(float now)
-    {
-        if (secondaryGun == null || now < weaponReadyAt)
-            return;
-
-        bool hasTarget = currentTarget != null && !currentTarget.IsDead && seesCurrentTarget;
-        float distance = hasTarget ? Vector3.Distance(transform.position, currentTarget.TargetTransform.position) : float.MaxValue;
-        bool wantSecondary = BotLoadouts.ShouldUseSecondary(
-            UsingSecondary,
-            !primaryGun.IsReloading && !primaryGun.IsEmpty,
-            !secondaryGun.IsReloading && !secondaryGun.IsEmpty,
-            BotLoadouts.IsLongRange(primaryGun.Config),
-            hasTarget,
-            distance);
-        if (wantSecondary == UsingSecondary)
-            return;
-
-        gun = wantSecondary ? secondaryGun : primaryGun;
-        weaponReadyAt = now + BotLoadouts.SwapTime;
-        EquipBodyWeapon(gun.Config);
-    }
-
     private void EquipBodyWeapon(WeaponConfig weapon)
     {
         if (body != null)
@@ -1345,15 +1311,6 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         spawnRotation = transform.rotation;
         health = settings.maxHealth;
         primaryGun.Refill();
-        if (secondaryGun != null)
-            secondaryGun.Refill();
-        if (gun != primaryGun)
-        {
-            gun = primaryGun;
-            EquipBodyWeapon(gun.Config);
-        }
-
-        weaponReadyAt = 0f;
         aim.SnapTo(transform.forward);
         aim.ResetTracking();
         aim.ClearFlinch();

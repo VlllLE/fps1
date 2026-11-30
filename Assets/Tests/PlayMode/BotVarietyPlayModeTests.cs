@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -90,7 +90,7 @@ public class BotVarietyPlayModeTests
 
     private static string Describe(BotController bot)
     {
-        return bot.Loadout.Class + "|" + bot.Loadout.Primary.weaponName + "|" + (bot.Loadout.Secondary != null ? bot.Loadout.Secondary.weaponName : "-") + "|" + bot.Body.ActiveLookId;
+        return bot.Loadout.Class + "|" + bot.Loadout.Primary.weaponName + "|" + bot.Body.ActiveLookId;
     }
 
     [UnityTest]
@@ -103,7 +103,6 @@ public class BotVarietyPlayModeTests
         var classes = new HashSet<BotClass>();
         var looks = new HashSet<string>();
         var primaries = new HashSet<string>();
-        var secondaries = new HashSet<string>();
         foreach (BotController bot in bots)
         {
             Assert.IsNotNull(bot.Loadout, bot.name + " has a loadout");
@@ -111,15 +110,12 @@ public class BotVarietyPlayModeTests
             looks.Add(bot.Body.ActiveLookId);
             primaries.Add(bot.Gun.Config.weaponName);
             Assert.AreSame(bot.Loadout.Primary, bot.PrimaryGun.Config);
-            Assert.IsNotNull(bot.SecondaryGun, "sidearm carried");
-            secondaries.Add(bot.SecondaryGun.Config.weaponName);
             Assert.AreEqual(bot.Loadout.Look, bot.Body.ActiveLookId, "the body wears the rolled look");
         }
 
         Assert.GreaterOrEqual(classes.Count, 3, "classes: " + string.Join(",", classes));
         Assert.AreEqual(3, looks.Count, "looks: " + string.Join(",", looks));
         Assert.GreaterOrEqual(primaries.Count, 4, "primaries: " + string.Join(",", primaries));
-        Assert.GreaterOrEqual(secondaries.Count, 2, "secondaries: " + string.Join(",", secondaries));
     }
 
     [UnityTest]
@@ -164,17 +160,14 @@ public class BotVarietyPlayModeTests
         yield return null;
     }
 
-    private BotController SpawnArmed(string primaryToken, string secondaryToken, Vector3 position)
+    private BotController SpawnArmed(string primaryToken, Vector3 position)
     {
         WeaponConfig primary = manager.ResolveWeapon(primaryToken);
-        WeaponConfig secondary = manager.ResolveWeapon(secondaryToken);
         Assert.IsNotNull(primary, primaryToken);
-        Assert.IsNotNull(secondary, secondaryToken);
         var loadout = new BotLoadout
         {
             Class = BotClass.Assault,
             Primary = primary,
-            Secondary = secondary,
             Look = CharacterLooks.Soldier
         };
         BotController bot = BotController.Create("ArmedBot", position, Quaternion.LookRotation(Vector3.back), manager.Settings, primary, Color.gray, 1, loadout);
@@ -183,55 +176,31 @@ public class BotVarietyPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator EmptyPrimary_SwitchesToTheSidearmAndBackAfterRespawn()
+    public IEnumerator Bots_CarryOnlyTheirPrimary_NoSecondGun()
     {
-        BotController bot = SpawnArmed("m4a1", "ump45", new Vector3(0f, 0f, 0f));
+        BotController bot = SpawnArmed("m4a1", new Vector3(0f, 0f, 0f));
         playerHealth.transform.position = new Vector3(0f, 0.05f, -18f);
 
         float now = Time.time;
         for (int i = 0; i < bot.PrimaryGun.MagazineSize + 2; i++)
             bot.PrimaryGun.TryFire(now + i * 5f);
         Assert.IsTrue(bot.PrimaryGun.IsReloading || bot.PrimaryGun.IsEmpty);
-        Assert.IsFalse(bot.UsingSecondary);
 
-        float timeout = 6f;
-        while (!bot.UsingSecondary && timeout > 0f)
-        {
-            timeout -= Time.deltaTime;
-            yield return null;
-        }
-
-        Assert.IsTrue(bot.UsingSecondary, "the bot pulled its sidearm while the rifle reloads");
-        Assert.AreEqual("UMP45", bot.Gun.Config.weaponName);
+        yield return new WaitForSeconds(1f);
+        Assert.AreSame(bot.PrimaryGun, bot.Gun, "an empty or reloading bot stays on its primary, there is no sidearm to swap to");
+        Assert.AreEqual("M4A1", bot.Gun.Config.weaponName);
 
         bot.Respawn(new Vector3(0f, 0f, 0f), 0f);
-        Assert.IsFalse(bot.UsingSecondary, "respawn starts on the primary again");
-        Assert.AreEqual(bot.PrimaryGun.MagazineSize, bot.PrimaryGun.Ammo);
+        Assert.AreEqual(bot.PrimaryGun.MagazineSize, bot.PrimaryGun.Ammo, "respawn refills the primary");
     }
 
     [UnityTest]
-    public IEnumerator SniperUpClose_PullsTheSidearm()
+    public IEnumerator SniperUpClose_KeepsTheRifle()
     {
-        BotController bot = SpawnArmed("bolt", "shotgun", new Vector3(0f, 0f, 0f));
+        BotController bot = SpawnArmed("bolt", new Vector3(0f, 0f, 0f));
         playerHealth.transform.position = new Vector3(0f, 0.05f, -5f);
 
-        float timeout = 6f;
-        while (!bot.UsingSecondary && timeout > 0f)
-        {
-            timeout -= Time.deltaTime;
-            yield return null;
-        }
-
-        Assert.IsTrue(bot.UsingSecondary, "a bolt-action at 5 m is useless, the shotgun comes out");
-    }
-
-    [UnityTest]
-    public IEnumerator SniperAtRange_KeepsTheRifle()
-    {
-        BotController bot = SpawnArmed("bolt", "shotgun", new Vector3(0f, 0f, 0f));
-        playerHealth.transform.position = new Vector3(0f, 0.05f, -40f);
-
         yield return new WaitForSeconds(2f);
-        Assert.IsFalse(bot.UsingSecondary);
+        Assert.AreSame(bot.PrimaryGun, bot.Gun, "no sidearm swap at close range");
     }
 }
