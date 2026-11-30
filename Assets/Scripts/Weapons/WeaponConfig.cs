@@ -50,6 +50,12 @@ public class WeaponConfig : ScriptableObject
     [Header("Ammo")]
     [Tooltip("Magazine capacity")]
     public int magazineSize = 30;
+    [Tooltip("How the Extended Mag attachment grows the magazine: a flat number of rounds, or a multiple of the capacity (small snipers)")]
+    public ExtendedMagMode extendedMagMode = ExtendedMagMode.FlatBonus;
+    [Tooltip("Rounds added by the Extended Mag when the mode is Flat Bonus")]
+    public int extendedMagBonus = 20;
+    [Tooltip("Capacity multiplier of the Extended Mag when the mode is Proportional (rounded up)")]
+    public float extendedMagMultiplier = 1.5f;
     [Tooltip("Max reserve ammo")]
     public int maxReserveAmmo = 120;
     [Tooltip("Starting reserve ammo")]

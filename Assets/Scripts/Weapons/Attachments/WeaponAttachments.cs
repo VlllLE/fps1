@@ -15,6 +15,13 @@ public enum WeaponAttachment
     Suppressor = 4
 }
 
+/// <summary>How a weapon's Extended Mag grows its magazine (set per weapon in <see cref="WeaponConfig.extendedMagMode"/>).</summary>
+public enum ExtendedMagMode
+{
+    FlatBonus = 0,
+    Proportional = 1
+}
+
 /// <summary>
 /// Rules and stat changes of the weapon attachments. A fitted weapon never edits its config asset: it gets a cached
 /// runtime copy (<see cref="Apply"/>) whose <see cref="WeaponConfig.attachments"/> says what is fitted, so the first-person
@@ -22,7 +29,6 @@ public enum WeaponAttachment
 /// </summary>
 public static class WeaponAttachments
 {
-    public const int ExtendedMagBonus = 20;
     public const float ExtendedMagReloadTime = 1.12f;
     public const float RedDotAdsSpeed = 0.88f;
     public const float RedDotAdsSpread = 0.8f;
@@ -53,8 +59,13 @@ public static class WeaponAttachments
         switch (attachment)
         {
             case WeaponAttachment.ExtendedMag:
-                int size = config != null ? config.magazineSize : 0;
-                return "+" + ExtendedMagBonus + " rounds (" + size + " > " + ExtendedMagSize(size) + "), reload " + Percent(ExtendedMagReloadTime) + " slower";
+                WeaponConfig source = config != null ? config.BaseConfig : null;
+                int size = source != null ? source.magazineSize : 0;
+                int grown = ExtendedMagSize(source);
+                string change = source != null && source.extendedMagMode == ExtendedMagMode.Proportional
+                    ? Percent(source.extendedMagMultiplier) + " capacity"
+                    : "+" + (grown - size) + " rounds";
+                return change + " (" + size + " > " + grown + "), reload " + Percent(ExtendedMagReloadTime) + " slower";
             case WeaponAttachment.RedDot:
                 return "Red dot reticle when aiming. Aims " + Mathf.RoundToInt((1f - RedDotAdsSpeed) * 100f) + "% faster, aimed spread "
                     + Mathf.RoundToInt((1f - RedDotAdsSpread) * 100f) + "% tighter";
@@ -71,9 +82,19 @@ public static class WeaponAttachments
         return (delta >= 0f && !lower ? "+" : string.Empty) + Mathf.RoundToInt(delta) + "%";
     }
 
-    public static int ExtendedMagSize(int baseSize)
+    /// <summary>Magazine size of <paramref name="baseConfig"/> with the extended mag, from the config's own mode (flat rounds or a rounded-up multiple). Single-shot weapons stay single-shot.</summary>
+    public static int ExtendedMagSize(WeaponConfig baseConfig)
     {
-        return baseSize <= 1 ? baseSize : baseSize + ExtendedMagBonus;
+        if (baseConfig == null)
+            return 0;
+
+        int baseSize = baseConfig.magazineSize;
+        if (baseSize <= 1)
+            return baseSize;
+
+        return baseConfig.extendedMagMode == ExtendedMagMode.Proportional
+            ? Mathf.CeilToInt(baseSize * Mathf.Max(1f, baseConfig.extendedMagMultiplier))
+            : baseSize + Mathf.Max(0, baseConfig.extendedMagBonus);
     }
 
     /// <summary>The attachments actually fitted to <paramref name="config"/>: the weapon's own fit when it is a fitted copy.</summary>
@@ -173,7 +194,7 @@ public static class WeaponAttachments
     {
         if ((fitted & WeaponAttachment.ExtendedMag) != 0)
         {
-            copy.magazineSize = ExtendedMagSize(baseConfig.magazineSize);
+            copy.magazineSize = ExtendedMagSize(baseConfig);
             copy.reloadTime = baseConfig.reloadTime * ExtendedMagReloadTime;
             copy.tacticalReloadTime = baseConfig.tacticalReloadTime * ExtendedMagReloadTime;
             copy.reloadAmmoTime = baseConfig.reloadAmmoTime * ExtendedMagReloadTime;

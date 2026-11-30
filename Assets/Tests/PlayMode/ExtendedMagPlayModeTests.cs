@@ -70,8 +70,7 @@ public class ExtendedMagPlayModeTests
     {
         WeaponController weapon = Equip("M4A1", WeaponAttachment.ExtendedMag);
         yield return null;
-        int expected = 30 + WeaponAttachments.ExtendedMagBonus;
-        Assert.AreEqual(50, expected);
+        int expected = 50;
         Assert.AreEqual(expected, weapon.Config.magazineSize);
         Assert.AreEqual(expected, weapon.CurrentAmmo, "spawns full");
         Assert.AreEqual(expected + " | " + weapon.ReserveAmmo, HudAmmoText());
@@ -126,9 +125,10 @@ public class ExtendedMagPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator ExtendedMag_AddsTheSameTwentyToEveryWeaponThatCanTakeIt()
+    public IEnumerator ExtendedMag_FollowsEachWeaponsMode_FlatTwentyOrProportional()
     {
-        int checkedWeapons = 0;
+        int checkedFlat = 0;
+        int checkedProportional = 0;
         foreach (LoadoutWeaponEntry entry in service.Catalog.weapons)
         {
             if (entry == null || entry.prefab == null || !entry.allowPrimary)
@@ -138,13 +138,42 @@ public class ExtendedMagPlayModeTests
                 continue;
 
             int baseSize = prefab.Config.magazineSize;
+            bool proportional = prefab.Config.extendedMagMode == ExtendedMagMode.Proportional;
+            int expected = proportional ? Mathf.CeilToInt(baseSize * 1.5f) : baseSize + 20;
             WeaponController weapon = Equip(entry.Id, WeaponAttachment.ExtendedMag);
             yield return null;
-            Assert.AreEqual(baseSize + 20, weapon.Config.magazineSize, entry.Id);
-            Assert.AreEqual(baseSize + 20, weapon.CurrentAmmo, entry.Id + " spawns full");
-            checkedWeapons++;
+            Assert.AreEqual(expected, weapon.Config.magazineSize, entry.Id);
+            Assert.AreEqual(expected, weapon.CurrentAmmo, entry.Id + " spawns full");
+            Assert.AreEqual(expected + " | " + weapon.ReserveAmmo, HudAmmoText(), entry.Id + " HUD");
+            if (proportional)
+                checkedProportional++;
+            else
+                checkedFlat++;
         }
 
-        Assert.GreaterOrEqual(checkedWeapons, 4, "rifles, SMG and LMG at least");
+        Assert.GreaterOrEqual(checkedFlat, 4, "rifles, SMG and LMG at least");
+        Assert.AreEqual(2, checkedProportional, "the bolt sniper and the DMR");
+    }
+
+    [UnityTest]
+    public IEnumerator ExtendedMag_BoltSniperAndDmr_AreProportional_AndReloadToIt()
+    {
+        WeaponController bolt = Equip("BoltActionSniper", WeaponAttachment.ExtendedMag);
+        yield return null;
+        Assert.AreEqual(8, bolt.Config.magazineSize);
+        Assert.AreEqual("8 | " + bolt.ReserveAmmo, HudAmmoText());
+        bolt.SetAmmo(1, bolt.Config.maxReserveAmmo);
+        bolt.TryReload();
+        yield return new WaitForSeconds(bolt.Config.reloadTime + 0.8f);
+        Assert.AreEqual(8, bolt.CurrentAmmo);
+
+        WeaponController dmr = Equip("DMRSniper", WeaponAttachment.ExtendedMag);
+        yield return null;
+        Assert.AreEqual(15, dmr.Config.magazineSize);
+        Assert.AreEqual("15 | " + dmr.ReserveAmmo, HudAmmoText());
+        Assert.IsTrue(service.ApplySelection());
+        yield return null;
+        dmr = service.GetEquippedWeapon(SlotType.Primary);
+        Assert.AreEqual(15, dmr.CurrentAmmo, "a new round starts full");
     }
 }

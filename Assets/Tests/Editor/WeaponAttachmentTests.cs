@@ -41,8 +41,15 @@ public class WeaponAttachmentTests
     }
 
     private WeaponConfig Rifle() => NewConfig("Rifle", WeaponType.AssaultRifle);
-    private WeaponConfig BoltSniper() => NewConfig("Bolt", WeaponType.Sniper, 60f);
-    private WeaponConfig Dmr() => NewConfig("Dmr", WeaponType.Sniper, 180f);
+    private WeaponConfig BoltSniper() => Proportional(NewConfig("Bolt", WeaponType.Sniper, 60f));
+    private WeaponConfig Dmr() => Proportional(NewConfig("Dmr", WeaponType.Sniper, 180f));
+
+    private static WeaponConfig Proportional(WeaponConfig config)
+    {
+        config.extendedMagMode = ExtendedMagMode.Proportional;
+        config.extendedMagMultiplier = 1.5f;
+        return config;
+    }
 
     // ------------------------------------------------------------ rules
 
@@ -126,21 +133,80 @@ public class WeaponAttachmentTests
     }
 
     [Test]
-    public void ExtendedMag_AddsExactlyTwentyRounds_OnEveryMagazineSize()
+    public void ExtendedMag_FlatBonusMode_AddsExactlyTwentyRounds_OnEveryMagazineSize()
     {
-        Assert.AreEqual(20, WeaponAttachments.ExtendedMagBonus);
+        Assert.AreEqual(ExtendedMagMode.FlatBonus, Rifle().extendedMagMode, "flat is the default");
+        Assert.AreEqual(20, Rifle().extendedMagBonus);
         foreach (int size in new[] { 2, 5, 10, 20, 30, 100 })
         {
             WeaponConfig gun = Rifle();
             gun.magazineSize = size;
             Assert.AreEqual(size + 20, WeaponAttachments.Apply(gun, WeaponAttachment.ExtendedMag).magazineSize, "mag " + size);
-            Assert.AreEqual(size + 20, WeaponAttachments.ExtendedMagSize(size));
+            Assert.AreEqual(size + 20, WeaponAttachments.ExtendedMagSize(gun));
         }
 
+        WeaponConfig single = Rifle();
+        single.magazineSize = 1;
+        Assert.AreEqual(1, WeaponAttachments.ExtendedMagSize(single), "a single-shot weapon stays single-shot");
+    }
+
+    [Test]
+    public void ExtendedMag_ProportionalMode_ScalesAndRoundsUp()
+    {
         WeaponConfig bolt = BoltSniper();
         bolt.magazineSize = 5;
-        Assert.AreEqual(25, WeaponAttachments.Apply(bolt, WeaponAttachment.ExtendedMag).magazineSize);
-        Assert.AreEqual(1, WeaponAttachments.ExtendedMagSize(1), "a single-shot weapon stays single-shot");
+        Assert.AreEqual(8, WeaponAttachments.Apply(bolt, WeaponAttachment.ExtendedMag).magazineSize, "5 x 1.5 = 7.5, rounded up");
+
+        WeaponConfig dmr = Dmr();
+        dmr.magazineSize = 10;
+        Assert.AreEqual(15, WeaponAttachments.Apply(dmr, WeaponAttachment.ExtendedMag).magazineSize);
+
+        dmr.extendedMagMultiplier = 2f;
+        dmr.magazineSize = 10;
+        Assert.AreEqual(20, WeaponAttachments.ExtendedMagSize(dmr), "the multiplier is data, not a constant");
+    }
+
+    [Test]
+    public void ExtendedMag_ModeAndNumbersComeFromTheConfig()
+    {
+        WeaponConfig gun = Rifle();
+        gun.magazineSize = 30;
+        gun.extendedMagBonus = 12;
+        Assert.AreEqual(42, WeaponAttachments.Apply(gun, WeaponAttachment.ExtendedMag).magazineSize);
+
+        gun.extendedMagMode = ExtendedMagMode.Proportional;
+        gun.extendedMagMultiplier = 1.5f;
+        Assert.AreEqual(45, WeaponAttachments.ExtendedMagSize(gun));
+    }
+
+    [Test]
+    public void ExtendedMag_ShippedWeaponConfigs_BoltAndDmrAreProportional_EverythingElseFlat()
+    {
+        string[] proportional = { "BoltActionSniperConfig", "DMRSniperConfig" };
+        string[] flat = { "M4A1Config", "SCARConfig", "UMPConfig", "LMGConfig" };
+        int[] expectedFlat = { 50, 40, 50, 120 };
+        int[] expectedProportional = { 8, 15 };
+
+        for (int i = 0; i < proportional.Length; i++)
+        {
+            WeaponConfig config = LoadShippedConfig(proportional[i]);
+            Assert.AreEqual(ExtendedMagMode.Proportional, config.extendedMagMode, proportional[i]);
+            Assert.AreEqual(expectedProportional[i], WeaponAttachments.Apply(config, WeaponAttachment.ExtendedMag).magazineSize, proportional[i]);
+        }
+
+        for (int i = 0; i < flat.Length; i++)
+        {
+            WeaponConfig config = LoadShippedConfig(flat[i]);
+            Assert.AreEqual(ExtendedMagMode.FlatBonus, config.extendedMagMode, flat[i]);
+            Assert.AreEqual(expectedFlat[i], WeaponAttachments.Apply(config, WeaponAttachment.ExtendedMag).magazineSize, flat[i]);
+        }
+    }
+
+    private static WeaponConfig LoadShippedConfig(string assetName)
+    {
+        string[] guids = UnityEditor.AssetDatabase.FindAssets(assetName + " t:WeaponConfig");
+        Assert.IsNotEmpty(guids, assetName);
+        return UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponConfig>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
     }
 
     [Test]
@@ -252,6 +318,9 @@ public class WeaponAttachmentTests
     {
         WeaponConfig rifle = Rifle();
         StringAssert.Contains("+20 rounds (30 > 50)", WeaponAttachments.Describe(WeaponAttachment.ExtendedMag, rifle));
+        WeaponConfig bolt = BoltSniper();
+        bolt.magazineSize = 5;
+        StringAssert.Contains("+50% capacity (5 > 8)", WeaponAttachments.Describe(WeaponAttachment.ExtendedMag, bolt));
         StringAssert.Contains("12%", WeaponAttachments.Describe(WeaponAttachment.RedDot, rifle));
         StringAssert.Contains("-8%", WeaponAttachments.Describe(WeaponAttachment.Suppressor, rifle));
     }
