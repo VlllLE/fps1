@@ -31,6 +31,7 @@ public static class MapCatalog
         new MapEntry("Triad", "Triad", "Assets/Scenes/Triad.unity", KeyCode.Home),
         new MapEntry("Bazaar", "Bazaar", "Assets/Scenes/Bazaar.unity", KeyCode.End),
         new MapEntry("Wasteland", "Wasteland", "Assets/Scenes/Wasteland.unity", KeyCode.Insert),
+        new MapEntry("Moon", "Moon", "Assets/Scenes/Moon.unity", KeyCode.Delete),
     };
 
     public static int Count => Maps.Length;
