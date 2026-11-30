@@ -1,4 +1,4 @@
-# fps1: CoD-style movement shooter
+#movement shooter
 
 A first-person shooter prototype built in **Unity 6 (6000.6.10f1)** around tight, skill-based movement
 (slide cancelling, bunny hopping, dolphin dives, air strafing, wall bounces) and a small set of arenas,
