@@ -3,6 +3,7 @@ using System.Linq;
 using FpsMaps;
 using FpsMaps.Bazaar;
 using FpsMaps.Dome;
+using FpsMaps.Wasteland;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -89,7 +90,32 @@ public class BombSiteTests
             result.Add(s);
         }
 
+        AddGeneric(result, "Wasteland", WastelandLayout.Create(), (int)WastelandSurface.Hazard, (int)WastelandSurface.Explosive, (int)WastelandSurface.Beacon);
+
         return result;
+    }
+
+    private static void AddGeneric(List<SiteProps> result, string map, TacticalMapData data, int hazard, int explosive, int beacon)
+    {
+        foreach (char site in new[] { 'A', 'B' })
+        {
+            MapZone zone = data.FindZone("PlantZone_" + site);
+            var s = new SiteProps
+            {
+                Map = map, Site = site, Zone = zone.Bounds,
+                Plant = data.Waypoints.First(w => w.Name == "Site" + site + "_Plant").Position
+            };
+            foreach (MapBlock b in data.Blocks.Where(x => x.Name.StartsWith("Bomb" + site + "_")))
+                s.Props.Add(FromBlock(b.Name, b.Center, b.Size, b.Solid, b.Round, b.Surface == hazard ? BombSitePaint.Hazard : b.Surface == explosive ? BombSitePaint.Explosive : b.Surface == beacon ? BombSitePaint.Beacon : BombSitePaint.Metal));
+            foreach (MapRoute r in data.Routes)
+            {
+                var pts = new List<Vector3> { r.Start };
+                pts.AddRange(r.Points);
+                s.Routes.Add(pts);
+            }
+
+            result.Add(s);
+        }
     }
 
     private static float DistanceXZ(Vector3 p, Bounds b)
@@ -191,7 +217,7 @@ public class BombSiteTests
     public void EveryTacticalMap_HasAnExplosivesDumpInsideEachPlantZone()
     {
         List<SiteProps> sites = AllSites();
-        Assert.AreEqual(6, sites.Count);
+        Assert.AreEqual(8, sites.Count);
         foreach (SiteProps s in sites)
         {
             string id = s.Map + " " + s.Site;
