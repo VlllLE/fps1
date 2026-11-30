@@ -143,6 +143,9 @@ public sealed class ThirdPersonGun
             eject.localRotation = Quaternion.identity;
         }
 
+        if (config != null && config.attachments != WeaponAttachment.None)
+            AttachmentVisuals.Build(rootObject.transform, muzzle, config, config.attachments, false);
+
         SetLayer(rootObject, layer);
         var gun = new ThirdPersonGun(rootObject.transform, profile, magazine, bolt, muzzle, usesModel, material, weaponPrefab);
         gun.ejectPoint = eject;

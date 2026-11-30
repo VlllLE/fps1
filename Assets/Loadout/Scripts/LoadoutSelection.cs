@@ -16,10 +16,18 @@ public sealed class LoadoutSelection
         public string skinId;
     }
 
+    [Serializable]
+    public sealed class AttachmentPick
+    {
+        public string weaponId;
+        public int flags;
+    }
+
     [SerializeField] private string classId = string.Empty;
     [SerializeField] private string primaryId = string.Empty;
     [SerializeField] private string secondaryId = string.Empty;
     [SerializeField] private List<SkinPick> skins = new List<SkinPick>();
+    [SerializeField] private List<AttachmentPick> attachments = new List<AttachmentPick>();
 
     public string ClassId
     {
@@ -93,6 +101,63 @@ public sealed class LoadoutSelection
         }
     }
 
+    /// <summary>Attachments fitted to <paramref name="weaponId"/> (each weapon keeps its own fit), or none.</summary>
+    public WeaponAttachment GetAttachments(string weaponId)
+    {
+        if (attachments == null || string.IsNullOrEmpty(weaponId))
+            return WeaponAttachment.None;
+
+        for (int i = 0; i < attachments.Count; i++)
+        {
+            if (attachments[i] != null && attachments[i].weaponId == weaponId)
+                return (WeaponAttachment)attachments[i].flags;
+        }
+
+        return WeaponAttachment.None;
+    }
+
+    public void SetAttachments(string weaponId, WeaponAttachment flags)
+    {
+        if (string.IsNullOrEmpty(weaponId))
+            return;
+        if (attachments == null)
+            attachments = new List<AttachmentPick>();
+
+        for (int i = attachments.Count - 1; i >= 0; i--)
+        {
+            if (attachments[i] == null || attachments[i].weaponId == weaponId)
+                attachments.RemoveAt(i);
+        }
+
+        if (flags != WeaponAttachment.None)
+            attachments.Add(new AttachmentPick { weaponId = weaponId, flags = (int)flags });
+    }
+
+    public int AttachmentPickCount => attachments != null ? attachments.Count : 0;
+
+    /// <summary>Rewrites every attachment pick with <paramref name="fix"/> (weaponId, flags -> allowed flags); picks that end up empty are dropped.</summary>
+    public void FixAttachments(Func<string, WeaponAttachment, WeaponAttachment> fix)
+    {
+        if (attachments == null || fix == null)
+            return;
+
+        for (int i = attachments.Count - 1; i >= 0; i--)
+        {
+            AttachmentPick pick = attachments[i];
+            if (pick == null || string.IsNullOrEmpty(pick.weaponId))
+            {
+                attachments.RemoveAt(i);
+                continue;
+            }
+
+            WeaponAttachment allowed = fix(pick.weaponId, (WeaponAttachment)pick.flags);
+            if (allowed == WeaponAttachment.None)
+                attachments.RemoveAt(i);
+            else
+                pick.flags = (int)allowed;
+        }
+    }
+
     public LoadoutSelection Clone()
     {
         var copy = new LoadoutSelection
@@ -107,6 +172,15 @@ public sealed class LoadoutSelection
             {
                 if (skins[i] != null)
                     copy.skins.Add(new SkinPick { weaponId = skins[i].weaponId, skinId = skins[i].skinId });
+            }
+        }
+
+        if (attachments != null)
+        {
+            for (int i = 0; i < attachments.Count; i++)
+            {
+                if (attachments[i] != null)
+                    copy.attachments.Add(new AttachmentPick { weaponId = attachments[i].weaponId, flags = attachments[i].flags });
             }
         }
 
@@ -130,6 +204,8 @@ public sealed class LoadoutSelection
             JsonUtility.FromJsonOverwrite(json, parsed);
             if (parsed.skins == null)
                 parsed.skins = new List<SkinPick>();
+            if (parsed.attachments == null)
+                parsed.attachments = new List<AttachmentPick>();
             selection = parsed;
             return true;
         }

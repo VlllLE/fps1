@@ -172,6 +172,40 @@ public class WeaponLoadoutService : MonoBehaviour
         return true;
     }
 
+    /// <summary>The attachments fitted to <paramref name="weaponId"/> in the saved loadout.</summary>
+    public WeaponAttachment GetAttachments(string weaponId)
+    {
+        EnsureReady();
+        return selection.GetAttachments(weaponId);
+    }
+
+    /// <summary>
+    /// Fits <paramref name="attachments"/> to <paramref name="weaponId"/> (what the weapon cannot take is dropped), saves it
+    /// and applies it to the equipped copy of that weapon immediately.
+    /// </summary>
+    public bool SelectAttachments(string weaponId, WeaponAttachment attachments)
+    {
+        EnsureReady();
+        if (catalog.FindWeapon(weaponId) == null)
+            return false;
+
+        selection.SetAttachments(weaponId, attachments);
+        catalog.Normalize(selection);
+        selection.Save(store);
+        hasSavedSelection = true;
+        ApplyAttachmentsToLoadout();
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Switches one attachment of a weapon on or off.</summary>
+    public bool ToggleAttachment(string weaponId, WeaponAttachment attachment)
+    {
+        EnsureReady();
+        WeaponAttachment current = selection.GetAttachments(weaponId);
+        return SelectAttachments(weaponId, current ^ attachment);
+    }
+
     /// <summary>The chosen skin for a weapon, or null when it uses its default skin.</summary>
     public WeaponSkinDefinition GetSelectedSkin(string weaponId)
     {
@@ -232,6 +266,7 @@ public class WeaponLoadoutService : MonoBehaviour
         if (!applied)
             return false;
 
+        ApplyAttachmentsToLoadout();
         if (weaponBridge != null)
             weaponBridge.RefreshWeaponBindings();
 
@@ -372,6 +407,7 @@ public class WeaponLoadoutService : MonoBehaviour
         catalog.Normalize(selection);
         selection.Save(store);
         hasSavedSelection = true;
+        ApplyAttachmentsToLoadout();
         ApplySkinsToLoadout();
         Changed?.Invoke();
     }
@@ -409,6 +445,39 @@ public class WeaponLoadoutService : MonoBehaviour
         custom.meleeWeaponConfig = baseClass != null ? baseClass.meleeWeaponConfig : null;
         custom.moveSpeedMultiplier = baseClass != null ? baseClass.moveSpeedMultiplier : 1f;
         return custom;
+    }
+
+    private void ApplyAttachmentsToLoadout()
+    {
+        if (weaponSwitcher == null || catalog == null)
+            return;
+
+        WeaponSlot[] slots = weaponSwitcher.Slots;
+        if (slots == null)
+            return;
+
+        for (int i = 0; i < slots.Length; i++)
+        {
+            WeaponSlot slot = slots[i];
+            if (slot == null || slot.weapon == null)
+                continue;
+
+            string weaponId;
+            switch (slot.slotType)
+            {
+                case SlotType.Primary:
+                    weaponId = selection.PrimaryId;
+                    break;
+                case SlotType.Secondary:
+                    weaponId = selection.SecondaryId;
+                    break;
+                default:
+                    continue;
+            }
+
+            if (!string.IsNullOrEmpty(weaponId))
+                WeaponAttachmentHost.Apply(slot.weapon, selection.GetAttachments(weaponId));
+        }
     }
 
     private void ApplySkinsToLoadout()

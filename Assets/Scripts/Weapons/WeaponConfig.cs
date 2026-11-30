@@ -184,6 +184,13 @@ public class WeaponConfig : ScriptableObject
     public GameObject shellEjectPrefab;
     public float shellEjectForce = 2f;
     
+    /// <summary>Attachments fitted to this runtime copy (see <see cref="WeaponAttachments.Apply"/>). Never saved on the asset.</summary>
+    [System.NonSerialized] public WeaponAttachment attachments;
+    /// <summary>The asset this runtime copy was made from, or null on the asset itself.</summary>
+    [System.NonSerialized] public WeaponConfig attachmentBase;
+
+    public WeaponConfig BaseConfig => attachmentBase != null ? attachmentBase : this;
+
     public float FireInterval => 60f / fireRate;
 
     public bool IsMelee => weaponType == WeaponType.Melee;

@@ -34,6 +34,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     private GUIStyle toggleStyle;
     private GUIStyle labelStyle;
     private GUIStyle captionStyle;
+    private GUIStyle captionSmallStyle;
     private bool stylesReady;
 
     public string PageTitle => "LOADOUT";
@@ -120,7 +121,10 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         LoadoutWeaponEntry entry = svc.Catalog.FindWeapon(FocusedWeaponId());
         rig.SetPrefab(entry != null ? entry.prefab : null);
         if (entry != null)
+        {
             rig.SetSkin(hasHover ? hoveredSkin : svc.GetSelectedSkin(entry.Id));
+            rig.SetAttachments(svc.GetAttachments(entry.Id));
+        }
         rig.Tick(Time.unscaledDeltaTime);
     }
 
@@ -300,12 +304,57 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         GUILayout.Label(skinLine + (displayed != null ? $"  ({displayed.rarity})" : string.Empty), labelStyle);
 
         GUILayout.Space(4f);
+        DrawAttachmentSection(svc, focused);
+
+        GUILayout.Space(4f);
         GUILayout.Label($"SKINS — {focused.DisplayName}", headerStyle);
         DrawSkinList(svc, catalog, focused, chosen);
 
         GUILayout.Space(4f);
         if (GUILayout.Button("Reset loadout to defaults", toggleStyle, GUILayout.Height(28f)))
             pending.Enqueue(() => svc.ResetToDefaults());
+    }
+
+    private void DrawAttachmentSection(WeaponLoadoutService svc, LoadoutWeaponEntry weapon)
+    {
+        WeaponConfig config = weapon.EffectiveConfig;
+        GUILayout.Label($"ATTACHMENTS — {weapon.DisplayName}", headerStyle);
+        if (config == null || config.IsMelee || WeaponAttachments.AllowedFor(config).Count == 0)
+        {
+            GUILayout.Label("This weapon takes no attachments.", labelStyle);
+            return;
+        }
+
+        WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
+        IReadOnlyList<WeaponAttachment> kinds = WeaponAttachments.Kinds;
+        for (int i = 0; i < kinds.Count; i++)
+        {
+            WeaponAttachment kind = kinds[i];
+            bool allowed = WeaponAttachments.IsAllowed(config, kind);
+            bool on = (fitted & kind) != 0;
+
+            GUI.enabled = allowed;
+            bool toggled = GUILayout.Toggle(on, (on ? "[x]  " : "[  ]  ") + WeaponAttachments.DisplayName(kind), toggleStyle, GUILayout.Height(26f));
+            GUI.enabled = true;
+            if (allowed && toggled != on)
+            {
+                string weaponId = weapon.Id;
+                WeaponAttachment captured = kind;
+                pending.Enqueue(() => svc.ToggleAttachment(weaponId, captured));
+            }
+
+            string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
+            GUILayout.Label(detail, captionSmallStyle);
+        }
+    }
+
+    private static string UnavailableReason(WeaponConfig config, WeaponAttachment kind)
+    {
+        if (kind == WeaponAttachment.RedDot && ScopeProfile.For(config) != null)
+            return "Not available: this weapon already has a scope.";
+        if (kind == WeaponAttachment.ExtendedMag && config.perShellReload)
+            return "Not available: tube magazine.";
+        return "Not available on this weapon.";
     }
 
     private void DrawSkinList(WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutWeaponEntry weapon, WeaponSkinDefinition chosen)
@@ -417,6 +466,9 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         toggleStyle.padding = new RectOffset(10, 6, 2, 2);
         labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         labelStyle.normal.textColor = new Color(0.9f, 0.9f, 0.9f);
+        captionSmallStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true };
+        captionSmallStyle.normal.textColor = new Color(0.68f, 0.72f, 0.78f);
+        captionSmallStyle.padding = new RectOffset(10, 4, 0, 2);
         captionStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold };
         captionStyle.normal.textColor = Color.white;
         stylesReady = true;

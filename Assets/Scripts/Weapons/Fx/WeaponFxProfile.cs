@@ -38,7 +38,21 @@ public struct WeaponFxProfile
 
     public static WeaponFxProfile For(WeaponConfig config)
     {
-        return For(config != null ? config.weaponType : WeaponType.AssaultRifle, config != null ? config.fireRate : 600f);
+        WeaponFxProfile profile = For(config != null ? config.weaponType : WeaponType.AssaultRifle, config != null ? config.fireRate : 600f);
+        return WeaponAttachments.IsSuppressed(config) ? Suppressed(profile) : profile;
+    }
+
+    /// <summary>The profile of a suppressed gun: a tiny flash and a faint, thin tracer.</summary>
+    public static WeaponFxProfile Suppressed(WeaponFxProfile profile)
+    {
+        profile.flashScale *= WeaponAttachments.SuppressorFlash;
+        profile.flashLightIntensity *= WeaponAttachments.SuppressorFlash;
+        profile.tracerWidth *= 0.55f;
+        profile.tracerLength *= 0.6f;
+        Color tracer = profile.tracerColor;
+        tracer.a *= 0.45f;
+        profile.tracerColor = tracer;
+        return profile;
     }
 
     public static WeaponFxProfile For(WeaponType type, float fireRate)

@@ -30,6 +30,18 @@ public class LoadoutWeaponEntry
         }
     }
 
+    /// <summary>The weapon's config: the entry's override, or the one on the prefab's <see cref="WeaponController"/>.</summary>
+    public WeaponConfig EffectiveConfig
+    {
+        get
+        {
+            if (config != null)
+                return config;
+            WeaponController controller = prefab != null ? prefab.GetComponent<WeaponController>() : null;
+            return controller != null ? controller.Config : null;
+        }
+    }
+
     public WeaponType WeaponType => config != null ? config.weaponType : WeaponType.AssaultRifle;
     public bool IsMelee => config != null && config.IsMelee;
 }
@@ -208,6 +220,11 @@ public class WeaponLoadoutCatalog : ScriptableObject
         selection.SecondaryId = secondary != null ? secondary.Id : string.Empty;
 
         selection.RemoveSkinsWhere((weaponId, skinId) => FindWeapon(weaponId) == null || FindSkin(skinId) == null);
+        selection.FixAttachments((weaponId, flags) =>
+        {
+            LoadoutWeaponEntry entry = FindWeapon(weaponId);
+            return entry != null ? WeaponAttachments.Sanitize(entry.EffectiveConfig, flags) : WeaponAttachment.None;
+        });
     }
 
     private LoadoutWeaponEntry FirstWeapon(Func<LoadoutWeaponEntry, bool> predicate, string excludeId)

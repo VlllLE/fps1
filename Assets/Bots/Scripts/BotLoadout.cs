@@ -28,6 +28,9 @@ public sealed class BotLoadout
     public string Look;
     public string PrimaryToken;
     public string SecondaryToken;
+    /// <summary>Attachments fitted to the primary / sidearm. <see cref="Primary"/> and <see cref="Secondary"/> already carry them (they are the fitted copies).</summary>
+    public WeaponAttachment PrimaryAttachments;
+    public WeaponAttachment SecondaryAttachments;
 
     public override string ToString()
     {
@@ -97,7 +100,7 @@ public static class BotLoadouts
     /// Rolls a whole loadout. <paramref name="resolve"/> maps a weapon token to its config (null when unavailable); the
     /// roll returns null when no primary of the class can be found at all.
     /// </summary>
-    public static BotLoadout Roll(Random rng, Func<string, WeaponConfig> resolve, BotRoleHint hint = BotRoleHint.Any)
+    public static BotLoadout Roll(Random rng, Func<string, WeaponConfig> resolve, BotRoleHint hint = BotRoleHint.Any, bool attachments = true)
     {
         if (rng == null)
             throw new ArgumentNullException(nameof(rng));
@@ -112,14 +115,26 @@ public static class BotLoadouts
             return null;
 
         string secondaryToken = PickResolvable(rng, SecondaryTokens(botClass), resolve, primary, out WeaponConfig secondary);
+
+        // Rolled last so the class, look and weapons of a seed never change when attachments are on or off.
+        WeaponAttachment primaryFit = WeaponAttachment.None;
+        WeaponAttachment secondaryFit = WeaponAttachment.None;
+        if (attachments)
+        {
+            primaryFit = WeaponAttachments.RollForBot(rng, primary, botClass == BotClass.Sniper ? 0.45f : 0.2f);
+            secondaryFit = WeaponAttachments.RollForBot(rng, secondary, 0.1f);
+        }
+
         return new BotLoadout
         {
             Class = botClass,
-            Primary = primary,
-            Secondary = secondary,
+            Primary = WeaponAttachments.Apply(primary, primaryFit),
+            Secondary = secondary != null ? WeaponAttachments.Apply(secondary, secondaryFit) : null,
             Look = look,
             PrimaryToken = primaryToken,
-            SecondaryToken = secondary != null ? secondaryToken : null
+            SecondaryToken = secondary != null ? secondaryToken : null,
+            PrimaryAttachments = primaryFit,
+            SecondaryAttachments = secondary != null ? secondaryFit : WeaponAttachment.None
         };
     }
 
