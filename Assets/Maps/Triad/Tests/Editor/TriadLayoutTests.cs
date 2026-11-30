@@ -166,7 +166,7 @@ public class TriadLayoutTests
     [Test]
     public void Routes_PointsAreFreeOfGeometry()
     {
-        Assert.AreEqual(6, layout.Routes.Count);
+        Assert.AreEqual(9, layout.Routes.Count);
         foreach (RouteSpec route in layout.Routes)
         {
             var all = new List<Vector3> { route.Start };

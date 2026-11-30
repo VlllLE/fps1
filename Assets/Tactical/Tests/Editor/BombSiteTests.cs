@@ -52,6 +52,27 @@ public class BombSiteTests
             result.Add(s);
         }
 
+        FpsMaps.Triad.TriadLayoutData triad = FpsMaps.Triad.TriadLayout.Create();
+        foreach (char site in new[] { 'A', 'B' })
+        {
+            MapZone zone = triad.FindZone("PlantZone_" + site);
+            var s = new SiteProps
+            {
+                Map = "Triad", Site = site, Zone = zone.Bounds,
+                Plant = triad.Waypoints.First(w => w.Name == "Site" + site + "_Plant").Position
+            };
+            foreach (FpsMaps.Triad.BlockSpec b in triad.Blocks.Where(x => x.Name.StartsWith("Bomb" + site + "_")))
+                s.Props.Add(FromBlock(b.Name, b.Center, b.Size, b.Solid, b.Round, b.Surface == FpsMaps.Triad.TriadSurface.Hazard ? BombSitePaint.Hazard : b.Surface == FpsMaps.Triad.TriadSurface.Explosive ? BombSitePaint.Explosive : b.Surface == FpsMaps.Triad.TriadSurface.Beacon ? BombSitePaint.Beacon : BombSitePaint.Metal));
+            foreach (FpsMaps.Triad.RouteSpec r in triad.Routes)
+            {
+                var pts = new List<Vector3> { r.Start };
+                pts.AddRange(r.Points);
+                s.Routes.Add(pts);
+            }
+
+            result.Add(s);
+        }
+
         DomeTacticalData dome = DomeTacticalLayout.Create();
         foreach (char site in new[] { 'A', 'B' })
         {
@@ -170,7 +191,7 @@ public class BombSiteTests
     public void EveryTacticalMap_HasAnExplosivesDumpInsideEachPlantZone()
     {
         List<SiteProps> sites = AllSites();
-        Assert.AreEqual(4, sites.Count);
+        Assert.AreEqual(6, sites.Count);
         foreach (SiteProps s in sites)
         {
             string id = s.Map + " " + s.Site;

@@ -73,6 +73,13 @@ namespace FpsMaps.Triad.EditorTools
             Add(TriadSurface.Lamp, tiled, white, white, new Color(0.25f, 0.25f, 0.25f), new Color(1f, 0.78f, 0.45f) * 2.4f, 1f, 0.3f, 0f);
             Add(TriadSurface.Skyline, tiled, skyline, skylineEmission, new Color(0.7f, 0.7f, 0.85f), new Color(1f, 0.84f, 0.55f) * 1.7f, 14f, 0.2f, 0f);
 
+            Add(TriadSurface.Explosive, tiled, white, null, new Color(0.82f, 0.1f, 0.07f), Color.black, 1f, 0.45f, 0.35f);
+            Add(TriadSurface.Beacon, tiled, white, white, new Color(1f, 0.78f, 0.2f), new Color(1f, 0.7f, 0.12f) * 2.6f, 1f, 0.3f, 0f);
+            Add(TriadSurface.PaintWhite, tiled, white, null, new Color(0.82f, 0.82f, 0.8f), Color.black, 4f, 0.2f, 0f);
+            Add(TriadSurface.PaintAttack, tiled, white, null, new Color(0.95f, 0.5f, 0.12f), Color.black, 4f, 0.2f, 0f);
+            Add(TriadSurface.PaintDefend, tiled, white, null, new Color(0.18f, 0.5f, 0.9f), Color.black, 4f, 0.2f, 0f);
+            Add(TriadSurface.PaintPlant, tiled, white, null, new Color(0.95f, 0.82f, 0.15f), Color.black, 4f, 0.2f, 0f);
+
             Skybox = ConfigureSkybox("Mat_Skybox_Dusk");
             AssetDatabase.SaveAssets();
         }

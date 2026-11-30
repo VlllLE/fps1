@@ -38,6 +38,28 @@ Tiers: street y = 0, mid y = 4, high y = 8. Stairs rise 0.2 m per 0.3 m step.
 
 ![Top-down render](../../../docs/screenshots/map-triad-top.jpg)
 
+## Tactical setup
+
+Triad runs the round-based bomb mode (see the main README) with its lanes and buildings unchanged.
+
+- **Sites**: A at the north end of the west lane (plant spot x -34, z 31) and B at the north end of the east lane
+  (x 34, z 31), mirror images of each other. Each plant zone is 16 x 14 m, painted with a yellow ring and a ground
+  letter, and holds the shared explosives dump (`BombSiteProps`: hazard crates with a red explosives crate, a TNT
+  bundle, red barrels, a warning sign and a tall glowing A or B letter on two posts) packed against the lane wall
+  so the plant spot and the lane stay open.
+- **Yards**: the south yard is the attacker yard (`BuyZone_Attack`, orange buy line), the north yard the defender yard
+  (`BuyZone_Defend`, blue buy line). Spawns are `Spawn_A##` / `Spawn_D##` plus `PlayerSpawn`.
+- **Routes for the role-aware bots**: every site has waypoints `SiteX_Gate`, `_Back`, `_Plant`, `_Crates`, `_Side` and
+  `_Roof` (a mid-tier overlook on the neighbouring block roof, reached by the block stair slot). Named routes `SiteA`,
+  `SiteB` and `Rotate` (site A gate, the defender yard, site B gate) join the lane, alley and building routes, so
+  flanking attackers, hold-point defenders and rotations have real alternatives; the lanes, alleys and buildings feed
+  both sites.
+- **Bomb markers and round UI** are the shared tactical HUD (class select in freeze time, bomb chip, plant bar).
+
+![Tactical overview](../../../docs/screenshots/map-triad-tactical-overview.jpg)
+![Site A](../../../docs/screenshots/map-triad-tactical-site-a.jpg)
+![Site B from a roof](../../../docs/screenshots/map-triad-tactical-site-b.jpg)
+![Round start](../../../docs/screenshots/map-triad-tactical-round.jpg)
 ## Build the scene
 
 The scene file is generated, not hand-authored:
@@ -60,7 +82,7 @@ the scene to Build Settings. Re-running it regenerates everything.
 - `Tests/PlayMode`: loads the generated scene and checks the player, tagged spawns (not inside geometry),
   NavMesh connectivity between all waypoints, and a real bot walk-through of each lane and each building.
 
-Spawns are tagged `Respawn`; `PlayerSpawn` is in the south yard. Bots use the shared runtime NavMesh built from
+Spawns are tagged `Respawn`; `PlayerSpawn` is in the south yard. `TacticalMapZone` components (a trigger box per plant zone and yard) are written by the builder from the layout data. Bots use the shared runtime NavMesh built from
 colliders (no baked data) and patrol `BotWaypoint` markers named per route: `LaneWest`, `LaneMiddle`,
 `LaneEast`, `Warehouse`, `Office`, `Depot`.
 

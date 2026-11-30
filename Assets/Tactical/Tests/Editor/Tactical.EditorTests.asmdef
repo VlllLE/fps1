@@ -10,7 +10,8 @@
         "Bots",
         "Tactical",
         "BazaarMap",
-        "DomeMap"
+        "DomeMap",
+        "TriadMap"
     ],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],

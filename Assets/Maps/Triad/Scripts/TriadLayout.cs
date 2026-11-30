@@ -11,6 +11,11 @@ namespace FpsMaps.Triad
     /// Each lane holds one enterable two-storey building (Warehouse, Office, Depot). Two city blocks of four
     /// solid masses separate the lanes. Three tiers: street (y 0), mid (mass roofs, upper floors and bridges, y 4)
     /// and high (building roofs, y 8).
+    ///
+    /// Tactical setup: attackers spawn in the south yard, defenders in the north yard. Bomb site A sits at the north end of
+    /// the west lane and site B at the north end of the east lane, each a plant zone with an explosives dump and a tall
+    /// glowing letter; the middle lane (Office) is the contested route that feeds both. Every site has a roof overlook
+    /// on the neighbouring block.
     /// </summary>
     public static class TriadLayout
     {
@@ -26,6 +31,13 @@ namespace FpsMaps.Triad
         public const float StairRise = 0.2f;
         public const float StairRun = 0.3f;
         public const int StairSteps = 20;
+
+        public const float SitePlantX = 34f;
+        public const float SitePlantZ = 31f;
+        public const float SiteZoneWidth = 16f;
+        public const float SiteZoneDepth = 14f;
+        public const float ClusterX = 39.6f;
+        public const float ClusterZ = 29f;
 
         public static readonly float[] LaneCenters = { -34f, 0f, 34f };
         public static readonly string[] LaneNames = { "West", "Middle", "East" };
@@ -122,9 +134,12 @@ namespace FpsMaps.Triad
                 RoofProps();
                 Lamps();
                 Skyline();
+                BombSites();
+                Markers();
                 Spawns();
                 Waypoints();
                 Areas();
+                Zones();
                 Routes();
             }
 
@@ -977,6 +992,110 @@ namespace FpsMaps.Triad
 
             #endregion
 
+            #region Bomb sites and markers
+
+            private void Paint(string name, TriadSurface s, float x0, float x1, float z0, float z1)
+            {
+                Box(name, s, x0, x1, 0f, 0.03f, z0, z1, false);
+            }
+
+            private void BombSites()
+            {
+                G("BombSites");
+                AddBombSite('A', new Vector3(-ClusterX, 0f, ClusterZ), false);
+                AddBombSite('B', new Vector3(ClusterX, 0f, ClusterZ), true);
+            }
+
+            private void AddBombSite(char site, Vector3 origin, bool mirrorX)
+            {
+                BombSiteSet set = BombSiteProps.Build(site, origin, mirrorX, false);
+                foreach (BombSiteProp prop in set.Props)
+                {
+                    BlockSpec b = Box(prop.Name, SurfaceOf(prop.Paint), prop.Center.x - prop.Size.x * 0.5f, prop.Center.x + prop.Size.x * 0.5f,
+                        prop.Center.y - prop.Size.y * 0.5f, prop.Center.y + prop.Size.y * 0.5f,
+                        prop.Center.z - prop.Size.z * 0.5f, prop.Center.z + prop.Size.z * 0.5f, prop.Solid);
+                    b.Round = prop.Round;
+                }
+
+                foreach (BombSiteLight l in set.Lights)
+                    Light(l.Name, l.Position, l.Color, l.Intensity, l.Range);
+            }
+
+            private static TriadSurface SurfaceOf(BombSitePaint paint)
+            {
+                switch (paint)
+                {
+                    case BombSitePaint.Hazard: return TriadSurface.Hazard;
+                    case BombSitePaint.Explosive: return TriadSurface.Explosive;
+                    case BombSitePaint.Beacon: return TriadSurface.Beacon;
+                    default: return TriadSurface.MetalGrey;
+                }
+            }
+
+            private void Markers()
+            {
+                G("Markers");
+                foreach (float xs in new[] { -1f, 1f })
+                {
+                    char site = xs < 0f ? 'A' : 'B';
+                    float cx = SitePlantX * xs;
+                    GroundLetter(site, cx, SitePlantZ);
+                    PlantRing(site.ToString(), cx, SitePlantZ);
+                }
+
+                Paint("BuyLine_Attack", TriadSurface.PaintAttack, -44f, 44f, -48.6f, -48f);
+                Paint("BuyLine_Defend", TriadSurface.PaintDefend, -44f, 44f, 48f, 48.6f);
+                Paint("SpawnStripe_Attack", TriadSurface.PaintAttack, -14f, 14f, -60.4f, -59.8f);
+                Paint("SpawnStripe_Defend", TriadSurface.PaintDefend, -14f, 14f, 59.8f, 60.4f);
+            }
+
+            private void GroundLetter(char c, float cx, float cz)
+            {
+                const float w = 3.6f;
+                const float h = 5.4f;
+                const float t = 0.7f;
+                float x0 = cx - w * 0.5f, x1 = cx + w * 0.5f, z0 = cz - h * 0.5f, z1 = cz + h * 0.5f;
+                string n = "Letter" + c;
+                TriadSurface paint = TriadSurface.PaintWhite;
+                Paint(n + "_L", paint, x0, x0 + t, z0, z1);
+                if (c == 'A')
+                {
+                    Paint(n + "_R", paint, x1 - t, x1, z0, z1);
+                    Paint(n + "_Top", paint, x0, x1, z1 - t, z1);
+                    Paint(n + "_Mid", paint, x0, x1, cz - t * 0.5f, cz + t * 0.5f);
+                }
+                else
+                {
+                    Paint(n + "_Top", paint, x0, x1 - t * 0.5f, z1 - t, z1);
+                    Paint(n + "_Mid", paint, x0, x1 - t * 0.5f, cz - t * 0.5f, cz + t * 0.5f);
+                    Paint(n + "_Bot", paint, x0, x1 - t * 0.5f, z0, z0 + t);
+                    Paint(n + "_RU", paint, x1 - t, x1, cz, z1 - t * 0.5f);
+                    Paint(n + "_RD", paint, x1 - t, x1, z0 + t * 0.5f, cz);
+                }
+            }
+
+            private void PlantRing(string site, float cx, float cz)
+            {
+                const float hx = SiteZoneWidth * 0.5f;
+                const float hz = SiteZoneDepth * 0.5f;
+                const float t = 0.3f;
+                string n = "PlantRing_" + site;
+                Paint(n + "_S", TriadSurface.PaintPlant, cx - hx, cx + hx, cz - hz, cz - hz + t);
+                Paint(n + "_N", TriadSurface.PaintPlant, cx - hx, cx + hx, cz + hz - t, cz + hz);
+                Paint(n + "_W", TriadSurface.PaintPlant, cx - hx, cx - hx + t, cz - hz + t, cz + hz - t);
+                Paint(n + "_E", TriadSurface.PaintPlant, cx + hx - t, cx + hx, cz - hz + t, cz + hz - t);
+            }
+
+            private void Zones()
+            {
+                Data.Zones.Add(MapZone.Plant("A", new Vector3(-SitePlantX, 0f, SitePlantZ), SiteZoneWidth, SiteZoneDepth));
+                Data.Zones.Add(MapZone.Plant("B", new Vector3(SitePlantX, 0f, SitePlantZ), SiteZoneWidth, SiteZoneDepth));
+                Data.Zones.Add(MapZone.Yard("Attack", -HalfWidth, HalfWidth, -YardOuterZ, -YardInnerZ));
+                Data.Zones.Add(MapZone.Yard("Defend", -HalfWidth, HalfWidth, YardInnerZ, YardOuterZ));
+            }
+
+            #endregion
+
             #region Spawns, waypoints, areas, routes
 
             private void Spawns()
@@ -988,7 +1107,7 @@ namespace FpsMaps.Triad
                     float sign = team == 0 ? 1f : -1f;
                     for (int i = 0; i < xs.Length; i++)
                     {
-                        string name = team == 0 && i == 4 ? "PlayerSpawn" : "Spawn_" + (team == 0 ? "A" : "B") + (i + 1).ToString("00");
+                        string name = team == 0 && i == 4 ? "PlayerSpawn" : "Spawn_" + (team == 0 ? "A" : "D") + (i + 1).ToString("00");
                         Data.Spawns.Add(new SpawnSpec
                         {
                             Name = name,
@@ -1071,6 +1190,18 @@ namespace FpsMaps.Triad
                 Wp("Depot_Upper_N", "Depot", 30.5f, 4f, 10f, TriadTier.Mid);
                 Wp("Depot_Upper_NE", "Depot", 37.6f, 4f, 11f, TriadTier.Mid);
                 Wp("Depot_Roof", "Depot", 34f, 8f, 6f, TriadTier.High);
+
+                foreach (float xs in new[] { -1f, 1f })
+                {
+                    string s = xs < 0f ? "A" : "B";
+                    string area = "Site" + s;
+                    Wp("Site" + s + "_Gate", area, 34f * xs, 0.05f, 42f, TriadTier.Ground);
+                    Wp("Site" + s + "_Plant", area, SitePlantX * xs, 0.05f, SitePlantZ, TriadTier.Ground);
+                    Wp("Site" + s + "_Crates", area, 36.5f * xs, 0.05f, 27f, TriadTier.Ground);
+                    Wp("Site" + s + "_Back", area, 41.8f * xs, 0.05f, 40f, TriadTier.Ground);
+                    Wp("Site" + s + "_Side", area, 26.5f * xs, 0.05f, 36f, TriadTier.Ground);
+                    Wp("Site" + s + "_Roof", area, 22.7f * xs, 4.05f, 39f, TriadTier.Mid);
+                }
             }
 
             private void Areas()
@@ -1095,6 +1226,8 @@ namespace FpsMaps.Triad
 
                 Data.Areas.Add(new AreaSpec { Name = "YardSouth", Kind = "Yard", Bounds = BoundsFromMinMax(new Vector3(-44f, 0f, -62f), new Vector3(44f, 5f, -47f)) });
                 Data.Areas.Add(new AreaSpec { Name = "YardNorth", Kind = "Yard", Bounds = BoundsFromMinMax(new Vector3(-44f, 0f, 47f), new Vector3(44f, 5f, 62f)) });
+                Data.Areas.Add(new AreaSpec { Name = "SiteA", Kind = "Site", Bounds = BoundsFromMinMax(new Vector3(-44f, 0f, 20f), new Vector3(-24f, 9f, 46f)) });
+                Data.Areas.Add(new AreaSpec { Name = "SiteB", Kind = "Site", Bounds = BoundsFromMinMax(new Vector3(24f, 0f, 20f), new Vector3(44f, 9f, 46f)) });
                 Data.Areas.Add(new AreaSpec { Name = "BlockWest", Kind = "Block", Bounds = BoundsFromMinMax(new Vector3(-24f, 0f, -46f), new Vector3(-10f, 5f, 46f)) });
                 Data.Areas.Add(new AreaSpec { Name = "BlockEast", Kind = "Block", Bounds = BoundsFromMinMax(new Vector3(10f, 0f, -46f), new Vector3(24f, 5f, 46f)) });
             }
@@ -1123,6 +1256,16 @@ namespace FpsMaps.Triad
                 AddRoute("Depot", new Vector3(34f, 0.05f, -20f),
                     WaypointPosition("Depot_Bay"), WaypointPosition("Depot_Hall"), WaypointPosition("Depot_Upper_S"),
                     WaypointPosition("Depot_Roof"), WaypointPosition("Depot_RoomCentre"));
+                foreach (string s in new[] { "A", "B" })
+                {
+                    AddRoute("Site" + s, WaypointPosition("Site" + s + "_Gate"),
+                        WaypointPosition("Site" + s + "_Back"), WaypointPosition("Site" + s + "_Plant"), WaypointPosition("Site" + s + "_Crates"),
+                        WaypointPosition("Site" + s + "_Side"), WaypointPosition("Site" + s + "_Roof"));
+                }
+
+                AddRoute("Rotate", WaypointPosition("SiteA_Gate"),
+                    WaypointPosition("Yard_N_W"), WaypointPosition("Yard_N_M"), WaypointPosition("Yard_N_E"),
+                    WaypointPosition("SiteB_Gate"), WaypointPosition("SiteB_Plant"));
             }
 
             private Vector3 WaypointPosition(string name)
