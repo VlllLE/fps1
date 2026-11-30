@@ -1,60 +1,87 @@
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Contract tests for character archetype MovementConfig profiles.
+/// Everyone moves with one shared <see cref="MovementConfig"/> (the former Acrobat numbers). These tests pin those values and
+/// make sure the movement archetype system, its menu tab and its assets are really gone.
 /// </summary>
 public class MovementConfigProfileTests
 {
+    private const string ConfigPath = "Assets/Configs/DefaultMovementConfig.asset";
+
+    private static MovementConfig Shipped => AssetDatabase.LoadAssetAtPath<MovementConfig>(ConfigPath);
+
     [Test]
-    public void Scout_IsFasterAndMoreAirborneThanHeavy()
+    public void TheSharedMovementConfig_CarriesTheFormerAcrobatValues()
     {
-        var scout = ScriptableObject.CreateInstance<MovementConfig>();
-        var heavy = ScriptableObject.CreateInstance<MovementConfig>();
-
-        // Mirror authored archetype intent (same numbers as assets / editor setup).
-        scout.walkSpeed = 7.2f;
-        scout.sprintMultiplier = 1.75f;
-        scout.airControl = 0.4f;
-        scout.bhopMaxSpeed = 13f;
-        scout.slideFriction = 0.45f;
-
-        heavy.walkSpeed = 4.8f;
-        heavy.sprintMultiplier = 1.35f;
-        heavy.airControl = 0.18f;
-        heavy.bhopMaxSpeed = 8.5f;
-        heavy.slideFriction = 0.85f;
-
-        Assert.That(scout.walkSpeed, Is.GreaterThan(heavy.walkSpeed));
-        Assert.That(scout.walkSpeed * scout.sprintMultiplier,
-            Is.GreaterThan(heavy.walkSpeed * heavy.sprintMultiplier));
-        Assert.That(scout.airControl, Is.GreaterThan(heavy.airControl));
-        Assert.That(scout.bhopMaxSpeed, Is.GreaterThan(heavy.bhopMaxSpeed));
-        Assert.That(scout.slideFriction, Is.LessThan(heavy.slideFriction));
-
-        Object.DestroyImmediate(scout);
-        Object.DestroyImmediate(heavy);
+        MovementConfig c = Shipped;
+        Assert.That(c, Is.Not.Null);
+        Assert.That(c.walkSpeed, Is.EqualTo(6.4f));
+        Assert.That(c.sprintMultiplier, Is.EqualTo(1.55f));
+        Assert.That(c.jumpForce, Is.EqualTo(9f));
+        Assert.That(c.gravityMultiplier, Is.EqualTo(2.3f));
+        Assert.That(c.coyoteTime, Is.EqualTo(0.16f));
+        Assert.That(c.airControl, Is.EqualTo(0.45f));
+        Assert.That(c.slideBoostSpeed, Is.EqualTo(12f));
+        Assert.That(c.slideDuration, Is.EqualTo(1f));
+        Assert.That(c.bhopMaxSpeed, Is.EqualTo(14f));
+        Assert.That(c.diveForwardSpeed, Is.EqualTo(16f));
+        Assert.That(c.wallBounceForce, Is.EqualTo(12f));
+        Assert.That(c.wallBounceUpForce, Is.EqualTo(7.5f));
+        Assert.That(c.mantleDuration, Is.EqualTo(0.25f));
     }
 
     [Test]
-    public void Acrobat_HasStrongerMobilityWindowsThanMarksman()
+    public void TheSharedMovementConfig_KeepsWallBounceMantleAndSlideOn()
     {
-        var acrobat = ScriptableObject.CreateInstance<MovementConfig>();
-        var marksman = ScriptableObject.CreateInstance<MovementConfig>();
+        MovementConfig c = Shipped;
+        Assert.That(c.enableWallBounce, Is.True);
+        Assert.That(c.enableMantle, Is.True);
+        Assert.That(c.slideBoostSpeed, Is.GreaterThan(0f));
+        Assert.That(c.jumpForce, Is.GreaterThan(0f));
+    }
 
-        acrobat.coyoteTime = 0.16f;
-        acrobat.slideCancelBoost = 1.4f;
-        acrobat.bhopSpeedRetention = 0.96f;
+    [Test]
+    public void ThePlayerPrefabs_UseTheSharedMovementConfig()
+    {
+        foreach (string path in new[] { "Assets/Prefabs/Player.prefab", "Assets/Characters/Player/PlayerCharacter.prefab" })
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            Assert.That(prefab, Is.Not.Null, path);
+            var movement = prefab.GetComponentInChildren<MovementController>(true);
+            Assert.That(movement, Is.Not.Null, path);
+            Assert.That(movement.Config, Is.SameAs(Shipped), path);
+        }
+    }
 
-        marksman.coyoteTime = 0.12f;
-        marksman.slideCancelBoost = 1.2f;
-        marksman.bhopSpeedRetention = 0.85f;
+    [Test]
+    public void ThereIsExactlyOneMovementConfigAsset()
+    {
+        string[] paths = AssetDatabase.FindAssets("t:MovementConfig").Select(AssetDatabase.GUIDToAssetPath).ToArray();
+        CollectionAssert.AreEqual(new[] { ConfigPath }, paths);
+    }
 
-        Assert.That(acrobat.coyoteTime, Is.GreaterThanOrEqualTo(marksman.coyoteTime));
-        Assert.That(acrobat.slideCancelBoost, Is.GreaterThan(marksman.slideCancelBoost));
-        Assert.That(acrobat.bhopSpeedRetention, Is.GreaterThan(marksman.bhopSpeedRetention));
-        Object.DestroyImmediate(acrobat);
-        Object.DestroyImmediate(marksman);
+    [Test]
+    public void MovementArchetypes_AreGone()
+    {
+        Assert.That(System.AppDomain.CurrentDomain.GetAssemblies()
+            .SelectMany(a => a.GetTypes())
+            .Where(t => t.Name.Contains("MovementArchetype") || t.Name.StartsWith("MovementSelection") || t.Name == "MovementStatSheet"),
+            Is.Empty);
+        Assert.That(File.Exists("Assets/Resources/MovementArchetypeCatalog.asset"), Is.False);
+        Assert.That(Directory.GetFiles("Assets/Configs/Movement", "MovementConfig_*"), Is.Empty);
+        Assert.That(Resources.Load("MovementArchetypeCatalog"), Is.Null);
+    }
+
+    [Test]
+    public void TheMenu_HasNoMovementTab()
+    {
+        CollectionAssert.AreEquivalent(new[] { "Loadout", "Map" }, System.Enum.GetNames(typeof(LoadoutPauseMenu.MenuTab)));
+        Assert.That(typeof(LoadoutPauseMenu).GetProperty("MovementHotkey"), Is.Null);
+        Assert.That(typeof(LoadoutMenuPages).GetProperty("MovementPage"), Is.Null);
     }
 
     [Test]
@@ -62,7 +89,7 @@ public class MovementConfigProfileTests
     {
         var go = new GameObject("MovementConfigTest");
         go.AddComponent<CharacterController>();
-        var input = go.AddComponent<InputHandler>();
+        go.AddComponent<InputHandler>();
         var movement = go.AddComponent<MovementController>();
 
         var a = ScriptableObject.CreateInstance<MovementConfig>();

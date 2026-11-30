@@ -11,12 +11,8 @@ public class LoadoutPauseMenu : MonoBehaviour
     public enum MenuTab
     {
         Loadout = 0,
-        Map = 1,
-        Movement = 2
+        Map = 1
     }
-
-    // Toolbar order on screen; the enum keeps its original numbering so saved references stay valid.
-    private static readonly MenuTab[] ToolbarOrder = { MenuTab.Loadout, MenuTab.Movement, MenuTab.Map };
 
     [SerializeField] private ClassLoadoutApplier loadoutApplier;
     [SerializeField] private TestRangeClassSelector classSelector;
@@ -24,8 +20,6 @@ public class LoadoutPauseMenu : MonoBehaviour
     [SerializeField] private FirstPersonCamera firstPersonCamera;
     [SerializeField] private bool pauseTimeScale = false;
     [SerializeField] private KeyCode loadoutHotkey = KeyCode.L;
-    [SerializeField] private KeyCode movementHotkey = KeyCode.M;
-
     private PlayerWeaponBridge weaponBridge;
     private bool open;
     private MenuTab tab = MenuTab.Loadout;
@@ -69,8 +63,6 @@ public class LoadoutPauseMenu : MonoBehaviour
     public static float CurrentScale => GuiScale.Resolve(Screen.width, Screen.height);
     public MenuTab CurrentTab => tab;
     public KeyCode LoadoutHotkey => loadoutHotkey;
-    public KeyCode MovementHotkey => movementHotkey;
-
     private void Awake()
     {
         if (loadoutApplier == null)
@@ -97,8 +89,6 @@ public class LoadoutPauseMenu : MonoBehaviour
             SetOpen(!open);
         else if (Input.GetKeyDown(loadoutHotkey))
             ToggleTab(MenuTab.Loadout);
-        else if (Input.GetKeyDown(movementHotkey))
-            ToggleTab(MenuTab.Movement);
     }
 
     /// <summary>
@@ -166,8 +156,6 @@ public class LoadoutPauseMenu : MonoBehaviour
         ILoadoutMenuPage wanted = null;
         if (open && tab == MenuTab.Loadout)
             wanted = LoadoutMenuPages.Primary;
-        else if (open && tab == MenuTab.Movement)
-            wanted = LoadoutMenuPages.MovementPage;
         if (ReferenceEquals(wanted, shownPage))
             return;
 
@@ -230,7 +218,7 @@ public class LoadoutPauseMenu : MonoBehaviour
     {
         EnsureStyles();
 
-        ILoadoutMenuPage page = tab == MenuTab.Movement ? LoadoutMenuPages.MovementPage : LoadoutMenuPages.Primary;
+        ILoadoutMenuPage page = LoadoutMenuPages.Primary;
         bool wide = page != null || tab == MenuTab.Map;
 
         Rect panel = PanelRect(vw, vh, wide);
@@ -245,11 +233,10 @@ public class LoadoutPauseMenu : MonoBehaviour
         GUILayout.Space(6f);
 
         string loadoutLabel = $"LOADOUT ({loadoutHotkey})";
-        string movementLabel = $"MOVEMENT ({movementHotkey})";
-        int shownIndex = System.Array.IndexOf(ToolbarOrder, tab);
-        int picked = GUILayout.Toolbar(shownIndex, new[] { loadoutLabel, movementLabel, "MAP" }, buttonStyle, GUILayout.Height(30f));
-        if (picked != shownIndex && picked >= 0 && picked < ToolbarOrder.Length)
-            pendingTab = (int)ToolbarOrder[picked];
+        int shownIndex = (int)tab;
+        int picked = GUILayout.Toolbar(shownIndex, new[] { loadoutLabel, "MAP" }, buttonStyle, GUILayout.Height(30f));
+        if (picked != shownIndex && picked >= 0)
+            pendingTab = picked;
         GUILayout.Space(8f);
 
         float footerH = ReadyAction != null ? 120f : 74f;
@@ -264,17 +251,13 @@ public class LoadoutPauseMenu : MonoBehaviour
             page.DrawPage(innerW, contentH);
             GUILayout.EndVertical();
         }
-        else if (tab == MenuTab.Movement)
-        {
-            GUILayout.Label("Movement archetypes are unavailable in this scene (no player movement found).", labelStyle);
-        }
         else
         {
             DrawLegacyLoadout();
         }
 
         GUILayout.FlexibleSpace();
-        GUILayout.Label($"Movement: Shift+W then C = slide · hold Space = bhop · hold C = crouch · {loadoutHotkey} = loadout · {movementHotkey} = movement", labelStyle);
+        GUILayout.Label($"Movement: Shift+W then C = slide · hold Space = bhop · hold C = crouch · {loadoutHotkey} = loadout", labelStyle);
         if (ReadyAction != null)
         {
             Color previousBackground = GUI.backgroundColor;

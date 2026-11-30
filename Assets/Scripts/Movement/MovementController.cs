@@ -1256,7 +1256,7 @@ public class MovementController : MonoBehaviour
     #region Public API
 
     /// <summary>
-    /// Swap movement profile at runtime (e.g. character archetype). Does not mutate the asset.
+    /// Swap the movement profile at runtime (tests, tools). Does not mutate the asset.
     /// </summary>
     public void SetConfig(MovementConfig newConfig)
     {

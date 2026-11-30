@@ -107,11 +107,10 @@ public class MovementTests
     }
 
     [Test]
-    public void WallRun_IsGone_FromTheStateMachineConfigAndStatSheet()
+    public void WallRun_IsGone_FromTheStateMachineAndConfig()
     {
         Assert.That(Enum.GetNames(typeof(MovementController.MovementState)), Does.Not.Contain("WallRunning"));
         Assert.That(typeof(MovementController).GetProperty("WallRunSide"), Is.Null);
-        Assert.That(typeof(MovementStatSheet).GetField("WallRun"), Is.Null);
 
         const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance
             | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
@@ -123,7 +122,7 @@ public class MovementTests
     public void WallRun_IsGone_FromEveryShippedMovementProfile()
     {
         string[] guids = UnityEditor.AssetDatabase.FindAssets("t:MovementConfig");
-        Assert.That(guids.Length, Is.GreaterThanOrEqualTo(5));
+        Assert.That(guids.Length, Is.GreaterThanOrEqualTo(1));
         foreach (string guid in guids)
         {
             string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
