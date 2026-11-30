@@ -217,7 +217,7 @@ public static class ShotEffects
             + ejectPoint.up * Random.Range(1.4f, 2.4f)
             - ejectPoint.forward * Random.Range(0.1f, 0.6f);
         casing.gameObject.SetActive(true);
-        casing.Begin(ejectPoint.position, ejectPoint.rotation, velocity, profile.casingScale, profile.casingColor, ejectPoint.gameObject.layer, profile.casingDelay);
+        casing.Begin(ejectPoint.position, ejectPoint.rotation, velocity, profile.casingScale, profile.casingColor, ejectPoint.gameObject.layer, profile.casingDelay, ejectPoint);
         return casing;
     }
 

@@ -126,10 +126,10 @@ public struct WeaponFxProfile
                 if (fireRate <= 90f)
                 {
                     p.boltAction = true;
-                    p.casingDelay = 0.5f;
                     p.cycleDelay = 0.35f;
                     p.cycleDuration = 0.6f;
                     p.cycleTravel = 0.085f;
+                    p.casingDelay = BoltCycle.EjectTime(p);
                 }
                 else
                 {

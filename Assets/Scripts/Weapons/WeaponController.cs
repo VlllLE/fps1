@@ -67,6 +67,14 @@ public class WeaponController : MonoBehaviour
     private readonly WeaponFireKick fireKick = new WeaponFireKick();
     private float boltCycleStart = -100f;
 
+    private float rechamberShotTime = -100f;
+    private float rechamberReadyTime = -100f;
+    private int rechamberStage;
+    private bool rechamberEjected;
+    private float boltSuspend;
+    private Vector3 rechamberPosition;
+    private Quaternion rechamberRotation = Quaternion.identity;
+
     private static AudioClip proceduralMagOutClip;
     private static AudioClip proceduralMagInClip;
     private static AudioClip proceduralBoltRackClip;
@@ -159,7 +167,7 @@ public class WeaponController : MonoBehaviour
             return TryPlayFlourish(MeleeFlourish.Inspect);
         if (inspectStart >= 0f || isReloading || isFiring || isAiming || adsProgress > 0.02f || !canFire)
             return false;
-        if (boltCycleStart >= 0f || Time.time < lastFireTime + Mathf.Max(0.2f, config.FireInterval))
+        if (boltCycleStart >= 0f || IsRechambering || Time.time < lastFireTime + Mathf.Max(0.2f, config.FireInterval))
             return false;
         if (IsSprintingForInspect())
             return false;
@@ -260,6 +268,29 @@ public class WeaponController : MonoBehaviour
     public bool IsEquipped => isEquipped;
     public FireMode CurrentFireMode => config.availableFireModes[currentFireModeIndex];
     public float ADSProgress => adsProgress;
+
+    /// <summary>True from the shot of a bolt-action rifle until its bolt is locked again; the next shot is refused meanwhile.</summary>
+    public bool IsRechambering => Time.time < rechamberReadyTime;
+
+    /// <summary>0 to 1 through the rechamber (1 when ready or for guns without a bolt cycle).</summary>
+    public float RechamberProgress
+    {
+        get
+        {
+            float total = rechamberReadyTime - rechamberShotTime;
+            return total <= 0f ? 1f : Mathf.Clamp01((Time.time - rechamberShotTime) / total);
+        }
+    }
+
+    /// <summary>0 to 1: how far a scoped shooter has dropped the scope to work the bolt.</summary>
+    public float BoltScopeDrop => boltSuspend;
+
+    /// <summary>The kick and hand-roll the bolt rifle is currently displaced by (identity when idle). Visual only.</summary>
+    public Vector3 RechamberPositionOffset => rechamberPosition;
+    public Quaternion RechamberRotationOffset => rechamberRotation;
+
+    /// <summary>The ADS progress that is on screen: the raw progress, lowered while a scoped shooter works the bolt.</summary>
+    private float VisibleAdsProgress => adsProgress * (1f - boltSuspend);
     public bool IsAuthoritative { get => isAuthoritative; set => isAuthoritative = value; }
 
     public void SetPlayerCamera(Camera camera)
@@ -319,6 +350,7 @@ public class WeaponController : MonoBehaviour
         ClearFireState();
         fireKick.Reset();
         boltCycleStart = -100f;
+        CancelRechamberEffects();
         ResetReloadVisuals();
     }
     
@@ -326,11 +358,13 @@ public class WeaponController : MonoBehaviour
     {
         if (!isEquipped) return;
         
+        UpdateRechamber();
         UpdateADS();
         ApplyReloadAnimation();
         UpdateSway();
         UpdateBob();
         ApplyFireKick();
+        ApplyRechamberPose();
         ApplyInspect();
         ApplyFireBoltCycle();
         UpdateSpreadRecovery();
@@ -365,6 +399,10 @@ public class WeaponController : MonoBehaviour
         fireKick.Kick(config, isAiming, UnityEngine.Random.Range(-1f, 1f));
         if (boltTransform != null && !isReloading)
             boltCycleStart = Time.time;
+
+        WeaponFxProfile profile = WeaponFxProfile.For(config);
+        if (profile.boltAction)
+            StartRechamber(profile);
     }
 
     private void ApplyFireBoltCycle()
@@ -373,6 +411,12 @@ public class WeaponController : MonoBehaviour
             return;
 
         WeaponFxProfile profile = WeaponFxProfile.For(config);
+        if (profile.boltAction)
+        {
+            ApplyBoltHandle(profile);
+            return;
+        }
+
         float t = Time.time - boltCycleStart - profile.cycleDelay;
         if (t < 0f)
             return;
@@ -395,6 +439,76 @@ public class WeaponController : MonoBehaviour
             : boltInitialLocalRot;
     }
     
+    private void ApplyBoltHandle(WeaponFxProfile profile)
+    {
+        float since = Time.time - boltCycleStart;
+        if (since >= BoltCycle.Total(profile))
+        {
+            boltCycleStart = -100f;
+            boltTransform.localPosition = boltInitialLocalPos;
+            boltTransform.localRotation = boltInitialLocalRot;
+            return;
+        }
+
+        BoltCycle.Pose(BoltCycle.CycleFraction(profile, since), out float slide, out float roll);
+        boltTransform.localPosition = boltInitialLocalPos + new Vector3(0f, 0f, -profile.cycleTravel * slide);
+        boltTransform.localRotation = boltInitialLocalRot * Quaternion.Euler(0f, 0f, -50f * roll);
+    }
+
+    private void StartRechamber(WeaponFxProfile profile)
+    {
+        rechamberShotTime = Time.time;
+        rechamberReadyTime = Time.time + BoltCycle.Total(profile);
+        rechamberStage = 0;
+    }
+
+    private void CancelRechamberEffects()
+    {
+        rechamberStage = 3;
+        boltSuspend = 0f;
+        rechamberPosition = Vector3.zero;
+        rechamberRotation = Quaternion.identity;
+    }
+
+    private void UpdateRechamber()
+    {
+        float target = 0f;
+        if (config != null && !IsMelee && Time.time < rechamberReadyTime && !isReloading)
+        {
+            WeaponFxProfile profile = WeaponFxProfile.For(config);
+            float since = Time.time - rechamberShotTime;
+            target = BoltCycle.ScopeDropped(profile, since) ? 1f : 0f;
+            while (rechamberStage < 3 && since >= BoltCycle.StageTime(profile, (BoltStage)rechamberStage))
+            {
+                GunSounds.PlayBoltLocal(audioSource, (BoltStage)rechamberStage);
+                rechamberStage++;
+            }
+        }
+
+        boltSuspend = Mathf.MoveTowards(boltSuspend, target, Time.deltaTime / BoltCycle.ScopeBlendTime);
+    }
+
+    private void ApplyRechamberPose()
+    {
+        rechamberPosition = Vector3.zero;
+        rechamberRotation = Quaternion.identity;
+        if (config == null || IsMelee || isReloading || rechamberShotTime < 0f)
+            return;
+
+        float since = Time.time - rechamberShotTime;
+        if (since >= Mathf.Max(BoltCycle.KickDuration, rechamberReadyTime - rechamberShotTime))
+            return;
+
+        WeaponFxProfile profile = WeaponFxProfile.For(config);
+        if (!profile.boltAction)
+            return;
+
+        float strength = 1f - 0.45f * VisibleAdsProgress;
+        BoltCycle.WeaponPose(profile, since, strength, out rechamberPosition, out rechamberRotation);
+        transform.localPosition += rechamberPosition;
+        transform.localRotation *= rechamberRotation;
+    }
+
     public void Initialize(WeaponConfig weaponConfig)
     {
         config = weaponConfig;
@@ -474,6 +588,7 @@ public class WeaponController : MonoBehaviour
     private void TryFire()
     {
         if (Time.time < lastFireTime + config.FireInterval) return;
+        if (Time.time < rechamberReadyTime) return;
 
         if (IsMelee)
         {
@@ -1186,8 +1301,8 @@ public class WeaponController : MonoBehaviour
         
         if (adsPosition != null && hipPosition != null)
         {
-            transform.localPosition = Vector3.Lerp(hipPosition.localPosition, adsPosition.localPosition, adsProgress);
-            transform.localRotation = Quaternion.Slerp(hipPosition.localRotation, adsPosition.localRotation, adsProgress);
+            transform.localPosition = Vector3.Lerp(hipPosition.localPosition, adsPosition.localPosition, VisibleAdsProgress);
+            transform.localRotation = Quaternion.Slerp(hipPosition.localRotation, adsPosition.localRotation, VisibleAdsProgress);
         }
         else
         {
@@ -1200,7 +1315,7 @@ public class WeaponController : MonoBehaviour
         {
             ScopeProfile profile = Scope;
             float adsFov = profile != null ? ScopeFovTarget(profile) : config.adsFOV;
-            playerCamera.fieldOfView = Mathf.Lerp(defaultFOV, adsFov, adsProgress);
+            playerCamera.fieldOfView = Mathf.Lerp(defaultFOV, adsFov, VisibleAdsProgress);
             if (profile != null && adsProgress > 0f)
                 scopeFovApplied = true;
         }
@@ -1290,7 +1405,7 @@ public class WeaponController : MonoBehaviour
     private void UpdateScope()
     {
         ScopeProfile profile = Scope;
-        bool want = profile != null && isEquipped && isAiming && adsProgress >= ScopeProfile.OverlayThreshold;
+        bool want = profile != null && isEquipped && isAiming && VisibleAdsProgress >= ScopeProfile.OverlayThreshold;
         if (want != scoped)
         {
             scoped = want;
@@ -1638,6 +1753,9 @@ public class WeaponController : MonoBehaviour
         EndInspect(false);
         ClearFireState();
         adsProgress = 0f;
+        rechamberShotTime = -100f;
+        rechamberReadyTime = -100f;
+        CancelRechamberEffects();
         ReleaseScope();
         ResetReloadVisuals();
         
