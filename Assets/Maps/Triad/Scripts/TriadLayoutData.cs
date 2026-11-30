@@ -27,7 +27,13 @@ namespace FpsMaps.Triad
         Barrier,
         Hazard,
         Lamp,
-        Skyline
+        Skyline,
+        Explosive,
+        Beacon,
+        PaintWhite,
+        PaintAttack,
+        PaintDefend,
+        PaintPlant
     }
 
     /// <summary>The three vertical tiers of the map: street level, mid (mass roofs, upper floors, bridges) and high (building roofs).</summary>
@@ -48,6 +54,7 @@ namespace FpsMaps.Triad
         public Vector3 Size;
         public Vector3 Euler;
         public bool Solid = true;
+        public bool Round;
 
         public bool IsAxisAligned => Euler == Vector3.zero;
 
@@ -141,6 +148,18 @@ namespace FpsMaps.Triad
         public readonly List<AreaSpec> Areas = new List<AreaSpec>();
         public readonly List<RouteSpec> Routes = new List<RouteSpec>();
         public readonly List<JumpRouteSpec> JumpRoutes = new List<JumpRouteSpec>();
+        public readonly List<MapZone> Zones = new List<MapZone>();
+
+        public MapZone FindZone(string name)
+        {
+            for (int i = 0; i < Zones.Count; i++)
+            {
+                if (Zones[i].Name == name)
+                    return Zones[i];
+            }
+
+            return null;
+        }
 
         public AreaSpec FindArea(string name)
         {

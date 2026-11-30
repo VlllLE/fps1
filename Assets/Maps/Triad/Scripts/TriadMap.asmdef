@@ -1,7 +1,9 @@
 {
     "name": "TriadMap",
     "rootNamespace": "FpsMaps.Triad",
-    "references": [],
+    "references": [
+        "Scripts"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

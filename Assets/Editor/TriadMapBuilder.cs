@@ -76,6 +76,7 @@ namespace FpsMaps.Triad.EditorTools
             TriadLayoutData layout = TriadLayout.Create();
             BuildLighting(layout);
             BuildBlocks(layout);
+            BuildZones(layout);
             BuildSpawns(layout);
             BuildWaypoints(layout);
             SetEnvironmentLayers();
@@ -89,7 +90,8 @@ namespace FpsMaps.Triad.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("Triad map built: " + TriadLayout.ScenePath + " (" + blockCount + " blocks, " + colliderCount
-                + " environment colliders, " + layout.Spawns.Count + " spawns, " + layout.Waypoints.Count + " waypoints).");
+                + " environment colliders, " + layout.Spawns.Count + " spawns, " + layout.Waypoints.Count + " waypoints, "
+                + layout.Zones.Count + " zones).");
             return scene;
         }
 
@@ -184,12 +186,12 @@ namespace FpsMaps.Triad.EditorTools
                     groups[groupName] = parent;
                 }
 
-                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                GameObject go = GameObject.CreatePrimitive(b.Round ? PrimitiveType.Cylinder : PrimitiveType.Cube);
                 go.name = b.Name;
                 go.transform.SetParent(parent, false);
                 go.transform.position = b.Center;
                 go.transform.rotation = Quaternion.Euler(b.Euler);
-                go.transform.localScale = b.Size;
+                go.transform.localScale = b.Round ? new Vector3(b.Size.x, b.Size.y * 0.5f, b.Size.z) : b.Size;
                 go.isStatic = true;
 
                 var renderer = go.GetComponent<Renderer>();
@@ -199,7 +201,7 @@ namespace FpsMaps.Triad.EditorTools
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                     renderer.receiveShadows = false;
                 }
-                else if (b.Surface == TriadSurface.Lamp)
+                else if (b.Surface == TriadSurface.Lamp || b.Surface == TriadSurface.Beacon || !b.Solid)
                 {
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                 }
@@ -216,6 +218,22 @@ namespace FpsMaps.Triad.EditorTools
                 }
 
                 blockCount++;
+            }
+        }
+
+        private static void BuildZones(TriadLayoutData layout)
+        {
+            Transform zones = Group("Zones");
+            for (int i = 0; i < layout.Zones.Count; i++)
+            {
+                MapZone z = layout.Zones[i];
+                var go = new GameObject(z.Name);
+                go.transform.SetParent(zones, false);
+                go.transform.position = z.Bounds.center;
+                var box = go.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = z.Bounds.size;
+                go.AddComponent<TacticalMapZone>().Configure(z.Kind, z.Site);
             }
         }
 
