@@ -1,0 +1,366 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Builds the little models of the fitted attachments and mounts them on a gun: a suppressor on the muzzle, a red dot
+/// sight on top of the receiver and a longer magazine. The same builder dresses the first-person weapon, the
+/// third-person gun of players and bots, and the loadout preview, so all of them show the same fit.
+/// The parts are small primitives placed relative to the muzzle and the model bounds, so they sit right on any gun model.
+/// </summary>
+public static class AttachmentVisuals
+{
+    public const string RootName = "Attachments";
+    public const string PartPrefix = "Attachment";
+    public const string MagExtensionName = "Attachment_MagExtension";
+    public const string SuppressorName = "Attachment_Suppressor";
+    public const string RedDotName = "Attachment_RedDot";
+    public const string RedDotGlassName = "RedDotGlass";
+    public const string RedDotEmitterName = "RedDotEmitter";
+
+    private static Material metal;
+    private static Material rail;
+    private static Material glass;
+    private static Material dot;
+
+    /// <summary>
+    /// Replaces the attachment models under <paramref name="gunRoot"/> with those of <paramref name="flags"/>. The barrel
+    /// axis is taken from <paramref name="muzzle"/> (any transform on the gun; null falls back to the model bounds).
+    /// Returns the container of the muzzle and sight parts, or null when nothing is fitted or the gun has no model yet.
+    /// </summary>
+    public static GameObject Build(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment flags, bool useMuzzleAxis = true)
+    {
+        if (gunRoot == null)
+            return null;
+
+        Remove(gunRoot);
+        if (flags == WeaponAttachment.None)
+            return null;
+
+        bool hasBounds = TryGetBounds(gunRoot, gunRoot, out Bounds bounds);
+        if (!hasBounds && muzzle == null)
+            return null;
+
+        Vector3 muzzlePos;
+        Vector3 forward = Vector3.forward;
+        if (muzzle != null && muzzle != gunRoot)
+        {
+            muzzlePos = gunRoot.InverseTransformPoint(muzzle.position);
+            Vector3 f = gunRoot.InverseTransformDirection(muzzle.forward);
+            if (useMuzzleAxis && f.sqrMagnitude > 0.0001f && Vector3.Dot(f.normalized, Vector3.forward) > 0.6f)
+                forward = f.normalized;
+        }
+        else
+        {
+            muzzlePos = new Vector3(bounds.center.x, bounds.center.y, bounds.max.z);
+        }
+
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        Vector3 up = Vector3.Cross(forward, right);
+
+        float rearReach = 0.5f;
+        if (hasBounds)
+        {
+            float min = float.MaxValue;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = new Vector3(
+                    (i & 1) == 0 ? bounds.min.x : bounds.max.x,
+                    (i & 2) == 0 ? bounds.min.y : bounds.max.y,
+                    (i & 4) == 0 ? bounds.min.z : bounds.max.z);
+                min = Mathf.Min(min, Vector3.Dot(corner, forward));
+            }
+
+            rearReach = Mathf.Clamp(Vector3.Dot(muzzlePos, forward) - min, 0.15f, 1.6f);
+        }
+
+        WeaponType type = config != null ? config.weaponType : WeaponType.AssaultRifle;
+        GameObject container = null;
+        if ((flags & (WeaponAttachment.Suppressor | WeaponAttachment.RedDot)) != 0)
+        {
+            container = new GameObject(RootName);
+            container.transform.SetParent(gunRoot, false);
+            container.transform.localPosition = muzzlePos;
+            container.transform.localRotation = Quaternion.LookRotation(forward, up);
+            container.transform.localScale = Vector3.one;
+
+            if ((flags & WeaponAttachment.Suppressor) != 0)
+                BuildSuppressor(container.transform, type);
+            if ((flags & WeaponAttachment.RedDot) != 0)
+                BuildRedDot(container.transform, type, rearReach);
+        }
+
+        if ((flags & WeaponAttachment.ExtendedMag) != 0)
+            BuildMagExtension(gunRoot);
+
+        SetLayer(gunRoot, gunRoot.gameObject.layer);
+        return container;
+    }
+
+    /// <summary>Removes every attachment model under <paramref name="gunRoot"/>.</summary>
+    public static void Remove(Transform gunRoot)
+    {
+        if (gunRoot == null)
+            return;
+
+        var found = new List<GameObject>(4);
+        CollectParts(gunRoot, found);
+        for (int i = 0; i < found.Count; i++)
+        {
+            found[i].transform.SetParent(null, false);
+            if (Application.isPlaying)
+                Object.Destroy(found[i]);
+            else
+                Object.DestroyImmediate(found[i]);
+        }
+    }
+
+    public static Transform FindPart(Transform gunRoot, string partName)
+    {
+        return gunRoot != null ? FindDescendant(gunRoot, partName) : null;
+    }
+
+    private static void CollectParts(Transform parent, List<GameObject> found)
+    {
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+            if (child.name.StartsWith(PartPrefix))
+                found.Add(child.gameObject);
+            else
+                CollectParts(child, found);
+        }
+    }
+
+    private static void BuildSuppressor(Transform container, WeaponType type)
+    {
+        float length = 0.22f;
+        float radius = 0.022f;
+        switch (type)
+        {
+            case WeaponType.Pistol:
+                length = 0.16f;
+                radius = 0.018f;
+                break;
+            case WeaponType.SMG:
+                length = 0.2f;
+                break;
+            case WeaponType.Sniper:
+                length = 0.28f;
+                radius = 0.024f;
+                break;
+        }
+
+        var suppressor = new GameObject(SuppressorName);
+        suppressor.transform.SetParent(container, false);
+        suppressor.transform.localPosition = Vector3.zero;
+
+        AddCylinder(suppressor.transform, "Can", radius, length, new Vector3(0f, 0f, length * 0.5f - 0.012f), Metal());
+        AddCylinder(suppressor.transform, "RearCollar", radius * 1.18f, 0.018f, new Vector3(0f, 0f, 0.004f), Rail());
+        AddCylinder(suppressor.transform, "FrontCap", radius * 1.1f, 0.012f, new Vector3(0f, 0f, length - 0.018f), Rail());
+    }
+
+    private static void BuildRedDot(Transform container, WeaponType type, float rearReach)
+    {
+        float scale = type == WeaponType.Pistol ? 0.8f : 1f;
+        float railHeight = type == WeaponType.SMG ? 0.04f : type == WeaponType.Pistol ? 0.03f : 0.036f;
+        float fraction = type == WeaponType.Pistol ? 0.42f : type == WeaponType.Shotgun ? 0.5f : 0.55f;
+        float z = -rearReach * fraction;
+
+        var sight = new GameObject(RedDotName);
+        sight.transform.SetParent(container, false);
+        sight.transform.localPosition = new Vector3(0f, railHeight, z);
+        sight.transform.localScale = Vector3.one * scale;
+
+        AddCube(sight.transform, "Base", new Vector3(0.034f, 0.008f, 0.075f), new Vector3(0f, 0.004f, 0f), Rail());
+        AddCube(sight.transform, "WallLeft", new Vector3(0.006f, 0.032f, 0.06f), new Vector3(-0.014f, 0.024f, 0f), Metal());
+        AddCube(sight.transform, "WallRight", new Vector3(0.006f, 0.032f, 0.06f), new Vector3(0.014f, 0.024f, 0f), Metal());
+        AddCube(sight.transform, "Roof", new Vector3(0.034f, 0.006f, 0.06f), new Vector3(0f, 0.043f, 0f), Metal());
+        AddCube(sight.transform, RedDotGlassName, new Vector3(0.022f, 0.026f, 0.002f), new Vector3(0f, 0.024f, 0.02f), Glass());
+        GameObject emitter = AddCube(sight.transform, RedDotEmitterName, new Vector3(0.0045f, 0.0045f, 0.0045f), new Vector3(0f, 0.024f, 0.014f), Dot());
+        emitter.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    private static void BuildMagExtension(Transform gunRoot)
+    {
+        Transform magazine = FindDescendant(gunRoot, "Magazine");
+        if (magazine == null || !TryGetBounds(magazine, magazine, out Bounds local))
+            return;
+
+        Vector3 down = gunRoot.TransformDirection(Vector3.down).normalized;
+        int axis = 0;
+        float best = 0f;
+        for (int a = 0; a < 3; a++)
+        {
+            Vector3 axisWorld = magazine.TransformDirection(a == 0 ? Vector3.right : a == 1 ? Vector3.up : Vector3.forward).normalized;
+            float d = Vector3.Dot(axisWorld, down);
+            if (Mathf.Abs(d) > Mathf.Abs(best))
+            {
+                best = d;
+                axis = a;
+            }
+        }
+
+        float sign = best >= 0f ? 1f : -1f;
+        float extension = local.size[axis] * 0.4f;
+        float overlap = extension * 0.15f;
+        Vector3 center = local.center;
+        center[axis] += sign * (local.extents[axis] + extension * 0.5f - overlap);
+        Vector3 size = local.size * 1.05f;
+        size[axis] = extension;
+
+        GameObject part = AddCube(magazine, MagExtensionName, size, center, Metal());
+        part.transform.localRotation = Quaternion.identity;
+    }
+
+    private static GameObject AddCube(Transform parent, string name, Vector3 size, Vector3 localPosition, Material material)
+    {
+        return AddPrimitive(PrimitiveType.Cube, parent, name, size, localPosition, Quaternion.identity, material);
+    }
+
+    private static GameObject AddCylinder(Transform parent, string name, float radius, float length, Vector3 localPosition, Material material)
+    {
+        return AddPrimitive(PrimitiveType.Cylinder, parent, name, new Vector3(radius * 2f, length * 0.5f, radius * 2f), localPosition, Quaternion.Euler(90f, 0f, 0f), material);
+    }
+
+    private static GameObject AddPrimitive(PrimitiveType type, Transform parent, string name, Vector3 scale, Vector3 localPosition, Quaternion rotation, Material material)
+    {
+        GameObject go = GameObject.CreatePrimitive(type);
+        go.name = name;
+        Collider collider = go.GetComponent<Collider>();
+        if (collider != null)
+        {
+            if (Application.isPlaying)
+                Object.Destroy(collider);
+            else
+                Object.DestroyImmediate(collider);
+        }
+
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPosition;
+        go.transform.localRotation = rotation;
+        go.transform.localScale = scale;
+        var renderer = go.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        return go;
+    }
+
+    private static Material Metal()
+    {
+        return metal != null ? metal : metal = MakeMaterial("AttachmentMetal", "Standard", new Color(0.075f, 0.078f, 0.085f), 0.55f, 0.55f);
+    }
+
+    private static Material Rail()
+    {
+        return rail != null ? rail : rail = MakeMaterial("AttachmentRail", "Standard", new Color(0.16f, 0.16f, 0.17f), 0.45f, 0.4f);
+    }
+
+    private static Material Glass()
+    {
+        return glass != null ? glass : glass = MakeMaterial("AttachmentGlass", "Sprites/Default", new Color(0.55f, 0.85f, 1f, 0.22f), 0f, 0f);
+    }
+
+    private static Material Dot()
+    {
+        return dot != null ? dot : dot = MakeMaterial("AttachmentDot", "Sprites/Default", new Color(1f, 0.1f, 0.06f, 1f), 0f, 0f);
+    }
+
+    private static Material MakeMaterial(string name, string shaderName, Color color, float metallic, float smoothness)
+    {
+        Shader shader = Shader.Find(shaderName) ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+        var material = new Material(shader) { name = name, color = color, hideFlags = HideFlags.HideAndDontSave };
+        if (material.HasProperty("_Metallic"))
+            material.SetFloat("_Metallic", metallic);
+        if (material.HasProperty("_Glossiness"))
+            material.SetFloat("_Glossiness", smoothness);
+        return material;
+    }
+
+    /// <summary>Bounds of every mesh under <paramref name="within"/> in the space of <paramref name="space"/>, ignoring attachment parts.</summary>
+    public static bool TryGetBounds(Transform space, Transform within, out Bounds bounds)
+    {
+        bounds = new Bounds(Vector3.zero, Vector3.zero);
+        bool any = false;
+        Matrix4x4 toSpace = space.worldToLocalMatrix;
+
+        MeshFilter[] filters = within.GetComponentsInChildren<MeshFilter>(true);
+        for (int i = 0; i < filters.Length; i++)
+        {
+            if (filters[i].sharedMesh == null || IsPart(filters[i].transform, within))
+                continue;
+            Encapsulate(ref bounds, ref any, filters[i].sharedMesh.bounds, toSpace * filters[i].transform.localToWorldMatrix);
+        }
+
+        SkinnedMeshRenderer[] skinned = within.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        for (int i = 0; i < skinned.Length; i++)
+        {
+            if (skinned[i].sharedMesh == null || IsPart(skinned[i].transform, within))
+                continue;
+            Encapsulate(ref bounds, ref any, skinned[i].sharedMesh.bounds, toSpace * skinned[i].transform.localToWorldMatrix);
+        }
+
+        return any;
+    }
+
+    private static bool IsPart(Transform t, Transform stop)
+    {
+        while (t != null && t != stop)
+        {
+            if (t.name.StartsWith(PartPrefix))
+                return true;
+            t = t.parent;
+        }
+
+        return false;
+    }
+
+    private static void Encapsulate(ref Bounds bounds, ref bool any, Bounds meshBounds, Matrix4x4 matrix)
+    {
+        for (int corner = 0; corner < 8; corner++)
+        {
+            Vector3 point = matrix.MultiplyPoint3x4(new Vector3(
+                (corner & 1) == 0 ? meshBounds.min.x : meshBounds.max.x,
+                (corner & 2) == 0 ? meshBounds.min.y : meshBounds.max.y,
+                (corner & 4) == 0 ? meshBounds.min.z : meshBounds.max.z));
+            if (!any)
+            {
+                bounds = new Bounds(point, Vector3.zero);
+                any = true;
+            }
+            else
+            {
+                bounds.Encapsulate(point);
+            }
+        }
+    }
+
+    private static void SetLayer(Transform root, int layer)
+    {
+        var parts = new List<GameObject>(4);
+        CollectParts(root, parts);
+        for (int i = 0; i < parts.Count; i++)
+            SetLayerRecursive(parts[i].transform, layer);
+    }
+
+    private static void SetLayerRecursive(Transform t, int layer)
+    {
+        t.gameObject.layer = layer;
+        for (int i = 0; i < t.childCount; i++)
+            SetLayerRecursive(t.GetChild(i), layer);
+    }
+
+    private static Transform FindDescendant(Transform parent, string name)
+    {
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+            if (child.name == name)
+                return child;
+            Transform nested = FindDescendant(child, name);
+            if (nested != null)
+                return nested;
+        }
+
+        return null;
+    }
+}

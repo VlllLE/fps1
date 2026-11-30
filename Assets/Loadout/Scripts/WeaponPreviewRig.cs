@@ -34,6 +34,7 @@ public sealed class WeaponPreviewRig : IDisposable
     private WeaponSkinApplier skinApplier;
     private WeaponSkinDefinition shownSkin;
     private bool hasShownSkin;
+    private WeaponAttachment shownAttachments;
     private Vector3 center;
     private float radius = 0.5f;
     private float yaw = 55f;
@@ -159,6 +160,27 @@ public sealed class WeaponPreviewRig : IDisposable
 
         hasShownSkin = false;
         SetSkin(null);
+    }
+
+    public WeaponAttachment ShownAttachments => shownAttachments;
+
+    /// <summary>Fits <paramref name="attachments"/> on the preview weapon (the weapon's invalid choices are dropped).</summary>
+    public void SetAttachments(WeaponAttachment attachments)
+    {
+        if (disposed || instance == null)
+            return;
+
+        WeaponController weapon = instance.GetComponent<WeaponController>();
+        WeaponConfig config = weapon != null ? weapon.Config : null;
+        attachments = WeaponAttachments.Sanitize(config, attachments);
+        if (attachments == shownAttachments)
+            return;
+
+        shownAttachments = attachments;
+        AttachmentVisuals.Build(instance.transform, weapon != null ? weapon.MuzzleTransform : null, config, attachments);
+        if (skinApplier != null && attachments != WeaponAttachment.None)
+            skinApplier.RefreshRenderers();
+        BuildParts();
     }
 
     /// <summary>Shows <paramref name="skin"/> on the preview weapon; null shows the weapon's default skin.</summary>
@@ -344,6 +366,7 @@ public sealed class WeaponPreviewRig : IDisposable
         skinApplier = null;
         shownSkin = null;
         hasShownSkin = false;
+        shownAttachments = WeaponAttachment.None;
         currentPrefab = null;
 
         if (instance == null)

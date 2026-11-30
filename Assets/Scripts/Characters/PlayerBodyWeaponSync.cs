@@ -13,6 +13,7 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
     private WeaponSwitcher switcher;
     private MovementController movement;
     private WeaponController current;
+    private WeaponConfig equippedConfig;
     private ProceduralFirstPersonArms arms;
     private bool lookFollowsPrimary = true;
 
@@ -42,7 +43,7 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
         UpdateLook();
 
         WeaponController weapon = switcher != null ? switcher.CurrentWeapon : null;
-        if (weapon != current)
+        if (weapon != current || (current != null && current.Config != equippedConfig))
             SetWeapon(weapon);
 
         if (current == null)
@@ -96,6 +97,7 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
         current.OnMeleeFlourish += HandleFlourish;
         current.OnInspectStarted += HandleInspectStarted;
         current.OnInspectEnded += HandleInspectEnded;
+        equippedConfig = current.Config;
         body.EquipWeapon(current.Config, current.gameObject);
         if (current.ActiveFlourish != MeleeFlourish.None)
             body.NotifyFlourish(current.ActiveFlourish);

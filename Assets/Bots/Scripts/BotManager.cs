@@ -568,7 +568,7 @@ public sealed class BotManager : MonoBehaviour
     public static GameObject GetWeaponPrefab(WeaponConfig config)
     {
         GameObject prefab;
-        return config != null && WeaponPrefabs.TryGetValue(config, out prefab) ? prefab : null;
+        return config != null && WeaponPrefabs.TryGetValue(config.BaseConfig, out prefab) ? prefab : null;
     }
 
     private static List<WeaponConfig> BuildWeaponPool()
