@@ -1186,8 +1186,7 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         if (body != null)
             body.NotifyFired(true);
 
-        if (config.fireSound != null)
-            AudioSource.PlayClipAtPoint(config.fireSound, transform.position + Vector3.up * 1.4f, config.fireSoundVolume * 0.8f);
+        GunSounds.PlayAt(transform.position + Vector3.up * 1.4f, config);
     }
 
     #endregion

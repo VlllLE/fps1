@@ -32,6 +32,8 @@ public class LoadoutPauseMenu : MonoBehaviour
     private bool stylesReady;
     private Vector2 mapScroll;
 
+    private const float VolumeRowHeight = 46f;
+
     public bool IsOpen => open;
 
     /// <summary>
@@ -239,7 +241,7 @@ public class LoadoutPauseMenu : MonoBehaviour
             pendingTab = picked;
         GUILayout.Space(8f);
 
-        float footerH = ReadyAction != null ? 120f : 74f;
+        float footerH = (ReadyAction != null ? 120f : 74f) + VolumeRowHeight;
         float contentH = Mathf.Max(120f, innerH - footerH - 60f);
         if (tab == MenuTab.Map)
         {
@@ -258,6 +260,7 @@ public class LoadoutPauseMenu : MonoBehaviour
 
         GUILayout.FlexibleSpace();
         GUILayout.Label($"Movement: Shift+W then C = slide · hold Space = bhop · hold C = crouch · {loadoutHotkey} = loadout", labelStyle);
+        DrawVolumeRow();
         if (ReadyAction != null)
         {
             Color previousBackground = GUI.backgroundColor;
@@ -271,6 +274,18 @@ public class LoadoutPauseMenu : MonoBehaviour
         if (GUILayout.Button("Resume (Esc)", buttonStyle, GUILayout.Height(34f)))
             SetOpen(false);
         GUILayout.EndArea();
+    }
+
+    private void DrawVolumeRow()
+    {
+        GUILayout.BeginHorizontal(GUILayout.Height(22f));
+        GUILayout.Label("Gun volume", labelStyle, GUILayout.Width(96f));
+        float current = GunSounds.MasterVolume;
+        float next = GUILayout.HorizontalSlider(current, 0f, 1f, GUILayout.ExpandWidth(true));
+        GUILayout.Label(Mathf.RoundToInt(next * 100f) + "%", labelStyle, GUILayout.Width(44f));
+        GUILayout.EndHorizontal();
+        if (!Mathf.Approximately(next, current))
+            GunSounds.MasterVolume = next;
     }
 
     private void DrawLegacyLoadout()
@@ -316,7 +331,7 @@ public class LoadoutPauseMenu : MonoBehaviour
         Rect panel = PanelRect(vw, vh, true);
         float innerW = panel.width - 40f;
         float innerH = panel.height - 32f;
-        float footerH = readyButton ? 120f : 74f;
+        float footerH = (readyButton ? 120f : 74f) + VolumeRowHeight;
         if (innerW < 600f)
             footerH += 40f;
         return new Vector2(innerW, Mathf.Max(120f, innerH - footerH - 60f - 46f));
