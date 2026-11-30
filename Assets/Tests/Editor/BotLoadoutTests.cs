@@ -1,4 +1,5 @@
-﻿using System;
+using System.Linq;
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -56,7 +57,6 @@ public class BotLoadoutTests
             BotLoadout b = Roll(seed);
             Assert.AreEqual(a.Class, b.Class);
             Assert.AreSame(a.Primary, b.Primary);
-            Assert.AreSame(a.Secondary, b.Secondary);
             Assert.AreEqual(a.Look, b.Look);
         }
     }
@@ -67,7 +67,6 @@ public class BotLoadoutTests
         var classes = new HashSet<BotClass>();
         var looks = new HashSet<string>();
         var primaries = new HashSet<WeaponConfig>();
-        var secondaries = new HashSet<WeaponConfig>();
         var combos = new HashSet<string>();
         for (int seed = 0; seed < 300; seed++)
         {
@@ -75,15 +74,12 @@ public class BotLoadoutTests
             classes.Add(loadout.Class);
             looks.Add(loadout.Look);
             primaries.Add(loadout.Primary);
-            if (loadout.Secondary != null)
-                secondaries.Add(loadout.Secondary);
             combos.Add(loadout.ToString());
         }
 
         Assert.AreEqual(4, classes.Count, "assault, SMG, sniper and hybrid all show up");
         CollectionAssert.AreEquivalent(CharacterLooks.AllIds, looks, "operator, soldier and ghillie all show up");
         Assert.GreaterOrEqual(primaries.Count, 6);
-        Assert.GreaterOrEqual(secondaries.Count, 3);
         Assert.GreaterOrEqual(combos.Count, 15, "plenty of distinct loadouts");
     }
 
@@ -110,14 +106,12 @@ public class BotLoadoutTests
     }
 
     [Test]
-    public void SecondaryIsAnotherGunThanThePrimary()
+    public void BotsCarryNoSecondaryGun()
     {
+        string members = string.Join(",", typeof(BotLoadout).GetMembers().Select(m => m.Name));
+        StringAssert.DoesNotContain("Secondary", members, "a bot loadout has no second gun; the sidearm is always the karambit");
         for (int seed = 0; seed < 300; seed++)
-        {
-            BotLoadout loadout = Roll(seed);
-            Assert.IsNotNull(loadout.Secondary, "every class has a sidearm option here");
-            Assert.AreNotSame(loadout.Primary, loadout.Secondary);
-        }
+            Assert.IsNotNull(Roll(seed).Primary);
     }
 
     [Test]
@@ -134,8 +128,6 @@ public class BotLoadoutTests
             if (loadout == null)
                 continue;
             Assert.IsNotNull(loadout.Primary);
-            if (loadout.Secondary != null)
-                Assert.AreNotSame(loadout.Primary, loadout.Secondary);
         }
     }
 
@@ -193,30 +185,5 @@ public class BotLoadoutTests
         Assert.Greater(ghillieSnipers, operatorSnipers * 2);
         Assert.Greater(operatorSmgs, ghillieSmgs);
         Assert.Greater(operatorSnipers, 50, "snipers still wear other suits now and then");
-    }
-
-    [Test]
-    public void ShouldUseSecondary_FollowsTheSwapRules()
-    {
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(false, true, true, false, true, 3f), "healthy rifle stays up even close");
-        Assert.IsTrue(BotLoadouts.ShouldUseSecondary(false, false, true, false, true, 30f), "empty or reloading primary: sidearm");
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(true, true, true, false, true, 30f), "primary is back, go back to it");
-        Assert.IsTrue(BotLoadouts.ShouldUseSecondary(false, true, true, true, true, 5f), "sniper at close range pulls the sidearm");
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(false, true, true, true, true, 30f), "sniper keeps the rifle at range");
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(false, true, true, true, false, 1f), "nobody to shoot, no swap");
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(false, true, false, true, true, 5f), "a dry sidearm is no help");
-        Assert.IsTrue(BotLoadouts.ShouldUseSecondary(true, true, true, true, true, BotLoadouts.CloseRange + 1f), "hysteresis keeps it from flickering");
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(true, true, true, true, true, BotLoadouts.CloseRange + 4f));
-        Assert.IsTrue(BotLoadouts.ShouldUseSecondary(true, false, false, false, true, 10f), "nothing usable: stay put");
-        Assert.IsFalse(BotLoadouts.ShouldUseSecondary(false, false, false, false, true, 10f), "nothing usable: stay put");
-    }
-
-    [Test]
-    public void IsLongRange_OnlyForSnipers()
-    {
-        Assert.IsTrue(BotLoadouts.IsLongRange(configs["bolt"]));
-        Assert.IsTrue(BotLoadouts.IsLongRange(configs["dmr"]));
-        Assert.IsFalse(BotLoadouts.IsLongRange(configs["m4a1"]));
-        Assert.IsFalse(BotLoadouts.IsLongRange(null));
     }
 }

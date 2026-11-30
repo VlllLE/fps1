@@ -599,7 +599,6 @@ public class WeaponAttachmentTests
             Assert.AreEqual(without.Class, with.Class);
             Assert.AreEqual(without.Look, with.Look);
             Assert.AreEqual(without.PrimaryToken, with.PrimaryToken);
-            Assert.AreEqual(without.SecondaryToken, with.SecondaryToken);
             Assert.AreEqual(WeaponAttachment.None, without.PrimaryAttachments);
             Assert.AreSame(configs[without.PrimaryToken], without.Primary);
 

@@ -58,7 +58,13 @@ public class HeldGunSkinPlayModeTests
         Assert.IsNotNull(first);
         Assert.IsNotNull(second);
 
-        Assert.IsTrue(entry.allowPrimary ? service.SelectPrimary(entry) : service.SelectSecondary(entry), "equip " + weaponId);
+        if (entry.allowPrimary)
+            Assert.IsTrue(service.SelectPrimary(entry), "equip " + weaponId);
+        else
+        {
+            service.WeaponSwitcher.SwitchToSlotType(SlotType.Secondary);
+            yield return new WaitForSeconds(1.5f);
+        }
         Assert.IsTrue(service.SelectSkin(weaponId, first));
         yield return null;
         yield return null;

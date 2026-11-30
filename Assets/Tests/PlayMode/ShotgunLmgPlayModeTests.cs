@@ -274,17 +274,18 @@ public class ShotgunLmgPlayModeTests
 
         Assert.That(service.SelectPrimary(service.Catalog.FindWeapon("Shotgun")), Is.True);
         yield return null;
-        Assert.That(service.SelectSecondary(service.Catalog.FindWeapon("LMG")), Is.True);
+        WeaponController primary = service.GetEquippedWeapon(SlotType.Primary);
+        Assert.That(primary, Is.Not.Null);
+        Assert.That(primary.Config.weaponType, Is.EqualTo(WeaponType.Shotgun));
+        Assert.That(service.Selection.PrimaryId, Is.EqualTo("Shotgun"));
+
+        Assert.That(service.SelectPrimary(service.Catalog.FindWeapon("LMG")), Is.True);
         yield return null;
 
-        WeaponController primary = service.GetEquippedWeapon(SlotType.Primary);
-        WeaponController secondary = service.GetEquippedWeapon(SlotType.Secondary);
-        Assert.That(primary, Is.Not.Null);
-        Assert.That(secondary, Is.Not.Null);
-        Assert.That(primary.Config.weaponType, Is.EqualTo(WeaponType.Shotgun));
-        Assert.That(secondary.Config.weaponType, Is.EqualTo(WeaponType.LMG));
-        Assert.That(service.Selection.PrimaryId, Is.EqualTo("Shotgun"));
-        Assert.That(service.Selection.SecondaryId, Is.EqualTo("LMG"));
+        primary = service.GetEquippedWeapon(SlotType.Primary);
+        Assert.That(primary.Config.weaponType, Is.EqualTo(WeaponType.LMG));
+        Assert.That(service.Selection.PrimaryId, Is.EqualTo("LMG"));
+        Assert.That(service.Selection.SecondaryId, Is.EqualTo("Karambit"));
 
         PlayerPrefs.DeleteKey(PlayerPrefsLoadoutStore.DefaultKey);
     }

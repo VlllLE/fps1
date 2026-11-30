@@ -159,25 +159,41 @@ public class WeaponLoadoutCatalog : ScriptableObject
         return list;
     }
 
-    public List<LoadoutWeaponEntry> GetSecondaryOptions(string excludeId)
+    /// <summary>
+    /// The one sidearm every loadout carries: the knife (karambit). The selected class's own secondary wins when it is a
+    /// melee weapon, otherwise the first secondary-capable melee entry. There is deliberately no way to pick a gun here.
+    /// </summary>
+    public LoadoutWeaponEntry FindSidearm(ClassDefinition selectedClass = null)
     {
-        var list = new List<LoadoutWeaponEntry>(8);
+        LoadoutWeaponEntry fromClass = selectedClass != null ? FindWeaponByPrefab(selectedClass.GetSecondaryPrefab()) : null;
+        if (IsSidearm(fromClass))
+            return fromClass;
+
         if (weapons == null)
-            return list;
+            return null;
         for (int i = 0; i < weapons.Length; i++)
         {
-            LoadoutWeaponEntry entry = weapons[i];
-            if (entry != null && entry.prefab != null && entry.allowSecondary && entry.Id != excludeId)
-                list.Add(entry);
+            if (IsSidearm(weapons[i]))
+                return weapons[i];
         }
 
-        return list;
+        return null;
+    }
+
+    private static bool IsSidearm(LoadoutWeaponEntry entry)
+    {
+        if (entry == null || entry.prefab == null || !entry.allowSecondary)
+            return false;
+        if (entry.IsMelee)
+            return true;
+        WeaponConfig config = entry.EffectiveConfig;
+        return config != null && config.IsMelee;
     }
 
     /// <summary>
     /// Repairs a selection so that every id refers to something in this catalog: the primary must be a primary-capable
-    /// weapon, the secondary a secondary-capable weapon different from the primary, and skin picks must exist.
-    /// Missing choices fall back to the selected class's weapons, then to the first valid entry.
+    /// weapon, the secondary is always the knife (a saved loadout that names a gun there loads as the knife), and skin
+    /// picks must exist. Missing choices fall back to the selected class's weapons, then to the first valid entry.
     /// </summary>
     public void Normalize(LoadoutSelection selection)
     {
@@ -208,13 +224,7 @@ public class WeaponLoadoutCatalog : ScriptableObject
 
         string primaryId = primary != null ? primary.Id : string.Empty;
 
-        LoadoutWeaponEntry secondary = FindWeapon(selection.SecondaryId);
-        if (secondary == null || !secondary.allowSecondary || secondary.Id == primaryId)
-        {
-            secondary = selectedClass != null ? FindWeaponByPrefab(selectedClass.GetSecondaryPrefab()) : null;
-            if (secondary == null || !secondary.allowSecondary || secondary.Id == primaryId)
-                secondary = FirstWeapon(entry => entry.allowSecondary, primaryId);
-        }
+        LoadoutWeaponEntry secondary = FindSidearm(selectedClass);
 
         selection.PrimaryId = primaryId;
         selection.SecondaryId = secondary != null ? secondary.Id : string.Empty;

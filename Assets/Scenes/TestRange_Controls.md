@@ -19,7 +19,7 @@
 | Reload | R (Pump Shotgun loads one shell at a time; pull the trigger to interrupt) |
 | Inspect weapon | F (knife flip, or a firearm rolls into view with a mag check and bolt/slide/pump flick; fire, aim, reload, sprint or switch cancels) |
 | Class loadout | `F1` Assault · `F2` SMG · `F3` Sniper · `F4` Hybrid |
-| Loadout menu | `Esc` (pause menu) or `L` (straight to the Loadout tab) — class, primary, secondary (incl. Karambit), skin per weapon, live preview |
+| Loadout menu | `Esc` (pause menu) or `L` (straight to the Loadout tab) — class, primary, camo and attachments tab (the secondary is always the Karambit), live preview |
 | Weapon slot | `1` Primary · `2` Secondary (per class) |
 | Cycle weapons | Mouse scroll (when slots filled) |
 | Last weapon | Q |
@@ -53,11 +53,11 @@ Re-sync scene player: **Tools → Sync Test Range Player (Character + Classes)**
 
 ### Weapon selection menu (`Esc` / `L`)
 
-- **LOADOUT** tab: pick a **class**, then override the **primary** and **secondary** (the Karambit is secondary-only) and choose a **skin per weapon**. The preview on the right turns the focused weapon; hover a skin to preview it before picking.
+- **LOADOUT** tab: pick a **class**, then override the **primary** (the secondary is always the Karambit). The **Camo & Attachments** tab lists every camo with a swatch tile and the attachments (extended mag, red dot, suppressor) for the equipped primary. The preview on the right turns the primary; hover a camo to preview it before picking.
 - Choices apply to the player immediately and are saved in `PlayerPrefs` (key `FPS.Loadout.v1`), so they survive scene / map changes and restarts. `F1`–`F4` class picks are saved too. **Reset loadout to defaults** clears the save.
 - Under the lists, a **Gun volume** slider scales every gun shot sound (saved in `PlayerPrefs` key `GunSoundVolume`). Shots are procedural per weapon class, a fitted suppressor plays a quieter, duller sound, and bots' shots are 3D with distance falloff.
 - **MAP** tab: the map selector (unchanged).
-- The catalog also offers the **Pump Shotgun** (9 pellets, short range, per-shell reload) and the **LMG** (100-round belt, slow reload, heavy recoil) as primary or secondary.
+- The catalog also offers the **Pump Shotgun** (9 pellets, short range, per-shell reload) and the **LMG** (100-round belt, slow reload, heavy recoil) as primary.
 - The weapon/skin/class lists come from `Assets/Resources/WeaponLoadoutCatalog.asset`; after adding a weapon prefab, skin or class run **Tools → Loadout → Rebuild Weapon Catalog**.
 
 ### Enemy bots (TestRange, Shipment, Dome, Triad, Bazaar, Wasteland, Moon)

@@ -72,35 +72,55 @@ public class WeaponLoadoutPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator SelectSecondary_Karambit_SpawnsMelee_AsSecondarySlot()
+    public IEnumerator Sidearm_IsAlwaysTheKarambit_WhateverThePrimaryOrClass()
     {
-        LoadoutWeaponEntry karambit = service.Catalog.FindWeapon("Karambit");
-        Assert.IsNotNull(karambit);
+        foreach (LoadoutWeaponEntry entry in service.Catalog.GetPrimaryOptions())
+        {
+            Assert.IsTrue(service.SelectPrimary(entry), entry.Id);
+            yield return null;
 
-        Assert.IsTrue(service.SelectSecondary(karambit));
-        yield return null;
+            Assert.AreEqual("Karambit", service.Selection.SecondaryId, "primary " + entry.Id);
+            WeaponController secondary = service.GetEquippedWeapon(SlotType.Secondary);
+            Assert.IsNotNull(secondary, "primary " + entry.Id);
+            Assert.IsTrue(secondary.Config != null && secondary.Config.IsMelee, "Karambit should be the secondary weapon with " + entry.Id);
+        }
 
-        WeaponController secondary = service.GetEquippedWeapon(SlotType.Secondary);
-        Assert.IsNotNull(secondary);
-        Assert.IsTrue(secondary.Config != null && secondary.Config.IsMelee, "Karambit should be the secondary weapon");
-        Assert.AreEqual(1, service.WeaponSwitcher.CurrentSlotIndex);
-        Assert.AreEqual("Karambit", service.Selection.SecondaryId);
+        foreach (ClassDefinition definition in service.Catalog.classes)
+        {
+            Assert.IsTrue(service.SelectClass(definition), definition.className);
+            yield return null;
+            Assert.AreEqual("Karambit", service.Selection.SecondaryId, definition.className);
+            Assert.IsTrue(service.GetEquippedWeapon(SlotType.Secondary).Config.IsMelee, definition.className);
+        }
     }
 
     [UnityTest]
-    public IEnumerator SelectingTheSecondaryAsPrimary_SwapsSlots()
+    public IEnumerator SelectingAnotherPrimary_DoesNotPushTheOldGunIntoTheSecondarySlot()
     {
-        LoadoutWeaponEntry primaryBefore = service.Catalog.FindWeapon(service.Selection.PrimaryId);
-        LoadoutWeaponEntry secondaryBefore = service.Catalog.FindWeapon(service.Selection.SecondaryId);
-        Assume.That(secondaryBefore != null && secondaryBefore.allowPrimary, "Class secondary cannot be primary");
+        LoadoutWeaponEntry other = service.Catalog.GetPrimaryOptions().Find(e => e.Id != service.Selection.PrimaryId);
+        Assert.IsNotNull(other);
 
-        Assert.IsTrue(service.SelectPrimary(secondaryBefore));
+        Assert.IsTrue(service.SelectPrimary(other));
         yield return null;
 
-        Assert.AreEqual(secondaryBefore.Id, service.Selection.PrimaryId);
-        Assert.AreEqual(primaryBefore.Id, service.Selection.SecondaryId);
-        Assert.AreSame(secondaryBefore.config, service.GetEquippedWeapon(SlotType.Primary).Config);
-        Assert.AreSame(primaryBefore.config, service.GetEquippedWeapon(SlotType.Secondary).Config);
+        Assert.AreEqual(other.Id, service.Selection.PrimaryId);
+        Assert.AreEqual("Karambit", service.Selection.SecondaryId);
+        Assert.AreSame(other.config, service.GetEquippedWeapon(SlotType.Primary).Config);
+        Assert.IsTrue(service.GetEquippedWeapon(SlotType.Secondary).Config.IsMelee);
+    }
+
+    [UnityTest]
+    public IEnumerator OldSavedLoadout_WithAGunSecondary_LoadsAsKarambit()
+    {
+        PlayerPrefs.SetString(PlayerPrefsLoadoutStore.DefaultKey, "{\"classId\":\"Assault\",\"primaryId\":\"M4A1\",\"secondaryId\":\"UMP\",\"skins\":[]}");
+        PlayerPrefs.Save();
+
+        yield return LoadTestRange();
+
+        Assert.IsNotNull(service);
+        Assert.AreEqual("M4A1", service.Selection.PrimaryId);
+        Assert.AreEqual("Karambit", service.Selection.SecondaryId, "the old UMP secondary is ignored");
+        Assert.IsTrue(service.GetEquippedWeapon(SlotType.Secondary).Config.IsMelee);
     }
 
     [UnityTest]
@@ -165,7 +185,6 @@ public class WeaponLoadoutPlayModeTests
         WeaponSkinDefinition skin = service.Catalog.FindSkin("Skin_NightViper");
 
         service.SelectPrimary(dmr);
-        service.SelectSecondary(karambit);
         service.SelectSkin("DMRSniper", skin);
         Assert.IsTrue(PlayerPrefs.HasKey(PlayerPrefsLoadoutStore.DefaultKey));
 
