@@ -314,6 +314,8 @@ public sealed class ShellCasingFx : MonoBehaviour
     private float restedFor = -1f;
     private int bounces;
     private float spawnDelay;
+    private Transform anchor;
+    private Vector3 anchorVelocity;
     private MeshRenderer meshRenderer;
     private Color tint;
     private MaterialPropertyBlock block;
@@ -337,7 +339,7 @@ public sealed class ShellCasingFx : MonoBehaviour
         return fx;
     }
 
-    public void Begin(Vector3 position, Quaternion rotation, Vector3 initialVelocity, float scale, Color color, int layer, float delay)
+    public void Begin(Vector3 position, Quaternion rotation, Vector3 initialVelocity, float scale, Color color, int layer, float delay, Transform followPoint = null)
     {
         transform.SetPositionAndRotation(position, rotation);
         velocity = initialVelocity;
@@ -349,6 +351,9 @@ public sealed class ShellCasingFx : MonoBehaviour
         restedFor = -1f;
         bounces = 0;
         spawnDelay = Mathf.Max(0f, delay);
+        anchor = spawnDelay > 0f ? followPoint : null;
+        if (anchor != null)
+            anchorVelocity = anchor.InverseTransformDirection(initialVelocity);
         tint = color;
         gameObject.layer = layer;
         meshRenderer.enabled = spawnDelay <= 0f;
@@ -367,6 +372,12 @@ public sealed class ShellCasingFx : MonoBehaviour
             if (spawnDelay > 0f)
                 return;
             meshRenderer.enabled = true;
+            if (anchor != null)
+            {
+                transform.SetPositionAndRotation(anchor.position, anchor.rotation);
+                velocity = anchor.TransformDirection(anchorVelocity);
+                anchor = null;
+            }
         }
 
         age += dt;

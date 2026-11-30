@@ -132,7 +132,7 @@ public sealed class BotGun
 
         Ammo = Mathf.Max(0, Ammo - Mathf.Max(1, config.ammoPerShot));
         burstRemaining--;
-        nextShotTime = now + config.FireInterval;
+        nextShotTime = now + Mathf.Max(config.FireInterval, BoltCycle.Total(config));
         bloom = Mathf.Min(config.maxSpread, bloom + config.spreadPerShot);
 
         if (burstRemaining <= 0)

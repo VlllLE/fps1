@@ -57,6 +57,22 @@ public static class GunSounds
         public AudioClip clip;
     }
 
+    /// <summary>What the latest bolt sound looked like, for tests.</summary>
+    public struct BoltRecord
+    {
+        public BoltStage stage;
+        public bool spatial;
+        public float volume;
+        public float delay;
+        public Vector3 position;
+        public AudioClip clip;
+    }
+
+    public const float BoltVolume = 0.6f;
+    private const float BoltMinDistance = 3f;
+    private const float BoltMaxDistance = 45f;
+    private static readonly AudioClip[] BoltClips = new AudioClip[3];
+
     private static readonly Dictionary<long, AudioClip> Clips = new Dictionary<long, AudioClip>();
     private static readonly List<AudioSource> Pool = new List<AudioSource>();
     private static GameObject poolRoot;
@@ -65,6 +81,11 @@ public static class GunSounds
     private static readonly System.Random VariantRng = new System.Random(417);
 
     public static int ShotCount { get; private set; }
+
+    /// <summary>Bolt-handle sounds played so far.</summary>
+    public static int BoltCount { get; private set; }
+
+    public static BoltRecord LastBolt { get; private set; }
 
     public static ShotRecord LastShot { get; private set; }
 
@@ -198,6 +219,110 @@ public static class GunSounds
         LastSource = source;
     }
 
+    /// <summary>Plays one beat of working a bolt on the player's own gun (flat). The suppressor does not silence the bolt.</summary>
+    public static void PlayBoltLocal(AudioSource source, BoltStage stage)
+    {
+        if (source == null)
+            return;
+
+        AudioClip clip = GetBoltClip(stage);
+        float volume = BoltVolume * MasterVolume;
+        RecordBolt(stage, false, volume, 0f, source.transform.position, clip);
+        if (volume > 0.001f)
+            source.PlayOneShot(clip, volume);
+    }
+
+    /// <summary>Plays one beat of someone else's bolt as a quiet 3D sound, <paramref name="delay"/> seconds from now.</summary>
+    public static void PlayBoltAt(Vector3 position, BoltStage stage, float delay = 0f)
+    {
+        AudioClip clip = GetBoltClip(stage);
+        float volume = BoltVolume * MasterVolume;
+        RecordBolt(stage, true, volume, delay, position, clip);
+        if (volume <= 0.001f)
+            return;
+
+        AudioSource source = NextSource();
+        source.transform.position = position;
+        source.minDistance = BoltMinDistance;
+        source.maxDistance = BoltMaxDistance;
+        source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, RolloffCurve(BoltMinDistance, BoltMaxDistance));
+        source.volume = Mathf.Clamp01(volume);
+        source.pitch = 1f;
+        source.clip = clip;
+        AudioLowPassFilter filter = source.GetComponent<AudioLowPassFilter>();
+        if (filter != null)
+            filter.cutoffFrequency = Mathf.Lerp(22000f, 2500f, Mathf.Clamp01(DistanceToListener(position) / BoltMaxDistance));
+
+        if (delay > 0.001f)
+            source.PlayScheduled(AudioSettings.dspTime + delay);
+        else
+            source.Play();
+        LastSource = source;
+    }
+
+    public static AudioClip GetBoltClip(BoltStage stage)
+    {
+        int index = (int)stage;
+        if (BoltClips[index] != null)
+            return BoltClips[index];
+
+        BoltClips[index] = SynthesizeBolt(stage);
+        return BoltClips[index];
+    }
+
+    private static void RecordBolt(BoltStage stage, bool spatial, float volume, float delay, Vector3 position, AudioClip clip)
+    {
+        BoltCount++;
+        LastBolt = new BoltRecord { stage = stage, spatial = spatial, volume = volume, delay = delay, position = position, clip = clip };
+    }
+
+    private static AudioClip SynthesizeBolt(BoltStage stage)
+    {
+        float duration = stage == BoltStage.Close ? 0.2f : 0.14f;
+        int samples = Mathf.RoundToInt(SampleRate * duration);
+        var data = new float[samples];
+        uint seed = 9173u + (uint)stage * 7919u;
+        float lowPass = 0f;
+
+        for (int i = 0; i < samples; i++)
+        {
+            float time = i / (float)SampleRate;
+            seed = seed * 1664525u + 1013904223u;
+            float noise = ((seed & 0xffff) / 32768f) - 1f;
+            lowPass += 0.35f * (noise - lowPass);
+
+            float sample;
+            switch (stage)
+            {
+                case BoltStage.Open:
+                    sample = Click(time, 0f, 3600f, 90f) * 0.8f + Click(time, 0.012f, 2300f, 110f) * 0.5f + (noise - lowPass) * Mathf.Exp(-260f * time) * 0.4f;
+                    break;
+                case BoltStage.Back:
+                    sample = Click(time, 0f, 1500f, 55f) * 0.9f + Click(time, 0f, 210f, 40f) * 0.7f + Click(time, 0.03f, 3000f, 120f) * 0.25f + (noise - lowPass) * Mathf.Exp(-180f * time) * 0.35f;
+                    break;
+                default:
+                    sample = Click(time, 0f, 150f, 36f) * 0.9f + Click(time, 0f, 1900f, 70f) * 0.55f + Click(time, 0.07f, 3300f, 130f) * 0.7f + Click(time, 0.07f, 1100f, 90f) * 0.4f + (noise - lowPass) * Mathf.Exp(-200f * time) * 0.3f;
+                    break;
+            }
+
+            float fadeOut = Mathf.Clamp01((1f - i / (float)samples) * 10f);
+            data[i] = Mathf.Clamp((float)System.Math.Tanh(sample * 1.2f) * fadeOut, -1f, 1f);
+        }
+
+        AudioClip clip = AudioClip.Create("Bolt_" + stage, samples, 1, SampleRate, false);
+        clip.SetData(data, 0);
+        clip.hideFlags = HideFlags.HideAndDontSave;
+        return clip;
+    }
+
+    private static float Click(float time, float start, float frequency, float decay)
+    {
+        float local = time - start;
+        if (local < 0f)
+            return 0f;
+        return Mathf.Sin(2f * Mathf.PI * frequency * local) * Mathf.Exp(-decay * local);
+    }
+
     /// <summary>Volume (0 to 1, before the player's setting) of a shot heard from <paramref name="distance"/> metres.</summary>
     public static float Falloff(float distance, float minDistance, float maxDistance)
     {
@@ -234,6 +359,13 @@ public static class GunSounds
         }
 
         Clips.Clear();
+        for (int i = 0; i < BoltClips.Length; i++)
+        {
+            if (BoltClips[i] != null)
+                DestroyObject(BoltClips[i]);
+            BoltClips[i] = null;
+        }
+
         foreach (AudioSource source in Pool)
         {
             if (source != null)
@@ -244,6 +376,8 @@ public static class GunSounds
         poolRoot = null;
         poolCursor = 0;
         ShotCount = 0;
+        BoltCount = 0;
+        LastBolt = default;
         LastShot = default;
         LastSource = null;
     }

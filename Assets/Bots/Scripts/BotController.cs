@@ -1186,7 +1186,19 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         if (body != null)
             body.NotifyFired(true);
 
-        GunSounds.PlayAt(transform.position + Vector3.up * 1.4f, config);
+        Vector3 gunPosition = transform.position + Vector3.up * 1.4f;
+        GunSounds.PlayAt(gunPosition, config);
+        PlayBoltSounds(gunPosition, config);
+    }
+
+    private static void PlayBoltSounds(Vector3 position, WeaponConfig config)
+    {
+        WeaponFxProfile profile = WeaponFxProfile.For(config);
+        if (!profile.boltAction)
+            return;
+
+        for (int i = 0; i < 3; i++)
+            GunSounds.PlayBoltAt(position, (BoltStage)i, BoltCycle.StageTime(profile, (BoltStage)i));
     }
 
     #endregion
