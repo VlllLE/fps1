@@ -12,7 +12,8 @@
         "BazaarMap",
         "DomeMap",
         "TriadMap",
-        "WastelandMap"
+        "WastelandMap",
+        "MoonMap"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -207,6 +207,40 @@ namespace FpsMaps
                 new Vector3(0f, 0f, theta * Mathf.Rad2Deg));
         }
 
+        /// <summary>East-west wall along x0..x1 at zc; <paramref name="gaps"/> are ascending x pairs left open (with a lintel above when lintelY &gt; 0).</summary>
+        protected void WallX(string n, int surface, float x0, float x1, float zc, float t, float h, float lintelY, params float[] gaps)
+        {
+            float cur = x0;
+            int i = 0;
+            for (int k = 0; k + 1 < gaps.Length; k += 2)
+            {
+                Box(n + "_" + i, surface, cur, gaps[k], 0f, h, zc - t * 0.5f, zc + t * 0.5f);
+                if (lintelY > 0f)
+                    Box(n + "_Lintel" + i, surface, gaps[k], gaps[k + 1], lintelY, h, zc - t * 0.5f, zc + t * 0.5f);
+                cur = gaps[k + 1];
+                i++;
+            }
+
+            Box(n + "_" + i, surface, cur, x1, 0f, h, zc - t * 0.5f, zc + t * 0.5f);
+        }
+
+        /// <summary>North-south wall along z0..z1 at xc; <paramref name="gaps"/> are ascending z pairs left open.</summary>
+        protected void WallZ(string n, int surface, float z0, float z1, float xc, float t, float h, float lintelY, params float[] gaps)
+        {
+            float cur = z0;
+            int i = 0;
+            for (int k = 0; k + 1 < gaps.Length; k += 2)
+            {
+                Box(n + "_" + i, surface, xc - t * 0.5f, xc + t * 0.5f, 0f, h, cur, gaps[k]);
+                if (lintelY > 0f)
+                    Box(n + "_Lintel" + i, surface, xc - t * 0.5f, xc + t * 0.5f, lintelY, h, gaps[k], gaps[k + 1]);
+                cur = gaps[k + 1];
+                i++;
+            }
+
+            Box(n + "_" + i, surface, xc - t * 0.5f, xc + t * 0.5f, 0f, h, cur, z1);
+        }
+
         protected static Vector3 Local(Vector3 origin, float yaw, float x, float y, float z)
         {
             return origin + Quaternion.Euler(0f, yaw, 0f) * new Vector3(x, y, z);

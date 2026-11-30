@@ -3,6 +3,7 @@ using System.Linq;
 using FpsMaps;
 using FpsMaps.Bazaar;
 using FpsMaps.Dome;
+using FpsMaps.Moon;
 using FpsMaps.Wasteland;
 using NUnit.Framework;
 using UnityEngine;
@@ -91,6 +92,7 @@ public class BombSiteTests
         }
 
         AddGeneric(result, "Wasteland", WastelandLayout.Create(), (int)WastelandSurface.Hazard, (int)WastelandSurface.Explosive, (int)WastelandSurface.Beacon);
+        AddGeneric(result, "Moon", MoonLayout.Create(), (int)MoonSurface.Hazard, (int)MoonSurface.Explosive, (int)MoonSurface.Beacon);
 
         return result;
     }
@@ -217,7 +219,7 @@ public class BombSiteTests
     public void EveryTacticalMap_HasAnExplosivesDumpInsideEachPlantZone()
     {
         List<SiteProps> sites = AllSites();
-        Assert.AreEqual(8, sites.Count);
+        Assert.AreEqual(10, sites.Count);
         foreach (SiteProps s in sites)
         {
             string id = s.Map + " " + s.Site;
