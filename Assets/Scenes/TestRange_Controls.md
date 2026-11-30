@@ -17,6 +17,7 @@
 | Fire | Left mouse |
 | Aim (ADS) | Right mouse |
 | Reload | R (Pump Shotgun loads one shell at a time; pull the trigger to interrupt) |
+| Inspect weapon | F (knife flip, or a firearm rolls into view with a mag check and bolt/slide/pump flick; fire, aim, reload, sprint or switch cancels) |
 | Class loadout | `F1` Assault · `F2` SMG · `F3` Sniper · `F4` Hybrid |
 | Loadout menu | `Esc` (pause menu) or `L` (straight to the Loadout tab) — class, primary, secondary (incl. Karambit), skin per weapon, live preview |
 | Weapon slot | `1` Primary · `2` Secondary (per class) |

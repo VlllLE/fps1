@@ -339,6 +339,20 @@ public sealed class HumanoidBody : MonoBehaviour
             animator.NotifyFlourish(kind);
     }
 
+    /// <summary>Plays the firearm inspect (F) on the body's gun.</summary>
+    public void NotifyGunInspect(WeaponType type, bool boltAction, float duration)
+    {
+        if (animator != null && death == null)
+            animator.NotifyGunInspect(type, boltAction, duration);
+    }
+
+    /// <summary>Ends the firearm inspect on the body's gun at once.</summary>
+    public void EndGunInspect()
+    {
+        if (animator != null)
+            animator.EndGunInspect();
+    }
+
     /// <summary>Feeds reload state to the hands (magazine swap, bolt cycling).</summary>
     public void SetReloadState(bool reloading, float progress, int cycles = 1)
     {

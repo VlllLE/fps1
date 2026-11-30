@@ -128,6 +128,9 @@ public class WeaponPartAnimator : MonoBehaviour
                 strokeStart = -1f;
         }
 
+        if (controller != null)
+            offset = Mathf.Max(offset, controller.InspectBolt);
+
         if (holdOpenWhenEmpty && currentAmmo == 0)
             offset = Mathf.Max(offset, holdOpenFraction);
 
