@@ -57,6 +57,8 @@ and plays an alternating forehand and backhand slash. Details are in [`Assets/We
 
 **Bullets and firing animation.** Every hitscan shot draws a pooled tracer streak from the muzzle to the hit point (or max range), one per shotgun pellet, plus a muzzle flash with a short light, ejected shell casings that fall and fade, and impact effects: sparks, dust and a bullet-hole decal on the world, a small non-gory hit puff on targets. The effects are visual only, so hit detection and the damage-only hitmarker are unchanged. They work from the first-person gun and from the held gun of bots and the player's own body (`Assets/Scripts/Weapons/Fx`, `ShotEffects`). Each gun kicks procedurally when fired (rifle, SMG, LMG, shotgun pump, bolt cycle on the bolt-action sniper, DMR, pistol), and the third-person soldier recoils and works the bolt or pump with the same fire event; the karambit swings the body's torso and arm.
 
+**Inspect (`F`).** The karambit flips; every firearm rolls and yaws into view, checks the magazine, works the bolt, slide or pump (the bolt-action cycles fully), then settles back (`GunInspect`, `WeaponController.TryInspect`). The pose and length depend on the weapon type, and the third-person body mirrors it. Firing, aiming, reloading, sprinting and switching weapons cancel it, and it will not start during a reload or right after a shot.
+
 ### Weapon skins
 
 20 skins that work on any gun mesh through object-space triplanar projection (Built-in Render Pipeline shaders):
@@ -245,6 +247,7 @@ Legacy Input Manager. Source of truth: [`Assets/Scenes/TestRange_Controls.md`](A
 | Fire | Left mouse |
 | Aim down sights | Right mouse |
 | Reload | `R` |
+| Inspect weapon | `F` |
 | Primary / secondary | `1` / `2` |
 | Cycle weapons | Mouse wheel |
 | Last weapon | `Q` |

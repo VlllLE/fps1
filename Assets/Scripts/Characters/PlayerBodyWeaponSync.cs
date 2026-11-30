@@ -94,6 +94,8 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
         current.OnWeaponFired += HandleFired;
         current.OnMeleeSwing += HandleSwing;
         current.OnMeleeFlourish += HandleFlourish;
+        current.OnInspectStarted += HandleInspectStarted;
+        current.OnInspectEnded += HandleInspectEnded;
         body.EquipWeapon(current.Config, current.gameObject);
         if (current.ActiveFlourish != MeleeFlourish.None)
             body.NotifyFlourish(current.ActiveFlourish);
@@ -106,6 +108,22 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
         current.OnWeaponFired -= HandleFired;
         current.OnMeleeSwing -= HandleSwing;
         current.OnMeleeFlourish -= HandleFlourish;
+        current.OnInspectStarted -= HandleInspectStarted;
+        current.OnInspectEnded -= HandleInspectEnded;
+        if (body != null)
+            body.EndGunInspect();
+    }
+
+    private void HandleInspectStarted(float duration)
+    {
+        if (body != null && current != null && current.Config != null)
+            body.NotifyGunInspect(current.Config.weaponType, GunInspect.IsBoltAction(current.Config), duration);
+    }
+
+    private void HandleInspectEnded(bool completed)
+    {
+        if (body != null && !completed)
+            body.EndGunInspect();
     }
 
     private void HandleFired()

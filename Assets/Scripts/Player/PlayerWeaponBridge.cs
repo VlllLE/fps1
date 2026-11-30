@@ -21,6 +21,15 @@ public class PlayerWeaponBridge : MonoBehaviour
     private Func<bool> aimInput = DefaultAimInput;
     private Func<bool> reloadInput = DefaultReloadInput;
 
+    private Func<bool> inspectInput = DefaultInspectInput;
+    private static bool DefaultInspectInput() => Input.GetKeyDown(InspectKey);
+
+    /// <summary>Replaces the inspect key reader (tests); null restores the F key.</summary>
+    public void SetInspectInput(Func<bool> inspect)
+    {
+        inspectInput = inspect ?? DefaultInspectInput;
+    }
+
     private static bool DefaultFireInput() => Input.GetMouseButton(0);
     private static bool DefaultAimInput() => Input.GetMouseButton(1);
     private static bool DefaultReloadInput() => Input.GetKeyDown(KeyCode.R);
@@ -42,7 +51,7 @@ public class PlayerWeaponBridge : MonoBehaviour
     /// <summary>When true the player cannot fire or aim (round freeze time, round end); button holds are released.</summary>
     public bool FireLocked { get; set; }
 
-    /// <summary>Key that plays the knife's inspect flip.</summary>
+    /// <summary>Key that inspects the held weapon: the knife's flip or a firearm's roll, magazine check and bolt flick.</summary>
     public const KeyCode InspectKey = KeyCode.F;
 
     private bool InputLive =>
@@ -153,8 +162,8 @@ public class PlayerWeaponBridge : MonoBehaviour
         if (reloadInput())
             active.TryReload();
 
-        if (active.IsMelee && Input.GetKeyDown(InspectKey))
-            active.TryPlayFlourish(MeleeFlourish.Inspect);
+        if (inspectInput())
+            active.TryInspect();
         
         wasFiring = isFiring;
         wasAiming = isAiming;

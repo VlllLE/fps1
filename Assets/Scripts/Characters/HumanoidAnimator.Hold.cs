@@ -81,6 +81,29 @@ public sealed partial class HumanoidAnimator
         fireCycleTime = 0f;
     }
 
+    private WeaponType inspectType;
+    private bool inspectBoltAction;
+    private float inspectDuration = 1f;
+    private float inspectTime = 100f;
+
+    /// <summary>True while a firearm inspect (F) is playing on the held gun.</summary>
+    public bool IsGunInspecting => inspectTime < inspectDuration;
+
+    /// <summary>Starts the firearm inspect: the gun rolls into view, the magazine and bolt are checked, then it returns.</summary>
+    public void NotifyGunInspect(WeaponType type, bool boltAction, float duration)
+    {
+        inspectType = type;
+        inspectBoltAction = boltAction;
+        inspectDuration = Mathf.Max(0.1f, duration);
+        inspectTime = 0f;
+    }
+
+    /// <summary>Stops the firearm inspect at once.</summary>
+    public void EndGunInspect()
+    {
+        inspectTime = inspectDuration + 1f;
+    }
+
     private MeleeStyle swingStyle;
     private MeleeFlourish flourishKind;
     private float flourishTime = 10f;
@@ -273,6 +296,7 @@ public sealed partial class HumanoidAnimator
         fireCycleTime += dt;
         swingTime += dt;
         flourishTime += dt;
+        inspectTime += dt;
         reloading = input.reloading;
         reloadProgress = Mathf.Clamp01(input.reloadProgress);
         reloadCycles = Mathf.Max(1, input.reloadCycles);
@@ -417,6 +441,14 @@ public sealed partial class HumanoidAnimator
             reference += Vector3.up * MeleeCombo.FlourishLift(flourishKind, f);
             gunRotation *= Quaternion.AngleAxis(MeleeCombo.FlourishSpin(flourishKind, f), Vector3.right);
         }
+        GunInspect.Pose inspect = default;
+        bool inspecting = profile.category != HoldCategory.Melee && !reloading && IsGunInspecting;
+        if (inspecting)
+        {
+            inspect = GunInspect.Evaluate(inspectType, inspectBoltAction, inspectTime / inspectDuration);
+            reference += gunRotation * inspect.position;
+            gunRotation *= Quaternion.Euler(inspect.euler * 0.7f);
+        }
         gunPosition = reference - gunRotation * profile.ReferencePoint;
 
         Quaternion leftFrame = GunHoldCatalog.HandRotation(false, profile.leftFingers, profile.leftPalmNormal);
@@ -489,6 +521,12 @@ public sealed partial class HumanoidAnimator
 
         if (!reloading)
             ApplyFireCycle(ref rightPalm, ref leftPalm);
+        if (inspecting)
+        {
+            magazineOffset = new Vector3(0f, -0.09f * inspect.magazine, 0f);
+            if (boltOffset == Vector3.zero)
+                boltOffset = new Vector3(0f, 0f, -0.07f * inspect.bolt);
+        }
 
         SetHoldTarget(RightIndex, rightPalm, rightFrameGun, 1f);
         SetHoldTarget(LeftIndex, leftPalm, leftFrameGun, supportWeight);

@@ -122,6 +122,130 @@ public class WeaponController : MonoBehaviour
         return true;
     }
 
+    #region Inspect
+
+    private float inspectStart = -1f;
+    private float inspectDuration;
+    private GunInspect.Pose inspectPose;
+    private bool inspectBoltAction;
+    private MovementController inspectMovement;
+    private bool partAnimatorChecked;
+    private WeaponPartAnimator partAnimator;
+
+    /// <summary>Raised when a firearm inspect starts, with its length in seconds (the third-person body mirrors it).</summary>
+    public event Action<float> OnInspectStarted;
+    /// <summary>Raised when an inspect stops: true when it played out, false when something cancelled it.</summary>
+    public event Action<bool> OnInspectEnded;
+
+    /// <summary>Replaces the sprint test (default: the movement controller, or shift while moving). Tests set it.</summary>
+    public Func<bool> SprintingInput { get; set; }
+
+    public bool IsInspecting => inspectStart >= 0f;
+    public float InspectDuration => inspectDuration;
+    public float InspectProgress => inspectStart < 0f ? 0f : Mathf.Clamp01((Time.time - inspectStart) / Mathf.Max(0.0001f, inspectDuration));
+    public GunInspect.Pose InspectPose => inspectPose;
+    /// <summary>0..1 draw of the bolt, slide or pump during an inspect (read by <see cref="WeaponPartAnimator"/>).</summary>
+    public float InspectBolt => inspectStart < 0f ? 0f : inspectPose.bolt;
+
+    /// <summary>
+    /// F: a knife plays its flip, a firearm rolls into view with a magazine check and a bolt, slide or pump flick,
+    /// then returns. Refused while reloading, firing, aiming, sprinting, mid bolt cycle or already inspecting.
+    /// </summary>
+    public bool TryInspect()
+    {
+        if (config == null || !isEquipped)
+            return false;
+        if (IsMelee)
+            return TryPlayFlourish(MeleeFlourish.Inspect);
+        if (inspectStart >= 0f || isReloading || isFiring || isAiming || adsProgress > 0.02f || !canFire)
+            return false;
+        if (boltCycleStart >= 0f || Time.time < lastFireTime + Mathf.Max(0.2f, config.FireInterval))
+            return false;
+        if (IsSprintingForInspect())
+            return false;
+
+        inspectBoltAction = GunInspect.IsBoltAction(config);
+        inspectDuration = GunInspect.Duration(config.weaponType, inspectBoltAction);
+        inspectStart = Time.time;
+        inspectPose = GunInspect.Evaluate(config.weaponType, inspectBoltAction, 0f);
+        OnInspectStarted?.Invoke(inspectDuration);
+        return true;
+    }
+
+    /// <summary>Stops an inspect in progress and puts the gun parts back. No-op when none is playing.</summary>
+    public void CancelInspect()
+    {
+        EndInspect(false);
+    }
+
+    private void EndInspect(bool completed)
+    {
+        if (inspectStart < 0f)
+            return;
+
+        inspectStart = -1f;
+        inspectPose = default;
+        ResetReloadVisuals();
+        OnInspectEnded?.Invoke(completed);
+    }
+
+    private bool IsSprintingForInspect()
+    {
+        if (SprintingInput != null)
+            return SprintingInput();
+        if (inspectMovement == null)
+            inspectMovement = GetComponentInParent<MovementController>();
+        if (inspectMovement != null && inspectMovement.CurrentState == MovementController.MovementState.Sprinting)
+            return true;
+        return Input.GetKey(KeyCode.LeftShift) && GetPlayerSpeed() > 0.1f;
+    }
+
+    private void ApplyInspect()
+    {
+        if (inspectStart < 0f)
+            return;
+
+        if (isReloading || isAiming || IsSprintingForInspect())
+        {
+            EndInspect(false);
+            return;
+        }
+
+        float t = (Time.time - inspectStart) / Mathf.Max(0.0001f, inspectDuration);
+        if (t >= 1f)
+        {
+            EndInspect(true);
+            return;
+        }
+
+        inspectPose = GunInspect.Evaluate(config.weaponType, inspectBoltAction, t);
+        transform.localPosition += inspectPose.position;
+        transform.localRotation *= Quaternion.Euler(inspectPose.euler);
+
+        if (magazineTransform != null)
+        {
+            magazineTransform.localPosition = magazineInitialLocalPos + new Vector3(0f, -0.09f * inspectPose.magazine, -0.01f * inspectPose.magazine);
+            magazineTransform.localRotation = magazineInitialLocalRot * Quaternion.Euler(10f * inspectPose.magazine, 0f, 0f);
+        }
+
+        if (!partAnimatorChecked)
+        {
+            partAnimator = GetComponent<WeaponPartAnimator>();
+            partAnimatorChecked = true;
+        }
+
+        if (boltTransform != null && partAnimator == null)
+        {
+            WeaponFxProfile fx = WeaponFxProfile.For(config);
+            boltTransform.localPosition = boltInitialLocalPos + new Vector3(0f, 0f, -Mathf.Max(0.03f, fx.cycleTravel * 1.4f) * inspectPose.bolt);
+            boltTransform.localRotation = inspectBoltAction
+                ? boltInitialLocalRot * Quaternion.Euler(0f, 0f, -50f * inspectPose.bolt)
+                : boltInitialLocalRot;
+        }
+    }
+
+    #endregion
+
     /// <summary>Value broadcast through <see cref="OnAmmoChanged"/> by weapons that do not use ammo.</summary>
     public const int NoAmmoDisplay = -1;
     
@@ -183,6 +307,7 @@ public class WeaponController : MonoBehaviour
     private void OnDisable()
     {
         ReleaseScope();
+        EndInspect(false);
         if (reloadCoroutine != null)
         {
             StopCoroutine(reloadCoroutine);
@@ -206,6 +331,7 @@ public class WeaponController : MonoBehaviour
         UpdateSway();
         UpdateBob();
         ApplyFireKick();
+        ApplyInspect();
         ApplyFireBoltCycle();
         UpdateSpreadRecovery();
         if (IsMelee && Time.time > lastMeleeActionTime + MeleeCombo.IdleFidgetDelay)
@@ -235,6 +361,7 @@ public class WeaponController : MonoBehaviour
         if (config == null || IsMelee)
             return;
 
+        CancelInspect();
         fireKick.Kick(config, isAiming, UnityEngine.Random.Range(-1f, 1f));
         if (boltTransform != null && !isReloading)
             boltCycleStart = Time.time;
@@ -299,6 +426,7 @@ public class WeaponController : MonoBehaviour
     public void StartFiring()
     {
         if (!canFire || !isEquipped) return;
+        CancelInspect();
 
         if (isReloading)
         {
@@ -684,6 +812,7 @@ public class WeaponController : MonoBehaviour
     {
         if (IsMelee) return;
         if (isReloading || currentAmmo >= config.magazineSize || reserveAmmo <= 0) return;
+        CancelInspect();
         
         if (reloadCoroutine != null)
             StopCoroutine(reloadCoroutine);
@@ -1038,6 +1167,7 @@ public class WeaponController : MonoBehaviour
     public void StartAiming()
     {
         if (isReloading || IsMelee) return;
+        CancelInspect();
         isAiming = true;
         
         if (animator != null)
@@ -1427,6 +1557,7 @@ public class WeaponController : MonoBehaviour
     {
         isEquipped = false;
         isAiming = false;
+        EndInspect(false);
         ReleaseScope();
         ClearFireState();
         
@@ -1507,6 +1638,7 @@ public class WeaponController : MonoBehaviour
         isReloading = false;
         reloadProgress = 0f;
         isAiming = false;
+        EndInspect(false);
         ClearFireState();
         adsProgress = 0f;
         ReleaseScope();
