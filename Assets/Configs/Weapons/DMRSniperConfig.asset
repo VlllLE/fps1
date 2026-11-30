@@ -54,6 +54,9 @@ MonoBehaviour:
   maxSpread: 6
   spreadRecoverySpeed: 5
   magazineSize: 10
+  extendedMagMode: 1
+  extendedMagBonus: 20
+  extendedMagMultiplier: 1.5
   maxReserveAmmo: 50
   startingReserveAmmo: 50
   ammoPerShot: 1
