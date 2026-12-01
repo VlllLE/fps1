@@ -65,6 +65,8 @@ public class WeaponConfig : ScriptableObject
     public int ammoPerShot = 1;
     
     [Header("Reload")]
+    [Tooltip("Scales the holster and draw time of this weapon when switching to or from it (1 = normal)")]
+    public float switchTimeMultiplier = 1f;
     [Tooltip("Full reload time in seconds")]
     public float reloadTime = 2.2f;
     [Tooltip("Tactical reload time (rounds remaining)")]
@@ -167,6 +169,11 @@ public class WeaponConfig : ScriptableObject
     [Tooltip("Damage retained after penetration (0-1)")]
     [Range(0f, 1f)]
     public float penetrationDamageRetention = 0.5f;
+    [Tooltip("Thickest piece of cover (metres) the bullet passes through. Set by the armour-piercing attachment; 0 = none")]
+    public float coverPierceDepth = 0f;
+    [Tooltip("Damage kept after passing through cover (0-1), when Cover Pierce Depth is above 0")]
+    [Range(0f, 1f)]
+    public float coverPierceRetention = 0.7f;
     
     [Header("Melee (WeaponType.Melee only)")]
     [Tooltip("Reach of a melee swing in metres, measured from the camera.")]

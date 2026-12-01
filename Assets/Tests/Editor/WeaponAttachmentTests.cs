@@ -60,7 +60,8 @@ public class WeaponAttachmentTests
         Assert.That(WeaponAttachments.AllowedFor(rifle), Is.EquivalentTo(new[]
         {
             WeaponAttachment.ExtendedMag, WeaponAttachment.RedDot, WeaponAttachment.Suppressor,
-            WeaponAttachment.Compensator, WeaponAttachment.FlashHider, WeaponAttachment.MuzzleBrake
+            WeaponAttachment.Compensator, WeaponAttachment.FlashHider, WeaponAttachment.MuzzleBrake,
+            WeaponAttachment.FastMag, WeaponAttachment.DrumMag, WeaponAttachment.ArmorPiercing
         }));
     }
 
