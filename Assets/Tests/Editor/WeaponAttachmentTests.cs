@@ -559,15 +559,16 @@ public class WeaponAttachmentTests
         WeaponConfig bolt = BoltSniper();
         for (int seed = 0; seed < 200; seed++)
         {
-            WeaponAttachment a = WeaponAttachments.RollForBot(new System.Random(seed), bolt);
-            WeaponAttachment b = WeaponAttachments.RollForBot(new System.Random(seed), bolt);
+            WeaponAttachment a = WeaponAttachments.RollForBot(new System.Random(seed), bolt, BotClass.Sniper);
+            WeaponAttachment b = WeaponAttachments.RollForBot(new System.Random(seed), bolt, BotClass.Sniper);
             Assert.AreEqual(a, b);
             Assert.That(a & WeaponAttachment.RedDot, Is.EqualTo(WeaponAttachment.None), "no red dot on a scoped rifle");
+            Assert.AreEqual(a, WeaponAttachments.Sanitize(bolt, a));
         }
 
         var seen = new HashSet<WeaponAttachment>();
         for (int seed = 0; seed < 400; seed++)
-            seen.Add(WeaponAttachments.RollForBot(new System.Random(seed), rifle));
+            seen.Add(WeaponAttachments.RollForBot(new System.Random(seed), rifle, BotClass.Assault));
         Assert.That(seen, Does.Contain(WeaponAttachment.None));
         Assert.That(seen.Count, Is.GreaterThanOrEqualTo(6), "bots get a real mix of fits");
     }
@@ -577,8 +578,8 @@ public class WeaponAttachmentTests
     {
         var a = new System.Random(5);
         var b = new System.Random(5);
-        WeaponAttachments.RollForBot(a, Rifle());
-        WeaponAttachments.RollForBot(b, NewConfig("Knife", WeaponType.Melee));
+        WeaponAttachments.RollForBot(a, Rifle(), BotClass.Assault);
+        WeaponAttachments.RollForBot(b, NewConfig("Knife", WeaponType.Melee), BotClass.Assault);
         Assert.AreEqual(a.Next(), b.Next());
     }
 

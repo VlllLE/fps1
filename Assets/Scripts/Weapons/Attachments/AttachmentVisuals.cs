@@ -12,10 +12,10 @@ public static class AttachmentVisuals
     public const string RootName = "Attachments";
     public const string PartPrefix = "Attachment";
     public const string MagExtensionName = "Attachment_MagExtension";
-    public const string FastMagName = "Attachment_FastMagAccent";
+    public const string FastMagName = "Attachment_FastMag";
     public const string DrumMagName = "Attachment_DrumMag";
     public const string DrumMagRimName = "Attachment_DrumMagRim";
-    public const string ArmorPiercingName = "Attachment_APBandAccent";
+    public const string ArmorPiercingName = "Attachment_APBand";
     public const string SuppressorName = "Attachment_Suppressor";
     public const string CompensatorName = "Attachment_Compensator";
     public const string FlashHiderName = "Attachment_FlashHider";

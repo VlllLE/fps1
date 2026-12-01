@@ -9,9 +9,6 @@ public static class WeaponGlass
 {
     public const string ShaderName = "Weapons/ScopeGlass";
 
-    /// <summary>A renderer whose name contains this keeps the colour it was built with (the coloured tape and band of attachments).</summary>
-    public const string AccentMarker = "Accent";
-
     /// <summary>
     /// A material is glass when it uses the scope glass shader, or (for imported models that have not been remapped yet)
     /// when its name says so, such as the FBX slot "SniperGlass" or a lens material.
@@ -29,15 +26,16 @@ public static class WeaponGlass
     }
 
     /// <summary>
-    /// A slot is excluded from skinning when its material is glass, when the renderer itself is a lens mesh
-    /// (an object named like "ScopeLensFront" or "RedDotGlass"), or when it is a coloured accent ("...Accent").
+    /// A slot is excluded from skinning when its material is glass, or when the renderer itself is a lens mesh
+    /// (an object named like "ScopeLensFront" or "RedDotGlass"). Attachment metal, tape and bands take the gun camo;
+    /// only optical glass stays clear.
     /// </summary>
     public static bool IsGlassSlot(Renderer renderer, Material material)
     {
         if (IsGlassMaterial(material))
             return true;
 
-        return renderer != null && (NameSaysGlass(renderer.name) || renderer.name.IndexOf(AccentMarker, System.StringComparison.Ordinal) >= 0);
+        return renderer != null && NameSaysGlass(renderer.name);
     }
 
     private static bool NameSaysGlass(string name)
