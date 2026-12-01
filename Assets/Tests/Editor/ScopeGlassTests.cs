@@ -56,6 +56,10 @@ public class ScopeGlassTests
         var bodyObject = Track(new GameObject("ScopeBody", typeof(MeshRenderer)));
         Assert.That(WeaponGlass.IsGlassSlot(lensObject.GetComponent<Renderer>(), metal), Is.True);
         Assert.That(WeaponGlass.IsGlassSlot(bodyObject.GetComponent<Renderer>(), metal), Is.False);
+
+        var accentObject = Track(new GameObject("Attachment_FastMagAccent", typeof(MeshRenderer)));
+        Assert.That(WeaponGlass.IsGlassSlot(accentObject.GetComponent<Renderer>(), metal), Is.False,
+            "attachment accents take the camo; only glass/lens names stay clear");
     }
 
     [Test]

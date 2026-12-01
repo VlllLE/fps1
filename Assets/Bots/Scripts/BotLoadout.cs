@@ -106,7 +106,7 @@ public static class BotLoadouts
         // Rolled last so the class, look and weapon of a seed never change when attachments are on or off.
         WeaponAttachment primaryFit = WeaponAttachment.None;
         if (attachments)
-            primaryFit = WeaponAttachments.RollForBot(rng, primary, botClass == BotClass.Sniper ? 0.45f : 0.2f);
+            primaryFit = WeaponAttachments.RollForBot(rng, primary, botClass);
 
         return new BotLoadout
         {

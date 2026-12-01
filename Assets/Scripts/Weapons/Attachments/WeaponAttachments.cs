@@ -594,21 +594,113 @@ public static class WeaponAttachments
         return 1f;
     }
 
-    /// <summary>Bot fit: a seeded roll, so a fixed seed gives the same attachments. Draws a fixed number of values whatever the weapon allows.</summary>
-    public static WeaponAttachment RollForBot(System.Random rng, WeaponConfig config, float suppressorChance = 0.2f)
+    /// <summary>
+    /// Bot fit by class: a seeded roll, so a fixed seed gives the same attachments. Always draws eight random values
+    /// whatever the weapon allows, so changing the gun (or which of its slots are legal) never shifts later rolls.
+    /// Snipers lean on optics (and a stock / suppressor when the optic is already built in), assault and SMG bots lean
+    /// on grips and magazines, hybrids mix both. There is no bipod (no prone stance). Magazines stay exclusive.
+    /// </summary>
+    public static WeaponAttachment RollForBot(System.Random rng, WeaponConfig config, BotClass botClass = BotClass.Assault)
     {
-        float mag = (float)rng.NextDouble();
-        float sight = (float)rng.NextDouble();
-        float muzzle = (float)rng.NextDouble();
+        float magChance = (float)rng.NextDouble();
+        float opticChance = (float)rng.NextDouble();
+        float muzzleChance = (float)rng.NextDouble();
+        float gripChance = (float)rng.NextDouble();
+        float stockChance = (float)rng.NextDouble();
+        float whichMag = (float)rng.NextDouble();
+        float whichGrip = (float)rng.NextDouble();
+        float whichMuzzle = (float)rng.NextDouble();
+
+        float wantMag;
+        float wantOptic;
+        float wantMuzzle;
+        float wantGrip;
+        float wantStock;
+        switch (botClass)
+        {
+            case BotClass.Sniper:
+                wantMag = 0.35f;
+                wantOptic = 0.75f;
+                wantMuzzle = 0.45f;
+                wantGrip = 0.12f;
+                wantStock = 0.55f;
+                break;
+            case BotClass.SMG:
+                wantMag = 0.5f;
+                wantOptic = 0.28f;
+                wantMuzzle = 0.28f;
+                wantGrip = 0.48f;
+                wantStock = 0.18f;
+                break;
+            case BotClass.Hybrid:
+                wantMag = 0.4f;
+                wantOptic = 0.45f;
+                wantMuzzle = 0.3f;
+                wantGrip = 0.35f;
+                wantStock = 0.35f;
+                break;
+            default:
+                wantMag = 0.55f;
+                wantOptic = 0.25f;
+                wantMuzzle = 0.22f;
+                wantGrip = 0.55f;
+                wantStock = 0.2f;
+                break;
+        }
 
         WeaponAttachment result = WeaponAttachment.None;
-        if (mag < 0.25f)
-            result |= WeaponAttachment.ExtendedMag;
-        if (sight < 0.3f)
+        if (magChance < wantMag)
+            result |= PickBotMagazine(whichMag, botClass);
+        if (opticChance < wantOptic)
             result |= WeaponAttachment.RedDot;
-        if (muzzle < suppressorChance)
-            result |= WeaponAttachment.Suppressor;
+        if (muzzleChance < wantMuzzle)
+            result |= PickBotMuzzle(whichMuzzle, botClass);
+        if (gripChance < wantGrip)
+            result |= whichGrip < 0.55f ? WeaponAttachment.VerticalGrip : WeaponAttachment.AngledGrip;
+        if (stockChance < wantStock)
+            result |= WeaponAttachment.Stock;
         return Sanitize(config, result);
+    }
+
+    private static WeaponAttachment PickBotMagazine(float roll, BotClass botClass)
+    {
+        // One of the exclusive mag/ammo options. Assault likes capacity; SMG likes fast; snipers lean AP / extended.
+        switch (botClass)
+        {
+            case BotClass.SMG:
+                if (roll < 0.45f) return WeaponAttachment.FastMag;
+                if (roll < 0.7f) return WeaponAttachment.ExtendedMag;
+                if (roll < 0.85f) return WeaponAttachment.DrumMag;
+                return WeaponAttachment.ArmorPiercing;
+            case BotClass.Sniper:
+                if (roll < 0.4f) return WeaponAttachment.ArmorPiercing;
+                if (roll < 0.75f) return WeaponAttachment.ExtendedMag;
+                if (roll < 0.9f) return WeaponAttachment.FastMag;
+                return WeaponAttachment.DrumMag;
+            default:
+                if (roll < 0.35f) return WeaponAttachment.ExtendedMag;
+                if (roll < 0.55f) return WeaponAttachment.DrumMag;
+                if (roll < 0.75f) return WeaponAttachment.FastMag;
+                return WeaponAttachment.ArmorPiercing;
+        }
+    }
+
+    private static WeaponAttachment PickBotMuzzle(float roll, BotClass botClass)
+    {
+        if (botClass == BotClass.Sniper)
+            return roll < 0.7f ? WeaponAttachment.Suppressor : WeaponAttachment.FlashHider;
+        if (botClass == BotClass.SMG)
+        {
+            if (roll < 0.35f) return WeaponAttachment.Compensator;
+            if (roll < 0.6f) return WeaponAttachment.FlashHider;
+            if (roll < 0.8f) return WeaponAttachment.Suppressor;
+            return WeaponAttachment.MuzzleBrake;
+        }
+
+        if (roll < 0.4f) return WeaponAttachment.Suppressor;
+        if (roll < 0.65f) return WeaponAttachment.Compensator;
+        if (roll < 0.85f) return WeaponAttachment.MuzzleBrake;
+        return WeaponAttachment.FlashHider;
     }
 
     public static void ClearCache()
