@@ -152,7 +152,7 @@ TestRange, Shipment, Dome, Triad, Bazaar, Wasteland and Moon from several sides.
 | ![Shipment overview](docs/screenshots/map-shipment-overview.jpg) | ![Shipment from the west](docs/screenshots/map-shipment-west.jpg) |
 | ![Shipment at the west spawn](docs/screenshots/map-shipment-spawn.jpg) | ![Dome overview with the outer ring](docs/screenshots/map-dome-tactical-overview.jpg) |
 | ![Dome bomb site A](docs/screenshots/map-dome-tactical-site-a.jpg) | ![Dome A Long](docs/screenshots/map-dome-tactical-a-long.jpg) |
-| ![Dome heaven deck over site A](docs/screenshots/map-dome-tactical-heaven.jpg) | ![Planting at Dome site A](docs/screenshots/map-dome-tactical-plant.jpg) |
+| ![Dome centre and the dome door](docs/screenshots/map-dome-tactical-centre.jpg) | ![Bots in the Dome attacker yard](docs/screenshots/map-dome-tactical-bots.jpg) |
 | ![Triad overview](docs/screenshots/map-triad-overview.jpg) | ![Triad middle lane](docs/screenshots/map-triad-lane.jpg) |
 | ![Triad Warehouse interior](docs/screenshots/map-triad-interior.jpg) | ![Bots in Triad](docs/screenshots/map-triad-bots.jpg) |
 | ![Bazaar overview](docs/screenshots/map-bazaar-overview.jpg) | ![Bazaar top view](docs/screenshots/map-bazaar-top.jpg) |
