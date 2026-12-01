@@ -35,7 +35,7 @@ public class WeaponAttachmentTests
         config.adsSpeed = 0.2f;
         config.adsSpread = 0.5f;
         config.fireSoundVolume = 1f;
-        config.damageFalloff = AnimationCurve.Linear(0f, 1f, 100f, 0.5f);
+        config.damageFalloff = AnimationCurve.Linear(0f, 1f, 1f, 0.5f);
         created.Add(config);
         return config;
     }
@@ -259,8 +259,8 @@ public class WeaponAttachmentTests
         Assert.AreEqual(30f * WeaponAttachments.SuppressorDamage, fitted.damage, 0.0001f);
         Assert.AreEqual(100f * WeaponAttachments.SuppressorRange, fitted.range, 0.0001f);
         Assert.AreEqual(WeaponAttachments.SuppressorVolume, fitted.fireSoundVolume, 0.0001f);
-        Assert.Less(fitted.damageFalloff.Evaluate(60f), rifle.damageFalloff.Evaluate(60f), "damage falls off over a shorter distance");
-        Assert.AreEqual(rifle.damageFalloff.Evaluate(100f * WeaponAttachments.SuppressorRange), fitted.damageFalloff.Evaluate(100f * WeaponAttachments.SuppressorRange * WeaponAttachments.SuppressorRange), 0.01f);
+        Assert.Less(fitted.FalloffAt(60f), rifle.FalloffAt(60f), "damage falls off over a shorter distance");
+        Assert.AreEqual(rifle.FalloffAt(60f), fitted.FalloffAt(60f * WeaponAttachments.SuppressorRange), 0.01f, "the curve is the same, squeezed into the shorter range");
         Assert.That(WeaponAttachments.IsSuppressed(fitted), Is.True);
         Assert.That(WeaponAttachments.IsSuppressed(rifle), Is.False);
     }

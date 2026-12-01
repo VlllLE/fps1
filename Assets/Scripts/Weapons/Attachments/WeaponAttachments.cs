@@ -210,7 +210,6 @@ public static class WeaponAttachments
         {
             copy.damage = baseConfig.damage * SuppressorDamage;
             copy.range = baseConfig.range * SuppressorRange;
-            copy.damageFalloff = ScaleCurveTime(baseConfig.damageFalloff, SuppressorRange);
             copy.fireSoundVolume = baseConfig.fireSoundVolume * SuppressorVolume;
         }
     }

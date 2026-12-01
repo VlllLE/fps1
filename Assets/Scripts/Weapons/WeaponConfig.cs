@@ -20,8 +20,9 @@ public class WeaponConfig : ScriptableObject
     public float headshotMultiplier = 1.5f;
     [Tooltip("Limb damage multiplier")]
     public float limbMultiplier = 0.8f;
-    [Tooltip("Damage falloff over distance")]
-    public AnimationCurve damageFalloff = AnimationCurve.Linear(0f, 1f, 100f, 0.5f);
+    [Tooltip("Damage multiplier over distance. The time axis is the fraction of the weapon's range (0 = muzzle, 1 = maximum range), not metres.")]
+    public AnimationCurve damageFalloff = new AnimationCurve(
+        new Keyframe(0f, 1f, 0f, 0f), new Keyframe(0.2f, 1f, 0f, -0.5714f), new Keyframe(1f, 0.55f, -0.5714f, 0f));
     
     [Header("Fire Rate")]
     [Tooltip("Rounds per minute")]
@@ -198,6 +199,16 @@ public class WeaponConfig : ScriptableObject
     public WeaponConfig BaseConfig => attachmentBase != null ? attachmentBase : this;
 
     public float FireInterval => 60f / fireRate;
+
+    /// <summary>Damage multiplier at <paramref name="distance"/> metres: the falloff curve sampled at the fraction of the weapon's range.</summary>
+    public float FalloffAt(float distance)
+    {
+        if (damageFalloff == null || damageFalloff.length == 0)
+            return 1f;
+
+        float fraction = range > 0.001f ? Mathf.Clamp01(distance / range) : 0f;
+        return Mathf.Max(0f, damageFalloff.Evaluate(fraction));
+    }
 
     public bool IsMelee => weaponType == WeaponType.Melee;
 }
