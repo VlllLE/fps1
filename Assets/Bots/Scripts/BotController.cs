@@ -9,7 +9,7 @@ using UnityEngine;
 /// Build bots with <see cref="Create"/>.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageable, IBotTarget
+public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageable, IBotTarget, IThermalTarget
 {
     private const float ArriveDistance = 0.9f;
     private const float CornerDistance = 0.45f;
@@ -322,17 +322,24 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     {
         if (!Registry.Contains(this))
             Registry.Add(this);
+        ThermalTargets.Register(this);
     }
 
     private void OnDisable()
     {
         Registry.Remove(this);
+        ThermalTargets.Unregister(this);
     }
 
     private void OnDestroy()
     {
         Registry.Remove(this);
+        ThermalTargets.Unregister(this);
     }
+
+    Vector3 IThermalTarget.ThermalWorldPosition => transform.position + Vector3.up * 1.0f;
+    bool IThermalTarget.ThermalIsLive => !IsDead;
+    CombatTeam IThermalTarget.ThermalTeam => Team;
 
     private void Update()
     {

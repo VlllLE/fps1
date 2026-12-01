@@ -265,6 +265,7 @@ public class WeaponController : MonoBehaviour
     public bool IsReloading => isReloading;
     public float ReloadProgress => reloadProgress;
     public bool IsAiming => isAiming;
+    public Camera PlayerCamera => playerCamera;
     public bool IsEquipped => isEquipped;
     public FireMode CurrentFireMode => config.availableFireModes[currentFireModeIndex];
     public float ADSProgress => adsProgress;

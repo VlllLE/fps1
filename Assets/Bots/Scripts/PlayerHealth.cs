@@ -108,12 +108,22 @@ public sealed class PlayerHealth : MonoBehaviour, IHitDamageReceiver, IDamageabl
         lookCamera = GetComponentInChildren<FirstPersonCamera>();
         spawnPitch = lookCamera != null ? NormalizeAngle(lookCamera.transform.localEulerAngles.x) : 0f;
         Local = this;
+        ThermalOverlay.ViewerTeam = Team;
+    }
+
+    private void LateUpdate()
+    {
+        if (Local == this)
+            ThermalOverlay.ViewerTeam = Team;
     }
 
     private void OnDestroy()
     {
         if (Local == this)
+        {
             Local = null;
+            ThermalOverlay.ViewerTeam = CombatTeam.None;
+        }
     }
 
     private void Update()

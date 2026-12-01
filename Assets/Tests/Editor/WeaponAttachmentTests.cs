@@ -59,10 +59,11 @@ public class WeaponAttachmentTests
         WeaponConfig rifle = Rifle();
         Assert.That(WeaponAttachments.AllowedFor(rifle), Is.EquivalentTo(new[]
         {
-            WeaponAttachment.ExtendedMag, WeaponAttachment.RedDot, WeaponAttachment.Suppressor,
-            WeaponAttachment.Compensator, WeaponAttachment.FlashHider, WeaponAttachment.MuzzleBrake,
-            WeaponAttachment.FastMag, WeaponAttachment.DrumMag, WeaponAttachment.ArmorPiercing,
-            WeaponAttachment.VerticalGrip, WeaponAttachment.AngledGrip, WeaponAttachment.LongBarrel, WeaponAttachment.Stock
+            WeaponAttachment.ExtendedMag, WeaponAttachment.FastMag, WeaponAttachment.DrumMag, WeaponAttachment.RedDot,
+            WeaponAttachment.Holographic, WeaponAttachment.Scope2x, WeaponAttachment.Scope4x, WeaponAttachment.Thermal,
+            WeaponAttachment.Suppressor, WeaponAttachment.Compensator, WeaponAttachment.FlashHider, WeaponAttachment.MuzzleBrake,
+            WeaponAttachment.ArmorPiercing, WeaponAttachment.VerticalGrip, WeaponAttachment.AngledGrip,
+            WeaponAttachment.LongBarrel, WeaponAttachment.Stock
         }));
     }
 
