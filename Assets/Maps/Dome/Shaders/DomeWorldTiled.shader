@@ -5,6 +5,9 @@ Shader "Dome/WorldTiled"
         _Color ("Tint", Color) = (1, 1, 1, 1)
         _MainTex ("Albedo (world tiled)", 2D) = "white" {}
         _EmissionMap ("Emission (world tiled)", 2D) = "black" {}
+        _TopTex ("Top / Bottom Albedo (optional)", 2D) = "white" {}
+        _TopTile ("Top Tile Width (m)", Float) = 3
+        _UseTop ("Use Top Texture", Range(0, 1)) = 0
         [HDR] _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
         _TileSize ("Tile Width (m)", Float) = 3
         _TileAspect ("Tile Height / Width", Float) = 1
@@ -26,6 +29,9 @@ Shader "Dome/WorldTiled"
 
         sampler2D _MainTex;
         sampler2D _EmissionMap;
+        sampler2D _TopTex;
+        float _TopTile;
+        float _UseTop;
         fixed4 _Color;
         fixed4 _EmissionColor;
         float _TileSize;
@@ -56,8 +62,9 @@ Shader "Dome/WorldTiled"
             float2 uvy = TileUV(IN.worldPos.xz);
             float2 uvz = TileUV(IN.worldPos.xy);
 
+            fixed3 topAlbedo = lerp(tex2D(_MainTex, uvy).rgb, tex2D(_TopTex, IN.worldPos.xz / _TopTile).rgb, _UseTop);
             fixed3 albedo = tex2D(_MainTex, uvx).rgb * w.x
-                + tex2D(_MainTex, uvy).rgb * w.y
+                + topAlbedo * w.y
                 + tex2D(_MainTex, uvz).rgb * w.z;
             fixed3 em = tex2D(_EmissionMap, uvx).rgb * w.x
                 + tex2D(_EmissionMap, uvy).rgb * w.y

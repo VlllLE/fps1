@@ -1,10 +1,17 @@
 # Dome map
 
-Futuristic take on a small arena built around a large geodesic dome (original geometry, generated
-materials/textures only): a hex-panel energy-glass dome with emissive trim, ground-level interior with a
+Missile-silo take on a small arena built around a large geodesic dome (original geometry, generated
+materials/textures only): a smoked-glass hex-panel dome with steel struts, ground-level interior with a
 raised core, a ring catwalk reached by four ramps, four dome doorways leading to outer corridors, two
 elevated towers and a cargo gantry for long sightlines, vehicle/crate/container cover in the corner yards,
-floating holo displays, glowing floor circuitry, teal/violet lighting, nebula skybox and exponential fog.
+and control-room holo displays. The look is muted mid-tone so bots and team markers stand out:
+concrete slab floors, treadplate floor discs and lanes, riveted steel wall plating with a painted conduit and cable
+run, hazard-striped skirting, grating catwalk decks, khaki crates and olive corrugated containers, amber and
+cool-white warning lights, a neutral overcast skybox and dusty exponential fog. There is no saturated blue or
+purple, which keeps clear of the blue friend and red enemy markers.
+
+Wall dressing (hazard skirt, cable tray, bracket clamps and caged amber lamps) is added by
+`DomeMapBuilder.BuildSiloDetails` and has no colliders, so the layout, nav and line of sight are unchanged.
 
 ## Tactical layout (outer ring)
 
