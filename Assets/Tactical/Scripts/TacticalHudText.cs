@@ -117,6 +117,16 @@ namespace FpsTactical
             return won ? "ROUND WON" : "ROUND LOST";
         }
 
+        public const string AcedTitle = "ACED";
+
+        /// <summary>Seconds the ACED popup stays on screen.</summary>
+        public const float AcedSeconds = 3f;
+
+        public static string AcedSubtitle(int enemies)
+        {
+            return enemies == 1 ? "THE ENEMY WENT DOWN TO YOU" : "ALL " + enemies + " ENEMIES ELIMINATED BY YOU";
+        }
+
         public static string MatchTitle(bool won)
         {
             return won ? "VICTORY" : "DEFEAT";
