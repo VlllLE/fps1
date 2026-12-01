@@ -13,9 +13,14 @@ public static class AttachmentVisuals
     public const string PartPrefix = "Attachment";
     public const string MagExtensionName = "Attachment_MagExtension";
     public const string SuppressorName = "Attachment_Suppressor";
+    public const string CompensatorName = "Attachment_Compensator";
+    public const string FlashHiderName = "Attachment_FlashHider";
+    public const string MuzzleBrakeName = "Attachment_MuzzleBrake";
     public const string RedDotName = "Attachment_RedDot";
     public const string RedDotGlassName = "RedDotGlass";
     public const string RedDotEmitterName = "RedDotEmitter";
+
+    private const WeaponAttachment MuzzleMask = WeaponAttachment.Suppressor | WeaponAttachment.Compensator | WeaponAttachment.FlashHider | WeaponAttachment.MuzzleBrake;
 
     private static Material metal;
     private static Material rail;
@@ -75,7 +80,7 @@ public static class AttachmentVisuals
 
         WeaponType type = config != null ? config.weaponType : WeaponType.AssaultRifle;
         GameObject container = null;
-        if ((flags & (WeaponAttachment.Suppressor | WeaponAttachment.RedDot)) != 0)
+        if ((flags & (MuzzleMask | WeaponAttachment.RedDot)) != 0)
         {
             container = new GameObject(RootName);
             container.transform.SetParent(gunRoot, false);
@@ -85,6 +90,12 @@ public static class AttachmentVisuals
 
             if ((flags & WeaponAttachment.Suppressor) != 0)
                 BuildSuppressor(container.transform, type);
+            if ((flags & WeaponAttachment.Compensator) != 0)
+                BuildCompensator(container.transform, type);
+            if ((flags & WeaponAttachment.FlashHider) != 0)
+                BuildFlashHider(container.transform, type);
+            if ((flags & WeaponAttachment.MuzzleBrake) != 0)
+                BuildMuzzleBrake(container.transform, type);
             if ((flags & WeaponAttachment.RedDot) != 0)
                 BuildRedDot(container.transform, type, rearReach);
         }
@@ -159,6 +170,59 @@ public static class AttachmentVisuals
         AddCylinder(suppressor.transform, "FrontCap", radius * 1.1f, 0.012f, new Vector3(0f, 0f, length - 0.018f), Rail());
     }
 
+    private static float MuzzleRadius(WeaponType type)
+    {
+        return type == WeaponType.Pistol ? 0.011f : type == WeaponType.Sniper ? 0.015f : 0.013f;
+    }
+
+    private static void BuildCompensator(Transform container, WeaponType type)
+    {
+        float radius = MuzzleRadius(type);
+        float length = 0.065f;
+        var device = new GameObject(CompensatorName);
+        device.transform.SetParent(container, false);
+        device.transform.localPosition = Vector3.zero;
+
+        AddCylinder(device.transform, "Body", radius * 1.15f, length, new Vector3(0f, 0f, length * 0.5f - 0.006f), Metal());
+        AddCylinder(device.transform, "RearCollar", radius * 1.3f, 0.012f, new Vector3(0f, 0f, 0.002f), Rail());
+        AddCube(device.transform, "PortTop", new Vector3(radius * 0.7f, radius * 0.5f, 0.032f), new Vector3(0f, radius * 1.18f, length * 0.55f), Rail());
+        AddCube(device.transform, "FinLeft", new Vector3(radius * 0.4f, radius * 1.6f, 0.04f), new Vector3(-radius * 1.2f, 0f, length * 0.55f), Rail());
+        AddCube(device.transform, "FinRight", new Vector3(radius * 0.4f, radius * 1.6f, 0.04f), new Vector3(radius * 1.2f, 0f, length * 0.55f), Rail());
+    }
+
+    private static void BuildFlashHider(Transform container, WeaponType type)
+    {
+        float radius = MuzzleRadius(type);
+        float length = 0.08f;
+        var device = new GameObject(FlashHiderName);
+        device.transform.SetParent(container, false);
+        device.transform.localPosition = Vector3.zero;
+
+        AddCylinder(device.transform, "Collar", radius * 1.1f, 0.026f, new Vector3(0f, 0f, 0.006f), Rail());
+        AddCylinder(device.transform, "FrontRing", radius * 1.12f, 0.01f, new Vector3(0f, 0f, length - 0.01f), Metal());
+        for (int i = 0; i < 4; i++)
+        {
+            float angle = i * 90f * Mathf.Deg2Rad;
+            Vector3 offset = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * radius * 1.0f;
+            GameObject prong = AddCube(device.transform, "Prong" + i, new Vector3(radius * 0.55f, radius * 0.55f, length - 0.02f), new Vector3(offset.x, offset.y, (length - 0.02f) * 0.5f + 0.02f), Metal());
+            prong.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
+        }
+    }
+
+    private static void BuildMuzzleBrake(Transform container, WeaponType type)
+    {
+        float radius = MuzzleRadius(type);
+        float length = 0.085f;
+        var device = new GameObject(MuzzleBrakeName);
+        device.transform.SetParent(container, false);
+        device.transform.localPosition = Vector3.zero;
+
+        AddCylinder(device.transform, "Body", radius * 1.25f, length, new Vector3(0f, 0f, length * 0.5f - 0.006f), Metal());
+        AddCylinder(device.transform, "RearCollar", radius * 1.5f, 0.012f, new Vector3(0f, 0f, 0.002f), Rail());
+        AddCube(device.transform, "BaffleLeft", new Vector3(radius * 0.45f, radius * 2.1f, length * 0.6f), new Vector3(-radius * 1.35f, 0f, length * 0.55f), Rail());
+        AddCube(device.transform, "BaffleRight", new Vector3(radius * 0.45f, radius * 2.1f, length * 0.6f), new Vector3(radius * 1.35f, 0f, length * 0.55f), Rail());
+        AddCube(device.transform, "BaffleTop", new Vector3(radius * 2.1f, radius * 0.45f, length * 0.6f), new Vector3(0f, radius * 1.35f, length * 0.55f), Rail());
+    }
     private static void BuildRedDot(Transform container, WeaponType type, float rearReach)
     {
         float scale = type == WeaponType.Pistol ? 0.8f : 1f;

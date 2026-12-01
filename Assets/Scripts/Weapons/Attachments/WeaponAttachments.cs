@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The attachments a weapon can carry. One per slot: a magazine, a sight and a muzzle device, so any combination of
-/// the three can be fitted to a weapon that allows them.
+/// The attachments a weapon can carry, stored as flags (the bit values are part of the save format, so they never change).
+/// A weapon takes at most one attachment per <see cref="AttachmentSlot"/>, so any combination across slots can be fitted
+/// to a weapon that allows them.
 /// </summary>
 [Flags]
 public enum WeaponAttachment
@@ -12,7 +13,18 @@ public enum WeaponAttachment
     None = 0,
     ExtendedMag = 1,
     RedDot = 2,
-    Suppressor = 4
+    Suppressor = 4,
+    Compensator = 8,
+    FlashHider = 16,
+    MuzzleBrake = 32
+}
+
+/// <summary>The places on a gun that take one attachment each.</summary>
+public enum AttachmentSlot
+{
+    Muzzle = 0,
+    Magazine = 1,
+    Optic = 2
 }
 
 /// <summary>How a weapon's Extended Mag grows its magazine (set per weapon in <see cref="WeaponConfig.extendedMagMode"/>).</summary>
@@ -37,20 +49,135 @@ public static class WeaponAttachments
     public const float SuppressorFlash = 0.18f;
     public const float SuppressorVolume = 0.3f;
 
-    private static readonly WeaponAttachment[] All = { WeaponAttachment.ExtendedMag, WeaponAttachment.RedDot, WeaponAttachment.Suppressor };
+    public const float CompensatorRecoil = 0.85f;
+    public const float CompensatorVolume = 1.12f;
+    public const float CompensatorFlash = 1.1f;
+    public const float FlashHiderFlash = 0.1f;
+    public const float FlashHiderVolume = 0.85f;
+    public const float FlashHiderRange = 0.8f;
+    public const float MuzzleBrakeRecoil = 0.7f;
+    public const float MuzzleBrakeVolume = 1.35f;
+    public const float MuzzleBrakeFlash = 1.35f;
+    public const float MuzzleBrakeNearRadius = 1.5f;
+
+    private struct Info
+    {
+        public WeaponAttachment attachment;
+        public AttachmentSlot slot;
+        public string name;
+        public string shortName;
+    }
+
+    private static readonly Info[] Table =
+    {
+        new Info { attachment = WeaponAttachment.ExtendedMag, slot = AttachmentSlot.Magazine, name = "Extended Mag", shortName = "Ext. Mag" },
+        new Info { attachment = WeaponAttachment.RedDot, slot = AttachmentSlot.Optic, name = "Red Dot Sight", shortName = "Red Dot" },
+        new Info { attachment = WeaponAttachment.Suppressor, slot = AttachmentSlot.Muzzle, name = "Suppressor", shortName = "Suppressor" },
+        new Info { attachment = WeaponAttachment.Compensator, slot = AttachmentSlot.Muzzle, name = "Compensator", shortName = "Comp." },
+        new Info { attachment = WeaponAttachment.FlashHider, slot = AttachmentSlot.Muzzle, name = "Flash Hider", shortName = "Flash Hider" },
+        new Info { attachment = WeaponAttachment.MuzzleBrake, slot = AttachmentSlot.Muzzle, name = "Muzzle Brake", shortName = "Brake" }
+    };
+
+    private static readonly WeaponAttachment[] All = BuildAll();
     private static readonly Dictionary<(WeaponConfig, int), WeaponConfig> Cache = new Dictionary<(WeaponConfig, int), WeaponConfig>();
+
+    private static WeaponAttachment[] BuildAll()
+    {
+        var list = new WeaponAttachment[Table.Length];
+        for (int i = 0; i < Table.Length; i++)
+            list[i] = Table[i].attachment;
+        return list;
+    }
 
     public static IReadOnlyList<WeaponAttachment> Kinds => All;
 
+    /// <summary>The slots in menu order.</summary>
+    public static IReadOnlyList<AttachmentSlot> Slots { get; } = new[] { AttachmentSlot.Muzzle, AttachmentSlot.Magazine, AttachmentSlot.Optic };
+
+    public static string SlotName(AttachmentSlot slot)
+    {
+        switch (slot)
+        {
+            case AttachmentSlot.Muzzle: return "Muzzle";
+            case AttachmentSlot.Magazine: return "Magazine";
+            case AttachmentSlot.Optic: return "Optic";
+            default: return slot.ToString();
+        }
+    }
+
+    private static bool TryInfo(WeaponAttachment attachment, out Info info)
+    {
+        for (int i = 0; i < Table.Length; i++)
+        {
+            if (Table[i].attachment == attachment)
+            {
+                info = Table[i];
+                return true;
+            }
+        }
+
+        info = default;
+        return false;
+    }
+
+    public static AttachmentSlot SlotOf(WeaponAttachment attachment)
+    {
+        return TryInfo(attachment, out Info info) ? info.slot : AttachmentSlot.Muzzle;
+    }
+
+    /// <summary>Every attachment of <paramref name="slot"/>, in menu order.</summary>
+    public static List<WeaponAttachment> KindsIn(AttachmentSlot slot)
+    {
+        var list = new List<WeaponAttachment>(4);
+        for (int i = 0; i < Table.Length; i++)
+        {
+            if (Table[i].slot == slot)
+                list.Add(Table[i].attachment);
+        }
+
+        return list;
+    }
+
+    /// <summary>The bits of every attachment that shares <paramref name="slot"/>.</summary>
+    public static WeaponAttachment SlotMask(AttachmentSlot slot)
+    {
+        WeaponAttachment mask = WeaponAttachment.None;
+        for (int i = 0; i < Table.Length; i++)
+        {
+            if (Table[i].slot == slot)
+                mask |= Table[i].attachment;
+        }
+
+        return mask;
+    }
+
+    /// <summary>The attachment fitted in <paramref name="slot"/> (None when the slot is empty).</summary>
+    public static WeaponAttachment InSlot(WeaponAttachment fitted, AttachmentSlot slot)
+    {
+        return fitted & SlotMask(slot);
+    }
+
     public static string DisplayName(WeaponAttachment attachment)
     {
-        switch (attachment)
-        {
-            case WeaponAttachment.ExtendedMag: return "Extended Mag";
-            case WeaponAttachment.RedDot: return "Red Dot Sight";
-            case WeaponAttachment.Suppressor: return "Suppressor";
-            default: return "None";
-        }
+        return TryInfo(attachment, out Info info) ? info.name : "None";
+    }
+
+    public static string ShortName(WeaponAttachment attachment)
+    {
+        return TryInfo(attachment, out Info info) ? info.shortName : "None";
+    }
+
+    /// <summary>
+    /// Switches <paramref name="attachment"/> on or off in <paramref name="current"/>. Fitting one displaces whatever
+    /// else sits in the same slot, so a muzzle device and the suppressor are mutually exclusive.
+    /// </summary>
+    public static WeaponAttachment Toggle(WeaponAttachment current, WeaponAttachment attachment)
+    {
+        if (attachment == WeaponAttachment.None)
+            return current;
+        if ((current & attachment) != 0)
+            return current & ~attachment;
+        return (current & ~SlotMask(SlotOf(attachment))) | attachment;
     }
 
     /// <summary>One line describing what the attachment does to <paramref name="config"/> (the menu shows it under the toggle).</summary>
@@ -71,6 +198,12 @@ public static class WeaponAttachments
                     + Mathf.RoundToInt((1f - RedDotAdsSpread) * 100f) + "% tighter";
             case WeaponAttachment.Suppressor:
                 return "Quiet, hidden flash and faint tracer. Damage " + Percent(SuppressorDamage, true) + ", range " + Percent(SuppressorRange, true);
+            case WeaponAttachment.Compensator:
+                return "Recoil " + Percent(CompensatorRecoil, true) + ", slightly louder shots (" + Percent(CompensatorVolume) + " volume)";
+            case WeaponAttachment.FlashHider:
+                return "Hides the muzzle flash. Shot volume " + Percent(FlashHiderVolume, true) + ", carries " + Percent(FlashHiderRange, true) + " as far";
+            case WeaponAttachment.MuzzleBrake:
+                return "Recoil " + Percent(MuzzleBrakeRecoil, true) + ", big flash and a loud blast (" + Percent(MuzzleBrakeVolume) + " volume, strongest for nearby players)";
             default:
                 return string.Empty;
         }
@@ -130,20 +263,26 @@ public static class WeaponAttachments
             case WeaponAttachment.RedDot:
                 return ScopeProfile.For(source) == null;
             case WeaponAttachment.Suppressor:
+            case WeaponAttachment.Compensator:
+            case WeaponAttachment.FlashHider:
+            case WeaponAttachment.MuzzleBrake:
                 return true;
             default:
                 return false;
         }
     }
 
-    /// <summary>The subset of <paramref name="requested"/> the weapon accepts.</summary>
+    /// <summary>The subset of <paramref name="requested"/> the weapon accepts, at most one per slot (the first in menu order wins).</summary>
     public static WeaponAttachment Sanitize(WeaponConfig config, WeaponAttachment requested)
     {
         WeaponAttachment result = WeaponAttachment.None;
         for (int i = 0; i < All.Length; i++)
         {
-            if ((requested & All[i]) != 0 && IsAllowed(config, All[i]))
-                result |= All[i];
+            if ((requested & All[i]) == 0 || !IsAllowed(config, All[i]))
+                continue;
+            if (InSlot(result, SlotOf(All[i])) != WeaponAttachment.None)
+                continue;
+            result |= All[i];
         }
 
         return result;
@@ -152,7 +291,7 @@ public static class WeaponAttachments
     /// <summary>The attachments the weapon accepts, in menu order.</summary>
     public static List<WeaponAttachment> AllowedFor(WeaponConfig config)
     {
-        var list = new List<WeaponAttachment>(3);
+        var list = new List<WeaponAttachment>(All.Length);
         for (int i = 0; i < All.Length; i++)
         {
             if (IsAllowed(config, All[i]))
@@ -212,22 +351,49 @@ public static class WeaponAttachments
             copy.range = baseConfig.range * SuppressorRange;
             copy.fireSoundVolume = baseConfig.fireSoundVolume * SuppressorVolume;
         }
+
+        if ((fitted & WeaponAttachment.Compensator) != 0)
+            ScaleRecoil(copy, baseConfig, CompensatorRecoil);
+        if ((fitted & WeaponAttachment.MuzzleBrake) != 0)
+            ScaleRecoil(copy, baseConfig, MuzzleBrakeRecoil);
     }
 
-    private static AnimationCurve ScaleCurveTime(AnimationCurve curve, float factor)
+    private static void ScaleRecoil(WeaponConfig copy, WeaponConfig baseConfig, float factor)
     {
-        if (curve == null || curve.length == 0)
-            return curve;
+        copy.verticalRecoil = baseConfig.verticalRecoil * factor;
+        copy.horizontalRecoil = baseConfig.horizontalRecoil * factor;
+        copy.gunKickback = baseConfig.gunKickback * factor;
+        copy.gunRotationKick = baseConfig.gunRotationKick * factor;
+    }
 
-        Keyframe[] keys = curve.keys;
-        for (int i = 0; i < keys.Length; i++)
-        {
-            keys[i].time *= factor;
-            keys[i].inTangent /= factor;
-            keys[i].outTangent /= factor;
-        }
+    /// <summary>Loudness of a shot from the muzzle device alone (1 with none or the suppressor, which has its own gain).</summary>
+    public static float MuzzleVolume(WeaponConfig config)
+    {
+        if (Has(config, WeaponAttachment.Compensator))
+            return CompensatorVolume;
+        if (Has(config, WeaponAttachment.FlashHider))
+            return FlashHiderVolume;
+        if (Has(config, WeaponAttachment.MuzzleBrake))
+            return MuzzleBrakeVolume;
+        return 1f;
+    }
 
-        return new AnimationCurve(keys);
+    /// <summary>How far a shot carries relative to the bare gun: the flash hider muffles it, the others do not change it.</summary>
+    public static float MuzzleSoundRange(WeaponConfig config)
+    {
+        return Has(config, WeaponAttachment.FlashHider) ? FlashHiderRange : 1f;
+    }
+
+    /// <summary>Scale of the muzzle flash and its light from the muzzle device alone (the suppressor has its own, see <see cref="SuppressorFlash"/>).</summary>
+    public static float MuzzleFlash(WeaponConfig config)
+    {
+        if (Has(config, WeaponAttachment.Compensator))
+            return CompensatorFlash;
+        if (Has(config, WeaponAttachment.FlashHider))
+            return FlashHiderFlash;
+        if (Has(config, WeaponAttachment.MuzzleBrake))
+            return MuzzleBrakeFlash;
+        return 1f;
     }
 
     /// <summary>Bot fit: a seeded roll, so a fixed seed gives the same attachments. Draws a fixed number of values whatever the weapon allows.</summary>

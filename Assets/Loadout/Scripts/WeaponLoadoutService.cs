@@ -201,7 +201,7 @@ public class WeaponLoadoutService : MonoBehaviour
     {
         EnsureReady();
         WeaponAttachment current = selection.GetAttachments(weaponId);
-        return SelectAttachments(weaponId, current ^ attachment);
+        return SelectAttachments(weaponId, WeaponAttachments.Toggle(current, attachment));
     }
 
     /// <summary>The chosen skin for a weapon, or null when it uses its default skin.</summary>

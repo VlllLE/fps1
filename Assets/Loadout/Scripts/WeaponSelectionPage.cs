@@ -410,34 +410,48 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         }
 
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
-        IReadOnlyList<WeaponAttachment> kinds = WeaponAttachments.Kinds;
         string hovered = null;
         string fittedText = string.Empty;
-        GUILayout.BeginHorizontal();
-        for (int i = 0; i < kinds.Count; i++)
+        IReadOnlyList<AttachmentSlot> slots = WeaponAttachments.Slots;
+        int columns = 1;
+        for (int s = 0; s < slots.Count; s++)
+            columns = Mathf.Max(columns, WeaponAttachments.KindsIn(slots[s]).Count);
+        for (int s = 0; s < slots.Count; s++)
         {
-            WeaponAttachment kind = kinds[i];
-            bool allowed = WeaponAttachments.IsAllowed(config, kind);
-            bool on = (fitted & kind) != 0;
-            string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
-            if (on)
-                fittedText += (fittedText.Length > 0 ? "\n" : string.Empty) + WeaponAttachments.DisplayName(kind) + ": " + detail;
+            List<WeaponAttachment> kinds = WeaponAttachments.KindsIn(slots[s]);
+            if (kinds.Count == 0)
+                continue;
 
-            GUI.enabled = allowed;
-            Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
-            bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (compact ? ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
-            GUI.enabled = true;
-            if (rect.Contains(Event.current.mousePosition))
-                hovered = WeaponAttachments.DisplayName(kind) + ": " + detail;
-            if (allowed && toggled != on)
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(WeaponAttachments.SlotName(slots[s]), captionSmallStyle, GUILayout.Width(compact ? 54f : 64f), GUILayout.Height(26f));
+            for (int i = 0; i < kinds.Count; i++)
             {
-                string weaponId = weapon.Id;
-                WeaponAttachment captured = kind;
-                pending.Enqueue(() => svc.ToggleAttachment(weaponId, captured));
-            }
-        }
+                WeaponAttachment kind = kinds[i];
+                bool allowed = WeaponAttachments.IsAllowed(config, kind);
+                bool on = (fitted & kind) != 0;
+                string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
+                if (on)
+                    fittedText += (fittedText.Length > 0 ? "\n" : string.Empty) + WeaponAttachments.DisplayName(kind) + ": " + detail;
 
-        GUILayout.EndHorizontal();
+                GUI.enabled = allowed;
+                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+                bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (compact ? WeaponAttachments.ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
+                GUI.enabled = true;
+                if (rect.Contains(Event.current.mousePosition))
+                    hovered = WeaponAttachments.DisplayName(kind) + ": " + detail;
+                if (allowed && toggled != on)
+                {
+                    string weaponId = weapon.Id;
+                    WeaponAttachment captured = kind;
+                    pending.Enqueue(() => svc.ToggleAttachment(weaponId, captured));
+                }
+            }
+
+            for (int i = kinds.Count; i < columns; i++)
+                GUILayout.Label(GUIContent.none, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+
+            GUILayout.EndHorizontal();
+        }
 
         if (Event.current.type == EventType.Repaint)
         {
@@ -445,15 +459,6 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         }
 
         GUILayout.Label(attachmentCaption, captionSmallStyle, GUILayout.Height(compact ? 44f : 32f));
-    }
-    private static string ShortName(WeaponAttachment kind)
-    {
-        switch (kind)
-        {
-            case WeaponAttachment.ExtendedMag: return "Ext. Mag";
-            case WeaponAttachment.RedDot: return "Red Dot";
-            default: return WeaponAttachments.DisplayName(kind);
-        }
     }
 
     private static string FittedNames(WeaponAttachment fitted)

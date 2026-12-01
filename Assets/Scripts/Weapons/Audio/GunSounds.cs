@@ -153,6 +153,7 @@ public static class GunSounds
         float volume = config.BaseConfig.fireSoundVolume * MasterVolume;
         if (IsSuppressed(config))
             volume *= SuppressedGain;
+        volume *= WeaponAttachments.MuzzleVolume(config);
         return volume;
     }
 
@@ -167,6 +168,10 @@ public static class GunSounds
             minDistance = Mathf.Max(1.5f, minDistance * 0.25f);
             maxDistance *= 0.28f;
         }
+
+        maxDistance *= WeaponAttachments.MuzzleSoundRange(config);
+        if (WeaponAttachments.Has(config, WeaponAttachment.MuzzleBrake))
+            minDistance *= WeaponAttachments.MuzzleBrakeNearRadius;
     }
 
     /// <summary>Plays the player's own shot on <paramref name="source"/> (flat, no distance).</summary>
