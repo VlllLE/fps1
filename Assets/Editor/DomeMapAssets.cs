@@ -12,8 +12,9 @@ namespace FpsMaps.Dome.EditorTools
         public const string MeshDir = DomeLayout.RootFolder + "/Meshes";
 
         private const float HexAspect = 1.7320508f;
-        private static readonly Color Teal = new Color(0.10f, 0.95f, 0.90f);
-        private static readonly Color Violet = new Color(0.62f, 0.28f, 1.00f);
+        private static readonly Color Amber = new Color(0.95f, 0.55f, 0.15f);
+        private static readonly Color WorkWhite = new Color(0.78f, 0.85f, 0.8f);
+        private static readonly Color TerminalGreen = new Color(0.40f, 0.85f, 0.55f);
 
         public static Material Floor { get; private set; }
         public static Material FloorDisc { get; private set; }
@@ -25,8 +26,9 @@ namespace FpsMaps.Dome.EditorTools
         public static Material Hazard { get; private set; }
         public static Material Explosive { get; private set; }
         public static Material Beacon { get; private set; }
-        public static Material TrimTeal { get; private set; }
-        public static Material TrimViolet { get; private set; }
+        public static Material Cable { get; private set; }
+        public static Material TrimAmber { get; private set; }
+        public static Material TrimWhite { get; private set; }
         public static Material Glass { get; private set; }
         public static Material HoloBars { get; private set; }
         public static Material HoloRadar { get; private set; }
@@ -46,52 +48,50 @@ namespace FpsMaps.Dome.EditorTools
             EnsureFolder(MaterialDir);
             EnsureFolder(MeshDir);
 
-            Texture2D floorAlbedo = WriteTexture("Floor_Albedo", 512, 512, MakeFloorAlbedo, true, TextureWrapMode.Repeat);
-            Texture2D floorEmission = WriteTexture("Floor_Circuit_Emission", 512, 512, MakeFloorCircuit, true, TextureWrapMode.Repeat);
-            Texture2D wallAlbedo = WriteTexture("Wall_Hex_Albedo", 256, 444, MakeHexAlbedo, true, TextureWrapMode.Repeat);
-            Texture2D wallEmission = WriteTexture("Wall_Hex_Emission", 256, 444, MakeHexEmission, true, TextureWrapMode.Repeat);
-            Texture2D crateAlbedo = WriteTexture("Cargo_Albedo", 256, 256, MakeCrateAlbedo, true, TextureWrapMode.Repeat);
-            Texture2D crateEmission = WriteTexture("Cargo_Emission", 256, 256, MakeCrateEmission, true, TextureWrapMode.Repeat);
+            Texture2D floorAlbedo = WriteTexture("Floor_Concrete_Albedo", 512, 512, MakeConcreteAlbedo, true, TextureWrapMode.Repeat);
+            Texture2D plateAlbedo = WriteTexture("Floor_Plate_Albedo", 256, 256, MakeTreadPlateAlbedo, true, TextureWrapMode.Repeat);
+            Texture2D wallAlbedo = WriteTexture("Wall_Plating_Albedo", 512, 512, MakeWallPlatingAlbedo, true, TextureWrapMode.Repeat);
+            Texture2D gratingAlbedo = WriteTexture("Platform_Grating_Albedo", 256, 256, MakeGratingAlbedo, true, TextureWrapMode.Repeat);
+            Texture2D crateAlbedo = WriteTexture("Cargo_Crate_Albedo", 256, 256, MakeCrateAlbedo, true, TextureWrapMode.Repeat);
+            Texture2D containerAlbedo = WriteTexture("Container_Corrugated_Albedo", 256, 256, MakeContainerAlbedo, true, TextureWrapMode.Repeat);
             Texture2D holoBars = WriteTexture("Holo_Bars", 256, 256, MakeHoloBars, true, TextureWrapMode.Clamp);
             Texture2D holoRadar = WriteTexture("Holo_Radar", 256, 256, MakeHoloRadar, true, TextureWrapMode.Clamp);
             Texture2D holoGlobe = WriteTexture("Holo_Globe", 256, 256, MakeHoloGlobe, true, TextureWrapMode.Repeat);
             Texture2D hazardAlbedo = WriteTexture("Hazard_Albedo", 256, 256, MakeHazardAlbedo, true, TextureWrapMode.Repeat);
-            Texture2D sky = WriteTexture("Sky_Nebula", 1024, 512, MakeSky, true, TextureWrapMode.Clamp);
+            Texture2D sky = WriteTexture("Sky_Overcast", 1024, 512, MakeSky, true, TextureWrapMode.Clamp);
 
             Shader tiled = LoadShader("Assets/Maps/Dome/Shaders/DomeWorldTiled.shader", "Dome/WorldTiled");
             Shader glass = LoadShader("Assets/Maps/Dome/Shaders/DomeEnergyGlass.shader", "Dome/EnergyGlass");
             Shader holo = LoadShader("Assets/Maps/Dome/Shaders/DomeHoloDisplay.shader", "Dome/HoloDisplay");
             Shader standard = Shader.Find("Standard");
 
-            Floor = ConfigureTiled("Mat_Floor", tiled, floorAlbedo, floorEmission, new Color(0.9f, 0.95f, 1f),
-                new Color(1f, 1f, 1f) * 1.6f, 8f, 1f, 0.75f, 0.55f, 0.45f);
-            FloorDisc = ConfigureTiled("Mat_FloorDisc", tiled, floorAlbedo, floorEmission, new Color(0.8f, 0.85f, 1f),
-                new Color(1f, 1f, 1f) * 2.4f, 5f, 1f, 0.85f, 0.6f, 0.9f);
-            Wall = ConfigureTiled("Mat_Wall", tiled, wallAlbedo, wallEmission, new Color(1f, 1f, 1f),
-                new Color(1f, 1f, 1f) * 1.7f, 3.2f, HexAspect, 0.5f, 0.65f, 0.35f);
-            Drum = ConfigureTiled("Mat_Drum", tiled, wallAlbedo, wallEmission, new Color(0.75f, 0.85f, 1f),
-                new Color(0.8f, 0.9f, 1f) * 2.0f, 2.6f, HexAspect, 0.6f, 0.7f, 0.5f);
-            Platform = ConfigureTiled("Mat_Platform", tiled, wallAlbedo, wallEmission, new Color(0.9f, 0.8f, 1f),
-                new Color(1f, 0.85f, 1f) * 2.2f, 1.8f, HexAspect, 0.7f, 0.75f, 0.6f);
-            Cargo = ConfigureTiled("Mat_Cargo", tiled, crateAlbedo, crateEmission, Color.white,
-                new Color(1f, 1f, 1f) * 1.8f, 2f, 1f, 0.45f, 0.5f, 0f);
-            Vehicle = ConfigureTiled("Mat_Vehicle", tiled, crateAlbedo, crateEmission, new Color(0.55f, 0.6f, 0.75f),
-                new Color(0.7f, 0.7f, 1f) * 1.4f, 2.4f, 1f, 0.85f, 0.8f, 0f);
+            Floor = ConfigureTiled("Mat_Floor", tiled, floorAlbedo, null, Color.white, Color.black, 8f, 1f, 0.16f, 0f, 0f);
+            FloorDisc = ConfigureTiled("Mat_FloorDisc", tiled, plateAlbedo, null, new Color(0.95f, 0.97f, 1f), Color.black, 4f, 1f, 0.4f, 0.35f, 0f);
+            Wall = ConfigureTiled("Mat_Wall", tiled, wallAlbedo, null, Color.white, Color.black, 6.4f, 1f, 0.28f, 0.35f, 0f);
+            SetTop(Wall, floorAlbedo, 8f);
+            Drum = ConfigureTiled("Mat_Drum", tiled, floorAlbedo, null, new Color(0.96f, 0.93f, 0.86f), Color.black, 3f, 1f, 0.1f, 0f, 0f);
+            Platform = ConfigureTiled("Mat_Platform", tiled, wallAlbedo, null, new Color(0.78f, 0.8f, 0.83f), Color.black, 4f, 1f, 0.35f, 0.4f, 0f);
+            SetTop(Platform, gratingAlbedo, 3f);
+            Cargo = ConfigureTiled("Mat_Cargo", tiled, crateAlbedo, null, Color.white, Color.black, 2f, 1f, 0.18f, 0.05f, 0f);
+            Vehicle = ConfigureTiled("Mat_Vehicle", tiled, containerAlbedo, null, Color.white, Color.black, 2.4f, 1f, 0.3f, 0.3f, 0f);
 
-            Hazard = ConfigureTiled("Mat_Hazard", tiled, hazardAlbedo, null, Color.white,
-                new Color(1f, 0.8f, 0.1f) * 0.25f, 1.2f, 1f, 0.35f, 0.15f, 0f);
-            Explosive = ConfigureStandardEmissive("Mat_Explosive", standard, new Color(0.7f, 0.07f, 0.05f), new Color(0.5f, 0.04f, 0.02f));
-            Beacon = ConfigureStandardEmissive("Mat_Beacon", standard, new Color(0.35f, 0.25f, 0.05f), new Color(1f, 0.72f, 0.1f) * 2.8f);
+            Hazard = ConfigureTiled("Mat_Hazard", tiled, hazardAlbedo, null, Color.white, Color.black, 1.2f, 1f, 0.2f, 0.1f, 0f);
+            Explosive = ConfigureStandardEmissive("Mat_Explosive", standard, new Color(0.5f, 0.12f, 0.07f), new Color(0.22f, 0.03f, 0.01f));
+            Beacon = ConfigureStandardEmissive("Mat_Beacon", standard, new Color(0.35f, 0.25f, 0.05f), Amber * 1.5f);
+            Cable = ConfigureStandardEmissive("Mat_Cable", standard, new Color(0.05f, 0.05f, 0.055f), Color.black);
+            SetFloat(Cable, "_Metallic", 0f);
+            SetFloat(Cable, "_Glossiness", 0.35f);
 
-            TrimTeal = ConfigureStandardEmissive("Mat_Trim_Teal", standard, new Color(0.02f, 0.05f, 0.06f), Teal * 2.6f);
-            TrimViolet = ConfigureStandardEmissive("Mat_Trim_Violet", standard, new Color(0.04f, 0.02f, 0.07f), Violet * 2.6f);
+            TrimAmber = ConfigureStandardEmissive("Mat_Trim_Amber", standard, new Color(0.08f, 0.06f, 0.04f), Amber * 0.95f);
+            TrimWhite = ConfigureStandardEmissive("Mat_Trim_White", standard, new Color(0.08f, 0.08f, 0.08f), WorkWhite * 0.7f);
 
             Glass = ConfigureGlass("Mat_EnergyGlass", glass);
-            HoloBars = ConfigureHolo("Mat_Holo_Bars", holo, holoBars, Teal, 1.7f);
-            HoloRadar = ConfigureHolo("Mat_Holo_Radar", holo, holoRadar, Violet, 1.9f);
-            HoloGlobe = ConfigureHolo("Mat_Holo_Globe", holo, holoGlobe, new Color(0.35f, 1f, 0.95f), 1.5f);
-            Skybox = ConfigureSkybox("Mat_Skybox_Nebula", sky);
+            HoloBars = ConfigureHolo("Mat_Holo_Bars", holo, holoBars, Amber, 1.4f);
+            HoloRadar = ConfigureHolo("Mat_Holo_Radar", holo, holoRadar, TerminalGreen, 1.5f);
+            HoloGlobe = ConfigureHolo("Mat_Holo_Globe", holo, holoGlobe, new Color(0.6f, 0.9f, 0.72f), 1.2f);
+            Skybox = ConfigureSkybox("Mat_Skybox_Overcast", sky);
 
+            RemoveLegacyAssets();
             BuildMeshes();
             AssetDatabase.SaveAssets();
         }
@@ -193,6 +193,27 @@ namespace FpsMaps.Dome.EditorTools
             return mat;
         }
 
+        private static void SetTop(Material mat, Texture2D top, float tile)
+        {
+            SetTexture(mat, "_TopTex", top);
+            SetFloat(mat, "_TopTile", tile);
+            SetFloat(mat, "_UseTop", 1f);
+            EditorUtility.SetDirty(mat);
+        }
+
+        private static void RemoveLegacyAssets()
+        {
+            string[] legacy =
+            {
+                TextureDir + "/Floor_Albedo.png", TextureDir + "/Floor_Circuit_Emission.png", TextureDir + "/Wall_Hex_Albedo.png",
+                TextureDir + "/Wall_Hex_Emission.png", TextureDir + "/Cargo_Albedo.png", TextureDir + "/Cargo_Emission.png",
+                TextureDir + "/Sky_Nebula.png", MaterialDir + "/Mat_Trim_Teal.mat", MaterialDir + "/Mat_Trim_Violet.mat",
+                MaterialDir + "/Mat_Skybox_Nebula.mat"
+            };
+            foreach (string path in legacy)
+                AssetDatabase.DeleteAsset(path);
+        }
+
         private static Material ConfigureStandardEmissive(string name, Shader standard, Color albedo, Color emission)
         {
             Material mat = LoadOrCreate(name, standard);
@@ -209,14 +230,14 @@ namespace FpsMaps.Dome.EditorTools
         private static Material ConfigureGlass(string name, Shader shader)
         {
             Material mat = LoadOrCreate(name, shader);
-            SetColor(mat, "_TintColor", new Color(0.06f, 0.5f, 0.62f, 0.14f));
-            SetColor(mat, "_RimColor", new Color(0.25f, 1f, 0.95f, 1f));
-            SetColor(mat, "_PulseColor", new Color(0.65f, 0.3f, 1f, 1f));
+            SetColor(mat, "_TintColor", new Color(0.32f, 0.38f, 0.35f, 0.1f));
+            SetColor(mat, "_RimColor", new Color(0.62f, 0.7f, 0.64f, 1f));
+            SetColor(mat, "_PulseColor", new Color(0.9f, 0.7f, 0.4f, 1f));
             SetFloat(mat, "_HexScale", 3f);
-            SetFloat(mat, "_HexWidth", 0.08f);
-            SetFloat(mat, "_RimPower", 2.2f);
-            SetFloat(mat, "_RimIntensity", 1.4f);
-            SetFloat(mat, "_PulseSpeed", 0.35f);
+            SetFloat(mat, "_HexWidth", 0.06f);
+            SetFloat(mat, "_RimPower", 2.4f);
+            SetFloat(mat, "_RimIntensity", 0.6f);
+            SetFloat(mat, "_PulseSpeed", 0.2f);
             mat.renderQueue = 3000;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -243,7 +264,7 @@ namespace FpsMaps.Dome.EditorTools
                 shader = Shader.Find("Skybox/Procedural");
             Material mat = LoadOrCreate(name, shader);
             SetTexture(mat, "_MainTex", sky);
-            SetFloat(mat, "_Exposure", 1.15f);
+            SetFloat(mat, "_Exposure", 1f);
             SetFloat(mat, "_Rotation", 40f);
             EditorUtility.SetDirty(mat);
             return mat;
@@ -351,8 +372,41 @@ namespace FpsMaps.Dome.EditorTools
                 255);
         }
 
+        private static float TileNoise(float u, float v, int cellsX, int cellsY, int seed)
+        {
+            float fx = u * cellsX;
+            float fy = v * cellsY;
+            int x0 = Mathf.FloorToInt(fx);
+            int y0 = Mathf.FloorToInt(fy);
+            float tx = fx - x0;
+            float ty = fy - y0;
+            tx = tx * tx * (3f - 2f * tx);
+            ty = ty * ty * (3f - 2f * ty);
+            int x1 = Mod(x0 + 1, cellsX);
+            int y1 = Mod(y0 + 1, cellsY);
+            x0 = Mod(x0, cellsX);
+            y0 = Mod(y0, cellsY);
+            float a = Mathf.Lerp(Hash(x0, y0, seed), Hash(x1, y0, seed), tx);
+            float b = Mathf.Lerp(Hash(x0, y1, seed), Hash(x1, y1, seed), tx);
+            return Mathf.Lerp(a, b, ty);
+        }
+
+        private static float Fbm(float u, float v, int baseCells, int seed)
+        {
+            return TileNoise(u, v, baseCells, baseCells, seed) * 0.55f
+                + TileNoise(u, v, baseCells * 2, baseCells * 2, seed + 1) * 0.3f
+                + TileNoise(u, v, baseCells * 4, baseCells * 4, seed + 2) * 0.15f;
+        }
+
+        private static Color Mul(Color c, float k)
+        {
+            return new Color(c.r * k, c.g * k, c.b * k, 1f);
+        }
+
         private static void MakeHazardAlbedo(Color32[] px, int w, int h)
         {
+            Color yellowPaint = new Color(0.84f, 0.64f, 0.1f);
+            Color blackPaint = new Color(0.07f, 0.07f, 0.075f);
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
@@ -361,178 +415,139 @@ namespace FpsMaps.Dome.EditorTools
                     float v = (y + 0.5f) / h;
                     float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
                     bool yellow = Mathf.Repeat((u + v) * 4f, 1f) < 0.5f;
-                    px[y * w + x] = edge < 0.035f || !yellow ? ToColor32(new Color(0.06f, 0.06f, 0.07f)) : ToColor32(new Color(0.98f, 0.78f, 0.08f));
+                    float wear = 0.82f + 0.18f * Fbm(u, v, 6, 41) + (Hash(x, y, 42) - 0.5f) * 0.06f;
+                    Color c = edge < 0.035f || !yellow ? blackPaint : yellowPaint;
+                    if (yellow && edge >= 0.035f && Fbm(u, v, 9, 43) > 0.72f)
+                        c = Color.Lerp(c, new Color(0.35f, 0.3f, 0.22f), 0.55f);
+                    px[y * w + x] = ToColor32(Mul(c, wear));
                 }
             }
         }
 
-        private static void MakeFloorAlbedo(Color32[] px, int w, int h)
+        private static void MakeConcreteAlbedo(Color32[] px, int w, int h)
         {
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    float grain = Hash(x, y, 3) * 0.025f;
-                    float panel = Hash(x / 128, y / 128, 9) * 0.03f;
-                    float seam = (x % 128 < 2 || y % 128 < 2) ? 0.06f : 0f;
-                    float bevel = (x % 128 < 5 || y % 128 < 5) ? 0.012f : 0f;
-                    float v = 0.05f + grain + panel + seam + bevel;
-                    px[y * w + x] = ToColor32(new Color(v * 0.9f, v * 1.0f, v * 1.35f));
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    float n = Fbm(u, v, 4, 21) * 0.55f + Fbm(u, v, 16, 24) * 0.25f + Hash(x, y, 23) * 0.2f;
+                    float slab = (Hash(x / 128, y / 128, 27) - 0.5f) * 0.05f;
+                    float value = 0.39f + (n - 0.5f) * 0.17f + slab;
+                    int lx = x % 128;
+                    int ly = y % 128;
+                    int joint = Mathf.Min(lx, ly);
+                    if (joint < 2)
+                        value *= 0.42f;
+                    else if (joint < 5)
+                        value *= 0.9f;
+                    if (Hash(x, y, 25) > 0.997f)
+                        value *= 0.55f;
+                    if (Fbm(u, v, 3, 26) > 0.66f)
+                        value *= 0.84f;
+                    px[y * w + x] = ToColor32(new Color(value * 1.0f, value * 0.985f, value * 0.94f));
                 }
             }
         }
 
-        private static void MakeFloorCircuit(Color32[] px, int w, int h)
+        private static void MakeTreadPlateAlbedo(Color32[] px, int w, int h)
         {
-            Fill(px, Color.black);
             const int cell = 16;
-            int cells = w / cell;
-            var rng = new System.Random(20260);
-
-            for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++)
             {
-                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
                 {
-                    if (x % 128 == 0 || y % 128 == 0)
-                        MaxPaint(px, w, h, x, y, Teal * 0.12f);
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    float cx = x % cell - 7.5f;
+                    float cy = y % cell - 7.5f;
+                    bool parity = (((x / cell) + (y / cell)) & 1) == 0;
+                    float across = Mathf.Abs(parity ? cx - cy : cx + cy);
+                    float along = Mathf.Abs(parity ? cx + cy : cx - cy);
+                    float value = 0.31f + (Fbm(u, v, 4, 51) - 0.5f) * 0.1f + (Hash(x, y, 52) - 0.5f) * 0.03f;
+                    if (across < 1.7f && along < 9.5f)
+                        value += 0.09f;
+                    else if (across < 2.6f && along < 10.5f)
+                        value -= 0.04f;
+
+                    int px128 = x % 128;
+                    int py128 = y % 128;
+                    int seam = Mathf.Min(Mathf.Min(px128, py128), Mathf.Min(127 - px128, 127 - py128));
+                    if (seam < 2)
+                        value *= 0.4f;
+                    px[y * w + x] = ToColor32(new Color(value * 0.96f, value * 1.0f, value * 1.02f));
                 }
             }
+        }
 
-            for (int t = 0; t < 90; t++)
+        private static void MakeWallPlatingAlbedo(Color32[] px, int w, int h)
+        {
+            const int panel = 128;
+            int[] rivetLine = { 9, 31, 53, 75, 97, 118 };
+            for (int y = 0; y < h; y++)
             {
-                int cx = rng.Next(cells);
-                int cy = rng.Next(cells);
-                int dir = rng.Next(4);
-                Color col = rng.NextDouble() < 0.62 ? Teal : Violet;
-                int steps = rng.Next(3, 10);
-                for (int s = 0; s < steps; s++)
+                for (int x = 0; x < w; x++)
                 {
-                    int run = rng.Next(1, 5);
-                    for (int r = 0; r < run; r++)
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    int pi = x / panel;
+                    int pj = y / panel;
+                    int lx = x % panel;
+                    int ly = y % panel;
+
+                    float value = 0.36f + (Hash(pi, pj, 31) - 0.5f) * 0.07f
+                        + (Hash(x, y, 32) - 0.5f) * 0.03f + (Fbm(u, v, 8, 33) - 0.5f) * 0.07f;
+                    Color tint = new Color(0.94f, 1.0f, 0.98f);
+
+                    int edge = Mathf.Min(Mathf.Min(lx, ly), Mathf.Min(panel - 1 - lx, panel - 1 - ly));
+                    if (edge < 2)
+                        value *= 0.42f;
+                    else if (edge < 4)
+                        value *= 1.12f;
+
+                    float rivet = 0f;
+                    for (int k = 0; k < rivetLine.Length; k++)
                     {
-                        int dx = dir == 0 ? 1 : dir == 2 ? -1 : 0;
-                        int dy = dir == 1 ? 1 : dir == 3 ? -1 : 0;
-                        int px0 = cx * cell + cell / 2;
-                        int py0 = cy * cell + cell / 2;
-                        for (int k = 0; k <= cell; k++)
+                        for (int s = 0; s < 2; s++)
                         {
-                            int x = px0 + dx * k;
-                            int y = py0 + dy * k;
-                            MaxPaint(px, w, h, x, y, col * 0.95f);
-                            MaxPaint(px, w, h, x + (dy != 0 ? 1 : 0), y + (dx != 0 ? 1 : 0), col * 0.55f);
-                            MaxPaint(px, w, h, x - (dy != 0 ? 1 : 0), y - (dx != 0 ? 1 : 0), col * 0.55f);
+                            int edgePos = s == 0 ? 9 : 118;
+                            rivet = Mathf.Max(rivet, RivetShade(lx - rivetLine[k], ly - edgePos));
+                            rivet = Mathf.Max(rivet, RivetShade(lx - edgePos, ly - rivetLine[k]));
+                        }
+                    }
+
+                    if (rivet > 0f)
+                        value *= rivet;
+
+                    float rustStreak = TileNoise(u, v, 28, 3, 34);
+                    if (rustStreak > 0.6f && edge > 3)
+                    {
+                        float k = Mathf.Clamp01((rustStreak - 0.6f) * 2.2f) * 0.55f;
+                        tint = Color.Lerp(tint, new Color(1.25f, 0.8f, 0.55f), k);
+                        value *= 1f - k * 0.18f;
+                    }
+
+                    Color c = new Color(value * tint.r, value * tint.g, value * tint.b);
+
+                    if (pj == 1)
+                    {
+                        bool conduit = ly >= 58 && ly < 68;
+                        bool cableA = ly >= 74 && ly < 77;
+                        bool cableB = ly >= 80 && ly < 83;
+                        if (conduit)
+                        {
+                            float shade = 0.16f + (ly == 59 ? 0.1f : 0f) + (lx % 64 < 6 ? 0.2f : 0f);
+                            c = new Color(shade, shade * 1.02f, shade * 1.04f);
+                        }
+                        else if (cableA || cableB)
+                        {
+                            float shade = cableA ? 0.06f : 0.1f;
+                            c = new Color(shade, shade, shade * 1.1f);
                         }
 
-                        cx = Mod(cx + dx, cells);
-                        cy = Mod(cy + dy, cells);
-                    }
-
-                    dir = (dir + (rng.Next(2) == 0 ? 1 : 3)) % 4;
-                }
-
-                int padX = cx * cell + cell / 2;
-                int padY = cy * cell + cell / 2;
-                for (int oy = -5; oy <= 5; oy++)
-                {
-                    for (int ox = -5; ox <= 5; ox++)
-                    {
-                        float d = Mathf.Sqrt(ox * ox + oy * oy);
-                        if (d <= 2.6f)
-                            MaxPaint(px, w, h, padX + ox, padY + oy, col);
-                        else if (d >= 4f && d <= 5f)
-                            MaxPaint(px, w, h, padX + ox, padY + oy, col * 0.6f);
-                    }
-                }
-            }
-        }
-
-        private static void HexCell(float px, float py, out float gx, out float gy, out float idx, out float idy)
-        {
-            const float rx = 1f;
-            const float ry = 1.7320508f;
-            const float hx = 0.5f;
-            const float hy = 0.8660254f;
-            float ax = px - rx * Mathf.Floor(px / rx) - hx;
-            float ay = py - ry * Mathf.Floor(py / ry) - hy;
-            float sx = px - hx;
-            float sy = py - hy;
-            float bx = sx - rx * Mathf.Floor(sx / rx) - hx;
-            float by = sy - ry * Mathf.Floor(sy / ry) - hy;
-            if (ax * ax + ay * ay < bx * bx + by * by)
-            {
-                gx = ax;
-                gy = ay;
-            }
-            else
-            {
-                gx = bx;
-                gy = by;
-            }
-
-            idx = px - gx;
-            idy = py - gy;
-        }
-
-        private static float HexEdge(float gx, float gy)
-        {
-            float ax = Mathf.Abs(gx);
-            float ay = Mathf.Abs(gy);
-            float c = ax * 0.5f + ay * 0.8660254f;
-            return 0.5f - Mathf.Max(c, ax);
-        }
-
-        private static void HexSample(int x, int y, int w, int h, out float edge, out float cellHash)
-        {
-            float px = x / (float)w * 2f;
-            float py = y / (float)h * 2f * HexAspect;
-            HexCell(px, py, out float gx, out float gy, out float idx, out float idy);
-            edge = HexEdge(gx, gy);
-            int ix = Mod(Mathf.RoundToInt(idx * 2f), 4);
-            int iy = Mod(Mathf.RoundToInt(idy / 0.8660254f), 4);
-            cellHash = Hash(ix, iy, 17);
-        }
-
-        private static void MakeHexAlbedo(Color32[] px, int w, int h)
-        {
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    HexSample(x, y, w, h, out float edge, out float cellHash);
-                    float v = 0.07f * (0.8f + 0.4f * cellHash) + Hash(x, y, 5) * 0.012f;
-                    if (edge < 0.035f)
-                        v = 0.015f;
-                    else if (edge < 0.09f)
-                        v *= 1.5f;
-                    px[y * w + x] = ToColor32(new Color(v * 0.85f, v * 0.95f, v * 1.3f));
-                }
-            }
-        }
-
-        private static void MakeHexEmission(Color32[] px, int w, int h)
-        {
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    HexSample(x, y, w, h, out float edge, out float cellHash);
-                    Color c = Color.black;
-                    if (edge < 0.03f)
-                    {
-                        if (cellHash < 0.45f)
-                            c = Teal * 0.28f;
-                        else if (cellHash < 0.82f)
-                            c = Teal * 0.75f;
-                        else
-                            c = Violet * 0.95f;
-                    }
-                    else if (cellHash > 0.9f && edge > 0.12f && edge < 0.16f)
-                    {
-                        c = Violet * 0.55f;
-                    }
-                    else if (cellHash > 0.93f && edge >= 0.16f)
-                    {
-                        c = Violet * 0.12f;
+                        if ((cableA || cableB) && lx % 64 >= 30 && lx % 64 < 36)
+                            c = new Color(0.36f, 0.37f, 0.38f);
                     }
 
                     px[y * w + x] = ToColor32(c);
@@ -540,37 +555,117 @@ namespace FpsMaps.Dome.EditorTools
             }
         }
 
-        private static void MakeCrateAlbedo(Color32[] px, int w, int h)
+        private static float RivetShade(int dx, int dy)
+        {
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            if (d <= 2.2f)
+                return (dx + dy) < 0 ? 1.5f : 1.2f;
+            if (d <= 3.2f)
+                return 0.55f;
+            return 0f;
+        }
+
+        private static void MakeGratingAlbedo(Color32[] px, int w, int h)
         {
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    int edge = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y));
-                    float v = 0.13f + Hash(x, y, 11) * 0.02f;
-                    if (edge < 14)
-                        v = 0.22f + Hash(x / 8, y / 8, 4) * 0.02f;
-                    if (Mathf.Abs(x - y) < 6 || Mathf.Abs(x + y - (w - 1)) < 6)
-                        v = 0.2f;
-                    px[y * w + x] = ToColor32(new Color(v * 0.9f, v * 0.95f, v * 1.25f));
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    int lx = x % 128;
+                    int ly = y % 128;
+                    int frame = Mathf.Min(Mathf.Min(lx, ly), Mathf.Min(127 - lx, 127 - ly));
+
+                    float value;
+                    if (frame < 7)
+                    {
+                        value = 0.4f + (Hash(x, y, 61) - 0.5f) * 0.04f;
+                        if (frame < 1)
+                            value = 0.12f;
+                    }
+                    else
+                    {
+                        bool bar = x % 16 < 4;
+                        bool rod = y % 32 < 2;
+                        value = bar ? 0.46f : rod ? 0.34f : 0.035f;
+                        if (bar)
+                            value += (Hash(x, y, 62) - 0.5f) * 0.04f;
+                    }
+
+                    value *= 0.88f + 0.2f * Fbm(u, v, 5, 63);
+                    px[y * w + x] = ToColor32(new Color(value * 0.97f, value * 1.0f, value * 1.0f));
                 }
             }
         }
 
-        private static void MakeCrateEmission(Color32[] px, int w, int h)
+        private static void MakeCrateAlbedo(Color32[] px, int w, int h)
         {
-            Fill(px, Color.black);
+            Color paint = new Color(0.5f, 0.45f, 0.32f);
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
                     int edge = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y));
-                    if (edge >= 20 && edge < 23)
-                        px[y * w + x] = ToColor32(Violet * 0.9f);
-                    else if (edge >= 2 && edge < 4)
-                        px[y * w + x] = ToColor32(Teal * 0.45f);
-                    else if (Mathf.Abs(x - w / 2) < 9 && Mathf.Abs(y - h / 2) < 9 && (Mathf.Abs(x - w / 2) > 6 || Mathf.Abs(y - h / 2) > 6))
-                        px[y * w + x] = ToColor32(Teal * 0.8f);
+                    float grain = 0.88f + 0.2f * Fbm(u, v, 6, 71) + (Hash(x, y, 72) - 0.5f) * 0.05f;
+                    Color c = paint;
+                    if (edge < 14)
+                        c = Mul(paint, 0.72f);
+                    if (edge < 2)
+                        c = Mul(paint, 0.35f);
+                    if (edge >= 14 && (Mathf.Abs(x - y) < 6 || Mathf.Abs(x + y - (w - 1)) < 6))
+                        c = Mul(paint, 0.8f);
+
+                    int bolt = Mathf.Min(Mathf.Min(Mathf.Abs(x - 7), Mathf.Abs(x - (w - 8))), 99) + Mathf.Min(Mathf.Min(Mathf.Abs(y - 7), Mathf.Abs(y - (h - 8))), 99);
+                    if (bolt < 3)
+                        c = Mul(paint, 1.15f);
+
+                    bool label = x >= 92 && x < 164 && y >= 112 && y < 144;
+                    if (label)
+                    {
+                        c = new Color(0.66f, 0.64f, 0.56f);
+                        bool text = (y >= 120 && y < 124 && x % 10 < 6 && x >= 98 && x < 158) || (y >= 130 && y < 133 && x % 7 < 4 && x >= 98 && x < 150);
+                        if (text)
+                            c = new Color(0.12f, 0.12f, 0.1f);
+                    }
+
+                    px[y * w + x] = ToColor32(Mul(c, grain));
+                }
+            }
+        }
+
+        private static void MakeContainerAlbedo(Color32[] px, int w, int h)
+        {
+            Color paint = new Color(0.36f, 0.4f, 0.35f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    float rib = 0.5f + 0.5f * Mathf.Cos(x / 16f * Mathf.PI * 2f);
+                    float k = 0.78f + 0.28f * rib;
+                    float grain = 0.9f + 0.18f * Fbm(u, v, 5, 81) + (Hash(x, y, 82) - 0.5f) * 0.05f;
+                    Color c = Mul(paint, k);
+                    int frame = Mathf.Min(y, h - 1 - y);
+                    if (frame < 12)
+                        c = Mul(paint, 0.55f);
+                    if (frame < 2)
+                        c = Mul(paint, 0.3f);
+
+                    if (x >= 70 && x < 186 && y >= 104 && y < 138)
+                    {
+                        c = new Color(0.62f, 0.6f, 0.52f);
+                        if ((y >= 112 && y < 118 && x % 12 < 7 && x >= 78 && x < 178) || (y >= 124 && y < 128 && x % 9 < 5 && x >= 78 && x < 170))
+                            c = new Color(0.12f, 0.12f, 0.1f);
+                    }
+
+                    if (Fbm(u, v, 10, 83) > 0.7f && frame >= 12)
+                        c = Color.Lerp(c, new Color(0.42f, 0.27f, 0.17f), 0.4f);
+
+                    px[y * w + x] = ToColor32(Mul(c, grain));
                 }
             }
         }
@@ -686,10 +781,10 @@ namespace FpsMaps.Dome.EditorTools
 
         private static void MakeSky(Color32[] px, int w, int h)
         {
-            Color horizon = new Color(0.08f, 0.42f, 0.55f);
-            Color mid = new Color(0.14f, 0.06f, 0.32f);
-            Color zenith = new Color(0.015f, 0.015f, 0.06f);
-            Color ground = new Color(0.025f, 0.02f, 0.05f);
+            Color horizon = new Color(0.62f, 0.56f, 0.47f);
+            Color mid = new Color(0.47f, 0.49f, 0.5f);
+            Color zenith = new Color(0.3f, 0.34f, 0.38f);
+            Color ground = new Color(0.2f, 0.19f, 0.18f);
 
             for (int y = 0; y < h; y++)
             {
@@ -700,7 +795,7 @@ namespace FpsMaps.Dome.EditorTools
                     Color c;
                     if (t < 0f)
                     {
-                        c = Color.Lerp(horizon * 0.35f, ground, Mathf.Clamp01(-t * 3f));
+                        c = Color.Lerp(horizon * 0.8f, ground, Mathf.Clamp01(-t * 3f));
                     }
                     else
                     {
@@ -710,18 +805,7 @@ namespace FpsMaps.Dome.EditorTools
                     }
 
                     float n = SeamlessNoise(u, t, 4f) * 0.6f + SeamlessNoise(u, t, 9f) * 0.4f;
-                    float cloud = Mathf.Clamp01((n - 0.5f) * 2.4f);
-                    float band = Mathf.Clamp01(1f - Mathf.Abs(t - 0.25f) * 1.8f);
-                    Color nebula = Color.Lerp(Violet * 0.8f, Teal * 0.6f, SeamlessNoise(u, t, 2.5f));
-                    c += nebula * cloud * cloud * band * 0.55f;
-
-                    float star = Hash(x, y, 31);
-                    if (t > 0.03f && star > 0.9975f)
-                    {
-                        float b = 0.35f + 0.65f * Hash(x, y, 32);
-                        c += new Color(0.85f, 0.95f, 1f) * b;
-                    }
-
+                    c = Mul(c, 0.88f + 0.24f * n);
                     px[y * w + x] = ToColor32(c);
                 }
             }

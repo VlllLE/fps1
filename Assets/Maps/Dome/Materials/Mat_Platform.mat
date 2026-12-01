@@ -24,24 +24,30 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _EmissionMap:
-        m_Texture: {fileID: 2800000, guid: e46bee9c669c9024d866243ecb507dad, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 50c4737b0c4c6504e8c67eb14d81d986, type: 3}
+        m_Texture: {fileID: 2800000, guid: 1c531557934db974299c9a8927547a14, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TopTex:
+        m_Texture: {fileID: 2800000, guid: 597b72d3200ff364e9b198553ab67f17, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Glossiness: 0.7
-    - _Metallic: 0.75
-    - _PulseAmount: 0.6
+    - _Glossiness: 0.35
+    - _Metallic: 0.4
+    - _PulseAmount: 0
     - _PulseScale: 0.25
     - _PulseSpeed: 1.5
-    - _TileAspect: 1.7320508
-    - _TileSize: 1.8
+    - _TileAspect: 1
+    - _TileSize: 4
+    - _TopTile: 3
+    - _UseTop: 1
     m_Colors:
-    - _Color: {r: 0.9, g: 0.8, b: 1, a: 1}
-    - _EmissionColor: {r: 2.2, g: 1.8700001, b: 2.2, a: 2.2}
+    - _Color: {r: 0.78, g: 0.8, b: 0.83, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

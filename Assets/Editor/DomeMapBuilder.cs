@@ -16,8 +16,8 @@ namespace FpsMaps.Dome.EditorTools
     /// </summary>
     public static class DomeMapBuilder
     {
-        private static readonly Color TealLight = new Color(0.20f, 0.95f, 0.90f);
-        private static readonly Color VioletLight = new Color(0.62f, 0.30f, 1.00f);
+        private static readonly Color AmberLight = new Color(1.00f, 0.72f, 0.40f);
+        private static readonly Color WorkLight = new Color(0.88f, 0.95f, 0.88f);
 
         private static int colliderCount;
 
@@ -85,6 +85,7 @@ namespace FpsMaps.Dome.EditorTools
             BuildOuterRing(DomeTacticalLayout.Create());
             BuildCover();
             BuildHolograms();
+            BuildSiloDetails();
             SpawnPoints();
             SetEnvironmentLayers();
             SpawnPlayer();
@@ -258,52 +259,52 @@ namespace FpsMaps.Dome.EditorTools
         {
             RenderSettings.skybox = DomeMapAssets.Skybox;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.20f, 0.26f, 0.46f);
-            RenderSettings.ambientEquatorColor = new Color(0.12f, 0.15f, 0.27f);
-            RenderSettings.ambientGroundColor = new Color(0.07f, 0.05f, 0.12f);
+            RenderSettings.ambientSkyColor = new Color(0.46f, 0.48f, 0.5f);
+            RenderSettings.ambientEquatorColor = new Color(0.34f, 0.34f, 0.33f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.19f, 0.17f);
             RenderSettings.ambientIntensity = 1f;
-            RenderSettings.reflectionIntensity = 0.9f;
+            RenderSettings.reflectionIntensity = 0.5f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0085f;
-            RenderSettings.fogColor = new Color(0.07f, 0.06f, 0.15f);
+            RenderSettings.fogDensity = 0.0055f;
+            RenderSettings.fogColor = new Color(0.4f, 0.39f, 0.36f);
 
             Transform g = Group("Lighting");
 
-            var moonGo = new GameObject("Moon Light");
-            moonGo.transform.SetParent(g, false);
-            moonGo.transform.rotation = Quaternion.Euler(42f, -38f, 0f);
-            var moon = moonGo.AddComponent<Light>();
-            moon.type = LightType.Directional;
-            moon.color = new Color(0.55f, 0.62f, 1f);
-            moon.intensity = 0.8f;
-            moon.shadows = LightShadows.Soft;
-            RenderSettings.sun = moon;
+            var sunGo = new GameObject("Sun Light");
+            sunGo.transform.SetParent(g, false);
+            sunGo.transform.rotation = Quaternion.Euler(50f, -38f, 0f);
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1f, 0.93f, 0.82f);
+            sun.intensity = 0.92f;
+            sun.shadows = LightShadows.Soft;
+            RenderSettings.sun = sun;
 
-            var rimGo = new GameObject("Violet Rim Light");
-            rimGo.transform.SetParent(g, false);
-            rimGo.transform.rotation = Quaternion.Euler(24f, 140f, 0f);
-            var rim = rimGo.AddComponent<Light>();
-            rim.type = LightType.Directional;
-            rim.color = new Color(0.62f, 0.32f, 1f);
-            rim.intensity = 0.28f;
-            rim.shadows = LightShadows.None;
+            var fillGo = new GameObject("Fill Light");
+            fillGo.transform.SetParent(g, false);
+            fillGo.transform.rotation = Quaternion.Euler(24f, 140f, 0f);
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.78f, 0.82f, 0.85f);
+            fill.intensity = 0.3f;
+            fill.shadows = LightShadows.None;
 
-            AddPoint("Core Light", g, new Vector3(0f, 5.5f, 0f), TealLight, 1.8f, 22f);
-            AddPoint("Core Underglow", g, new Vector3(0f, 1.2f, 0f), VioletLight, 1.4f, 9f);
+            AddPoint("Core Light", g, new Vector3(0f, 5.5f, 0f), AmberLight, 1.8f, 22f);
+            AddPoint("Core Underglow", g, new Vector3(0f, 1.2f, 0f), WorkLight, 1.4f, 9f);
 
             for (int i = 0; i < 8; i++)
             {
                 Vector3 p = DomeLayout.Direction(i * 45f + 22.5f) * 11f;
                 p.y = 5.6f;
-                AddPoint("Catwalk Light " + i, g, p, i % 2 == 0 ? TealLight : VioletLight, 1.3f, 13f);
+                AddPoint("Catwalk Light " + i, g, p, i % 2 == 0 ? AmberLight : WorkLight, 1.3f, 13f);
             }
 
             for (int i = 0; i < 4; i++)
             {
                 Vector3 p = DomeLayout.Direction(i * 90f) * 22f;
                 p.y = 4.2f;
-                AddPoint("Gate Light " + i, g, p, i % 2 == 0 ? TealLight : VioletLight, 1.5f, 15f);
+                AddPoint("Gate Light " + i, g, p, i % 2 == 0 ? AmberLight : WorkLight, 1.5f, 15f);
             }
 
             float c = 34f;
@@ -312,25 +313,96 @@ namespace FpsMaps.Dome.EditorTools
                 new Vector3(c, 7.5f, c), new Vector3(-c, 7.5f, c), new Vector3(c, 7.5f, -c), new Vector3(-c, 7.5f, -c)
             };
             for (int i = 0; i < corners.Length; i++)
-                AddPoint("Corner Light " + i, g, corners[i], i % 2 == 0 ? VioletLight : TealLight, 1.6f, 22f);
+                AddPoint("Corner Light " + i, g, corners[i], i % 2 == 0 ? WorkLight : AmberLight, 1.6f, 22f);
 
-            AddPoint("Tower NE Light", g, new Vector3(30f, 8.5f, 30f), TealLight, 1.4f, 14f);
-            AddPoint("Tower SW Light", g, new Vector3(-30f, 8.5f, -30f), TealLight, 1.4f, 14f);
-            AddPoint("Gantry NW Light", g, new Vector3(-30f, 7f, 32f), VioletLight, 1.4f, 14f);
-            AddPoint("Yard SE Light", g, new Vector3(28f, 5f, -30f), VioletLight, 1.4f, 14f);
+            AddPoint("Tower NE Light", g, new Vector3(30f, 8.5f, 30f), AmberLight, 1.4f, 14f);
+            AddPoint("Tower SW Light", g, new Vector3(-30f, 8.5f, -30f), AmberLight, 1.4f, 14f);
+            AddPoint("Gantry NW Light", g, new Vector3(-30f, 7f, 32f), WorkLight, 1.4f, 14f);
+            AddPoint("Yard SE Light", g, new Vector3(28f, 5f, -30f), WorkLight, 1.4f, 14f);
 
-            AddPoint("Site A Light", g, new Vector3(56f, 7f, 24f), TealLight, 1.7f, 24f);
-            AddPoint("Site B Light", g, new Vector3(-56f, 7f, 24f), VioletLight, 1.7f, 24f);
-            AddPoint("Attack Yard Light", g, new Vector3(0f, 6f, -62f), TealLight, 1.6f, 26f);
-            AddPoint("Defend Yard Light", g, new Vector3(0f, 6f, 62f), VioletLight, 1.6f, 26f);
-            AddPoint("Lane East Light", g, new Vector3(60f, 6.5f, -30f), VioletLight, 1.5f, 24f);
-            AddPoint("Lane West Light", g, new Vector3(-60f, 6.5f, -30f), TealLight, 1.5f, 24f);
-            AddPoint("Approach East Light", g, new Vector3(56f, 6.5f, -2f), TealLight, 1.4f, 20f);
-            AddPoint("Approach West Light", g, new Vector3(-56f, 6.5f, -2f), VioletLight, 1.4f, 20f);
-            AddPoint("North Band East Light", g, new Vector3(44f, 6.5f, 50f), TealLight, 1.4f, 22f);
-            AddPoint("North Band West Light", g, new Vector3(-44f, 6.5f, 50f), VioletLight, 1.4f, 22f);
-            AddPoint("South Band East Light", g, new Vector3(40f, 6.5f, -62f), VioletLight, 1.4f, 22f);
-            AddPoint("South Band West Light", g, new Vector3(-40f, 6.5f, -62f), TealLight, 1.4f, 22f);
+            AddPoint("Site A Light", g, new Vector3(56f, 7f, 24f), AmberLight, 1.7f, 24f);
+            AddPoint("Site B Light", g, new Vector3(-56f, 7f, 24f), WorkLight, 1.7f, 24f);
+            AddPoint("Attack Yard Light", g, new Vector3(0f, 6f, -62f), AmberLight, 1.6f, 26f);
+            AddPoint("Defend Yard Light", g, new Vector3(0f, 6f, 62f), WorkLight, 1.6f, 26f);
+            AddPoint("Lane East Light", g, new Vector3(60f, 6.5f, -30f), WorkLight, 1.5f, 24f);
+            AddPoint("Lane West Light", g, new Vector3(-60f, 6.5f, -30f), AmberLight, 1.5f, 24f);
+            AddPoint("Approach East Light", g, new Vector3(56f, 6.5f, -2f), AmberLight, 1.4f, 20f);
+            AddPoint("Approach West Light", g, new Vector3(-56f, 6.5f, -2f), WorkLight, 1.4f, 20f);
+            AddPoint("North Band East Light", g, new Vector3(44f, 6.5f, 50f), AmberLight, 1.4f, 22f);
+            AddPoint("North Band West Light", g, new Vector3(-44f, 6.5f, 50f), WorkLight, 1.4f, 22f);
+            AddPoint("South Band East Light", g, new Vector3(40f, 6.5f, -62f), WorkLight, 1.4f, 22f);
+            AddPoint("South Band West Light", g, new Vector3(-40f, 6.5f, -62f), AmberLight, 1.4f, 22f);
+        }
+
+        #endregion
+
+        #region Silo details
+
+        /// <summary>
+        /// Visual-only dressing for the long walls: a hazard-striped skirt, a cable tray with bracket clamps and caged amber
+        /// warning lamps. Nothing here has a collider, so geometry, nav and line of sight are untouched.
+        /// </summary>
+        private static void BuildSiloDetails()
+        {
+            Transform g = Group("SiloDetails");
+            var walls = new List<Transform>();
+            foreach (MeshRenderer r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (r.sharedMaterial == DomeMapAssets.Wall && r.GetComponent<BoxCollider>() != null)
+                    walls.Add(r.transform);
+            }
+
+            walls.Sort((a, b) =>
+            {
+                int c = string.CompareOrdinal(a.name, b.name);
+                if (c != 0)
+                    return c;
+                c = a.position.x.CompareTo(b.position.x);
+                return c != 0 ? c : a.position.z.CompareTo(b.position.z);
+            });
+
+            int n = 0;
+            foreach (Transform w in walls)
+            {
+                Vector3 s = w.localScale;
+                bool alongX = s.x >= s.z;
+                float len = alongX ? s.x : s.z;
+                float thick = alongX ? s.z : s.x;
+                if (len < 3f || s.y < 3f)
+                    continue;
+
+                Quaternion rot = w.rotation * (alongX ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f));
+                Vector3 ground = w.position + Vector3.down * (s.y * 0.5f);
+                float run = len - 0.4f;
+                n++;
+
+                Glow("Hazard_Skirt_" + n, g, ground + Vector3.up * 0.19f, rot, new Vector3(run, 0.38f, thick + 0.06f), DomeMapAssets.Hazard);
+                Glow("Cable_Tray_" + n, g, ground + Vector3.up * 2.3f, rot, new Vector3(run, 0.09f, thick + 0.12f), DomeMapAssets.Cable);
+                Glow("Cable_Bundle_" + n, g, ground + Vector3.up * 2.5f, rot, new Vector3(run * 0.96f, 0.06f, thick + 0.16f), DomeMapAssets.Cable);
+
+                int clamps = Mathf.Max(1, Mathf.FloorToInt(run / 5f));
+                for (int k = 0; k < clamps; k++)
+                {
+                    float x = -run * 0.5f + (k + 0.5f) * run / clamps;
+                    Glow("Cable_Clamp_" + n + "_" + k, g, ground + rot * new Vector3(x, 2.4f, 0f), rot,
+                        new Vector3(0.1f, 0.5f, thick + 0.2f), DomeMapAssets.Platform);
+                }
+
+                float lampY = Mathf.Min(s.y - 0.8f, 3.6f);
+                int lamps = Mathf.Max(1, Mathf.FloorToInt(run / 14f));
+                for (int k = 0; k < lamps; k++)
+                {
+                    float x = -run * 0.5f + (k + 0.5f) * run / lamps;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        float face = side * (thick * 0.5f);
+                        Glow("Lamp_Cage_" + n + "_" + k + "_" + side, g, ground + rot * new Vector3(x, lampY, face + side * 0.05f), rot,
+                            new Vector3(0.36f, 0.36f, 0.1f), DomeMapAssets.Cable);
+                        Glow("Lamp_" + n + "_" + k + "_" + side, g, ground + rot * new Vector3(x, lampY, face + side * 0.11f), rot,
+                            new Vector3(0.24f, 0.24f, 0.04f), DomeMapAssets.TrimAmber);
+                    }
+                }
+            }
         }
 
         #endregion
@@ -343,11 +415,11 @@ namespace FpsMaps.Dome.EditorTools
             float size = DomeLayout.ArenaHalfSize * 2f + 4f;
             Box("Ground", g, new Vector3(0f, -0.5f, 0f), Quaternion.identity, new Vector3(size, 1f, size), DomeMapAssets.Floor);
 
-            Disc("Floor_Ring_Outer", g, 17.2f, 0.02f, DomeMapAssets.TrimTeal);
+            Disc("Floor_Ring_Outer", g, 17.2f, 0.02f, DomeMapAssets.TrimAmber);
             Disc("Floor_Disc_Outer", g, 16.7f, 0.03f, DomeMapAssets.FloorDisc);
-            Disc("Floor_Ring_Mid", g, 10.4f, 0.04f, DomeMapAssets.TrimViolet);
+            Disc("Floor_Ring_Mid", g, 10.4f, 0.04f, DomeMapAssets.TrimWhite);
             Disc("Floor_Disc_Mid", g, 10.1f, 0.05f, DomeMapAssets.FloorDisc);
-            Disc("Floor_Ring_Core", g, 5.6f, 0.06f, DomeMapAssets.TrimTeal);
+            Disc("Floor_Ring_Core", g, 5.6f, 0.06f, DomeMapAssets.TrimAmber);
             Disc("Floor_Disc_Core", g, 5.3f, 0.07f, DomeMapAssets.FloorDisc);
 
             for (int i = 0; i < 4; i++)
@@ -358,8 +430,8 @@ namespace FpsMaps.Dome.EditorTools
                 Vector3 side = DomeLayout.Direction(az + 90f);
                 Vector3 mid = dir * 27f;
                 Glow("Floor_Lane_" + i, g, mid + Vector3.up * 0.02f, rot, new Vector3(3.6f, 0.02f, 18f), DomeMapAssets.FloorDisc);
-                Glow("Trim_Lane_A_" + i, g, mid + side * 1.9f + Vector3.up * 0.035f, rot, new Vector3(0.14f, 0.02f, 18f), DomeMapAssets.TrimTeal);
-                Glow("Trim_Lane_B_" + i, g, mid - side * 1.9f + Vector3.up * 0.035f, rot, new Vector3(0.14f, 0.02f, 18f), DomeMapAssets.TrimViolet);
+                Glow("Trim_Lane_A_" + i, g, mid + side * 1.9f + Vector3.up * 0.035f, rot, new Vector3(0.14f, 0.02f, 18f), DomeMapAssets.TrimAmber);
+                Glow("Trim_Lane_B_" + i, g, mid - side * 1.9f + Vector3.up * 0.035f, rot, new Vector3(0.14f, 0.02f, 18f), DomeMapAssets.TrimWhite);
             }
         }
 
@@ -380,9 +452,9 @@ namespace FpsMaps.Dome.EditorTools
                 Box("Wall_Perimeter_" + names[i], g, dir * half + Vector3.up * (h * 0.5f), rot, new Vector3(length, h, t), DomeMapAssets.Wall);
 
                 Vector3 inner = dir * (half - t * 0.5f - 0.04f);
-                Glow("Trim_Perimeter_Top_" + names[i], g, inner + Vector3.up * (h - 0.2f), rot, new Vector3(length - 2f, 0.18f, 0.08f), DomeMapAssets.TrimTeal);
-                Glow("Trim_Perimeter_Low_" + names[i], g, inner + Vector3.up * 0.45f, rot, new Vector3(length - 2f, 0.12f, 0.08f), DomeMapAssets.TrimViolet);
-                Glow("Trim_Perimeter_Mid_" + names[i], g, inner + Vector3.up * 4.4f, rot, new Vector3(length - 2f, 0.06f, 0.06f), DomeMapAssets.TrimTeal);
+                Glow("Trim_Perimeter_Top_" + names[i], g, inner + Vector3.up * (h - 0.2f), rot, new Vector3(length - 2f, 0.18f, 0.08f), DomeMapAssets.TrimAmber);
+                Glow("Trim_Perimeter_Low_" + names[i], g, inner + Vector3.up * 0.45f, rot, new Vector3(length - 2f, 0.12f, 0.08f), DomeMapAssets.TrimWhite);
+                Glow("Trim_Perimeter_Mid_" + names[i], g, inner + Vector3.up * 4.4f, rot, new Vector3(length - 2f, 0.06f, 0.06f), DomeMapAssets.TrimAmber);
             }
 
             for (int i = 0; i < 4; i++)
@@ -390,7 +462,7 @@ namespace FpsMaps.Dome.EditorTools
                 Vector3 corner = new Vector3((i % 2 == 0 ? 1f : -1f) * (half - 1.4f), 0f, (i < 2 ? 1f : -1f) * (half - 1.4f));
                 HexPrism("Pylon_Corner_" + i, g, corner, 1.3f, h + 1.5f, DomeMapAssets.Platform);
                 Glow("Trim_Pylon_Cap_" + i, g, corner + Vector3.up * (h + 1.55f), Quaternion.identity, new Vector3(1.8f, 0.12f, 1.8f),
-                    i % 2 == 0 ? DomeMapAssets.TrimViolet : DomeMapAssets.TrimTeal);
+                    i % 2 == 0 ? DomeMapAssets.TrimWhite : DomeMapAssets.TrimAmber);
             }
         }
 
@@ -414,7 +486,7 @@ namespace FpsMaps.Dome.EditorTools
                 Box("Wall_Drum_" + k, g, pos, rot,
                     new Vector3(chord + 0.3f, DomeLayout.DrumHeight, DomeLayout.DrumThickness), DomeMapAssets.Drum);
                 Glow("Trim_Drum_Top_" + k, g, pos + Vector3.up * (DomeLayout.DrumHeight * 0.5f + 0.05f), rot,
-                    new Vector3(chord, 0.1f, 0.35f), k % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                    new Vector3(chord, 0.1f, 0.35f), k % 2 == 0 ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
             }
 
             foreach (float door in DomeLayout.DoorAzimuthsDeg)
@@ -424,17 +496,17 @@ namespace FpsMaps.Dome.EditorTools
                 {
                     Vector3 jamb = DomeLayout.Direction(door + s * 7.2f) * DomeLayout.DrumRadius;
                     Glow("Trim_DoorJamb_" + door + "_" + s, g, jamb + Vector3.up * (DomeLayout.DrumHeight * 0.5f), rot,
-                        new Vector3(0.22f, DomeLayout.DrumHeight, DomeLayout.DrumThickness + 0.2f), DomeMapAssets.TrimTeal);
+                        new Vector3(0.22f, DomeLayout.DrumHeight, DomeLayout.DrumThickness + 0.2f), DomeMapAssets.TrimAmber);
 
                     Vector3 pylon = DomeLayout.Direction(door + s * 11.5f) * (DomeLayout.DrumRadius + 3.8f);
                     HexPrism("Pylon_Gate_" + door + "_" + s, g, pylon, 0.95f, 5.2f, DomeMapAssets.Platform);
                     Glow("Trim_PylonCap_" + door + "_" + s, g, pylon + Vector3.up * 5.25f, Quaternion.identity,
-                        new Vector3(1.3f, 0.1f, 1.3f), DomeMapAssets.TrimViolet);
+                        new Vector3(1.3f, 0.1f, 1.3f), DomeMapAssets.TrimWhite);
                 }
             }
 
             MeshObject("DomeGlass", g, DomeMapAssets.GlassMesh, DomeMapAssets.Glass, false);
-            MeshObject("DomeStruts", g, DomeMapAssets.StrutMesh, DomeMapAssets.TrimTeal, true);
+            MeshObject("DomeStruts", g, DomeMapAssets.StrutMesh, DomeMapAssets.Platform, true);
 
             GameObject shell = new GameObject("DomeShell");
             shell.transform.SetParent(g, false);
@@ -451,10 +523,10 @@ namespace FpsMaps.Dome.EditorTools
 
             HexPrism("Core_Platform", g, Vector3.zero, DomeLayout.CoreRadius, DomeLayout.CoreHeight, DomeMapAssets.Platform);
             Glow("Trim_Core_Cap", g, new Vector3(0f, DomeLayout.CoreHeight + 0.03f, 0f), Quaternion.identity,
-                new Vector3(1.4f, 0.06f, 1.4f), DomeMapAssets.TrimTeal);
+                new Vector3(1.4f, 0.06f, 1.4f), DomeMapAssets.TrimAmber);
 
             Prim(PrimitiveType.Cylinder, "Trim_Core_Pylon", g, new Vector3(0f, DomeLayout.CoreHeight + 1.2f, 0f), Quaternion.identity,
-                new Vector3(0.35f, 1.2f, 0.35f), DomeMapAssets.TrimViolet, false).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                new Vector3(0.35f, 1.2f, 0.35f), DomeMapAssets.TrimWhite, false).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
             float catInner = DomeLayout.CatwalkRadius - DomeLayout.CatwalkWidth * 0.5f;
             float segChord = 2f * DomeLayout.CatwalkRadius * Mathf.Tan(Mathf.PI / 24f);
@@ -468,9 +540,9 @@ namespace FpsMaps.Dome.EditorTools
 
                 float edge = DomeLayout.CatwalkWidth * 0.5f - 0.1f;
                 Glow("Trim_Catwalk_Inner_" + k, g, dir * (DomeLayout.CatwalkRadius - edge) + Vector3.up * (DomeLayout.CatwalkTopY + 0.02f), rot,
-                    new Vector3(segChord, 0.04f, 0.12f), DomeMapAssets.TrimViolet);
+                    new Vector3(segChord, 0.04f, 0.12f), DomeMapAssets.TrimWhite);
                 Glow("Trim_Catwalk_Outer_" + k, g, dir * (DomeLayout.CatwalkRadius + edge) + Vector3.up * (DomeLayout.CatwalkTopY + 0.02f), rot,
-                    new Vector3(segChord, 0.04f, 0.12f), DomeMapAssets.TrimTeal);
+                    new Vector3(segChord, 0.04f, 0.12f), DomeMapAssets.TrimAmber);
             }
 
             float rampStart = DomeLayout.CoreRadius + 0.2f;
@@ -484,8 +556,8 @@ namespace FpsMaps.Dome.EditorTools
                 Quaternion rot = ramp.transform.rotation;
                 Vector3 up = rot * Vector3.up;
                 Vector3 mid = ramp.transform.position + up * 0.27f;
-                Glow("Trim_Ramp_A_" + i, g, mid + side * 1.6f, rot, new Vector3(0.1f, 0.04f, ramp.transform.localScale.z), DomeMapAssets.TrimTeal);
-                Glow("Trim_Ramp_B_" + i, g, mid - side * 1.6f, rot, new Vector3(0.1f, 0.04f, ramp.transform.localScale.z), DomeMapAssets.TrimTeal);
+                Glow("Trim_Ramp_A_" + i, g, mid + side * 1.6f, rot, new Vector3(0.1f, 0.04f, ramp.transform.localScale.z), DomeMapAssets.TrimAmber);
+                Glow("Trim_Ramp_B_" + i, g, mid - side * 1.6f, rot, new Vector3(0.1f, 0.04f, ramp.transform.localScale.z), DomeMapAssets.TrimAmber);
             }
 
             for (int i = 0; i < 8; i++)
@@ -494,7 +566,7 @@ namespace FpsMaps.Dome.EditorTools
                 Vector3 pos = DomeLayout.Direction(az) * DomeLayout.CatwalkRadius;
                 HexPrism("Column_" + i, g, pos, 0.7f, DomeLayout.CatwalkTopY - DomeLayout.CatwalkThickness, DomeMapAssets.Platform, az);
                 Glow("Trim_Column_" + i, g, pos + Vector3.up * 1.2f, Quaternion.Euler(0f, az, 0f), new Vector3(0.12f, 2f, 1.5f),
-                    i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                    i % 2 == 0 ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
             }
         }
 
@@ -518,8 +590,8 @@ namespace FpsMaps.Dome.EditorTools
                     Vector3 centre = dir * 27f + side * (6f * s);
                     Box("Wall_Corridor_" + names[i] + "_" + tag, g, centre + Vector3.up * 3.5f, rot, new Vector3(0.8f, 7f, 12f), DomeMapAssets.Wall);
                     Vector3 inner = centre - side * (0.44f * s);
-                    Glow("Trim_Corridor_Top_" + names[i] + "_" + tag, g, inner + Vector3.up * 6.8f, rot, new Vector3(0.08f, 0.16f, 12f), DomeMapAssets.TrimTeal);
-                    Glow("Trim_Corridor_Low_" + names[i] + "_" + tag, g, inner + Vector3.up * 0.4f, rot, new Vector3(0.08f, 0.1f, 12f), DomeMapAssets.TrimViolet);
+                    Glow("Trim_Corridor_Top_" + names[i] + "_" + tag, g, inner + Vector3.up * 6.8f, rot, new Vector3(0.08f, 0.16f, 12f), DomeMapAssets.TrimAmber);
+                    Glow("Trim_Corridor_Low_" + names[i] + "_" + tag, g, inner + Vector3.up * 0.4f, rot, new Vector3(0.08f, 0.1f, 12f), DomeMapAssets.TrimWhite);
                 }
 
                 Box("Wall_Corridor_Lintel_" + names[i], g, dir * 33.2f + Vector3.up * 7.3f, rot, new Vector3(12.8f, 0.6f, 0.6f), DomeMapAssets.Drum);
@@ -537,7 +609,7 @@ namespace FpsMaps.Dome.EditorTools
         {
             float top = DomeLayout.TowerTopY;
             Box("Tower_" + tag, g, centre + Vector3.up * (top * 0.5f), Quaternion.identity, new Vector3(10f, top, 10f), DomeMapAssets.Drum);
-            Glow("Trim_Tower_Ring_" + tag, g, centre + Vector3.up * (top - 0.4f), Quaternion.identity, new Vector3(10.1f, 0.12f, 10.1f), DomeMapAssets.TrimViolet);
+            Glow("Trim_Tower_Ring_" + tag, g, centre + Vector3.up * (top - 0.4f), Quaternion.identity, new Vector3(10.1f, 0.12f, 10.1f), DomeMapAssets.TrimWhite);
 
             Vector3 rampStart = new Vector3(rampStartXZ.x, 0f, rampStartXZ.y);
             float run = Mathf.Abs(centre.x) - 5f - Mathf.Abs(rampStart.x);
@@ -555,7 +627,7 @@ namespace FpsMaps.Dome.EditorTools
             Box("Wall_TowerRim_" + tag + "_FrontA", g, centre + inward * 4.8f + lateral * 3.7f + Vector3.up * rimY, rotAlong, new Vector3(2.6f, 1f, 0.4f), DomeMapAssets.Platform);
             Box("Wall_TowerRim_" + tag + "_FrontB", g, centre + inward * 4.8f - lateral * 3.7f + Vector3.up * rimY, rotAlong, new Vector3(2.6f, 1f, 0.4f), DomeMapAssets.Platform);
 
-            Glow("Trim_TowerRim_" + tag, g, centre + forward * 4.8f + Vector3.up * (top + 1.03f), rotAlong, new Vector3(10f, 0.06f, 0.2f), DomeMapAssets.TrimTeal);
+            Glow("Trim_TowerRim_" + tag, g, centre + forward * 4.8f + Vector3.up * (top + 1.03f), rotAlong, new Vector3(10f, 0.06f, 0.2f), DomeMapAssets.TrimAmber);
             Box("Cover_TowerCrate_" + tag, g, centre + lateral * 1.5f + Vector3.up * (top + 0.6f), Quaternion.Euler(0f, 20f, 0f), new Vector3(1.2f, 1.2f, 1.2f), DomeMapAssets.Cargo);
         }
 
@@ -568,8 +640,8 @@ namespace FpsMaps.Dome.EditorTools
             float topY = 4.5f;
             Vector3 gc = new Vector3(-30f, 0f, 32f);
             Box("Gantry_Deck", gantry, gc + Vector3.up * (topY - 0.25f), Quaternion.identity, new Vector3(14f, 0.5f, 5f), DomeMapAssets.Platform);
-            Glow("Trim_Gantry_Edge", gantry, gc + Vector3.up * (topY + 0.02f) + new Vector3(0f, 0f, -2.4f), Quaternion.identity, new Vector3(14f, 0.04f, 0.14f), DomeMapAssets.TrimTeal);
-            Glow("Trim_Gantry_Edge2", gantry, gc + Vector3.up * (topY + 0.02f) + new Vector3(0f, 0f, 2.4f), Quaternion.identity, new Vector3(14f, 0.04f, 0.14f), DomeMapAssets.TrimViolet);
+            Glow("Trim_Gantry_Edge", gantry, gc + Vector3.up * (topY + 0.02f) + new Vector3(0f, 0f, -2.4f), Quaternion.identity, new Vector3(14f, 0.04f, 0.14f), DomeMapAssets.TrimAmber);
+            Glow("Trim_Gantry_Edge2", gantry, gc + Vector3.up * (topY + 0.02f) + new Vector3(0f, 0f, 2.4f), Quaternion.identity, new Vector3(14f, 0.04f, 0.14f), DomeMapAssets.TrimWhite);
             for (int sx = -1; sx <= 1; sx += 2)
             {
                 for (int sz = -1; sz <= 1; sz += 2)
@@ -589,7 +661,7 @@ namespace FpsMaps.Dome.EditorTools
             Box("Container_SE_A", se, new Vector3(27f, 1.3f, -28f), Quaternion.identity, new Vector3(6f, 2.6f, 2.4f), DomeMapAssets.Vehicle);
             Box("Container_SE_B", se, new Vector3(33f, 1.3f, -32f), Quaternion.identity, new Vector3(2.4f, 2.6f, 6f), DomeMapAssets.Vehicle);
             Box("Container_SE_C", se, new Vector3(27f, 3.9f, -28f), Quaternion.identity, new Vector3(6f, 2.6f, 2.4f), DomeMapAssets.Vehicle);
-            Glow("Trim_Container_SE_A", se, new Vector3(27f, 5.23f, -28f), Quaternion.identity, new Vector3(6f, 0.06f, 0.2f), DomeMapAssets.TrimViolet);
+            Glow("Trim_Container_SE_A", se, new Vector3(27f, 5.23f, -28f), Quaternion.identity, new Vector3(6f, 0.06f, 0.2f), DomeMapAssets.TrimWhite);
             Ramp("Ramp_Container_SE", se, new Vector3(33f, 0f, -22f), 180f, 7f, 2.6f, 2.4f, 0.4f, DomeMapAssets.Platform);
             Vehicle("Vehicle_SE_A", se, new Vector3(20f, 0f, -36f), 100f);
             Vehicle("Vehicle_SE_B", se, new Vector3(35.5f, 0f, -20f), 10f);
@@ -634,7 +706,7 @@ namespace FpsMaps.Dome.EditorTools
                         ? new Vector3(Mathf.Max(0.2f, b.Size.x - 0.2f), 0.06f, 0.16f)
                         : new Vector3(0.16f, 0.06f, Mathf.Max(0.2f, b.Size.z - 0.2f));
                     Glow("Trim_" + b.Name, parent, b.Center + Vector3.up * (b.Size.y * 0.5f + 0.03f), Quaternion.identity, strip,
-                        i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                        i % 2 == 0 ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
                 }
             }
 
@@ -653,7 +725,7 @@ namespace FpsMaps.Dome.EditorTools
                 Vector3 corner = new Vector3((i % 2 == 0 ? 1f : -1f) * c, 0f, (i < 2 ? 1f : -1f) * c);
                 HexPrism("Pylon_Ring_" + i, ringGroup, corner, 1.3f, DomeLayout.PerimeterHeight + 1.5f, DomeMapAssets.Platform);
                 Glow("Trim_PylonRing_Cap_" + i, ringGroup, corner + Vector3.up * (DomeLayout.PerimeterHeight + 1.55f), Quaternion.identity,
-                    new Vector3(1.8f, 0.12f, 1.8f), i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                    new Vector3(1.8f, 0.12f, 1.8f), i % 2 == 0 ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
             }
 
             Transform paint = Group("SitePaint");
@@ -666,13 +738,13 @@ namespace FpsMaps.Dome.EditorTools
                 Transform pad = new GameObject("Site_" + zone.Site).transform;
                 pad.SetParent(paint, false);
                 pad.position = new Vector3(zone.Bounds.center.x, 0f, zone.Bounds.center.z);
-                Disc("Floor_Ring_Site", pad, 6.6f, 0.02f, east ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                Disc("Floor_Ring_Site", pad, 6.6f, 0.02f, east ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
                 Disc("Floor_Disc_Site", pad, 6.3f, 0.03f, DomeMapAssets.FloorDisc);
                 Glow("Floor_Box_Site", pad, new Vector3(0f, 0.045f, 0f), Quaternion.identity,
-                    new Vector3(zone.Bounds.size.x - 0.6f, 0.01f, 0.1f), east ? DomeMapAssets.TrimViolet : DomeMapAssets.TrimTeal);
+                    new Vector3(zone.Bounds.size.x - 0.6f, 0.01f, 0.1f), east ? DomeMapAssets.TrimWhite : DomeMapAssets.TrimAmber);
                 Glow("Floor_Box_Site2", pad, new Vector3(0f, 0.045f, 0f), Quaternion.identity,
-                    new Vector3(0.1f, 0.01f, zone.Bounds.size.z - 0.6f), east ? DomeMapAssets.TrimViolet : DomeMapAssets.TrimTeal);
-                Letter(pad, zone.Site[0], new Vector3(0f, 0.06f, -2.4f), 2.4f, east ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                    new Vector3(0.1f, 0.01f, zone.Bounds.size.z - 0.6f), east ? DomeMapAssets.TrimWhite : DomeMapAssets.TrimAmber);
+                Letter(pad, zone.Site[0], new Vector3(0f, 0.06f, -2.4f), 2.4f, east ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
             }
 
             foreach (DomeZoneSpec zone in layout.Zones)
@@ -685,7 +757,7 @@ namespace FpsMaps.Dome.EditorTools
                 Glow("Floor_Yard_" + zone.Site, paint, new Vector3(0f, 0.03f, z), Quaternion.identity,
                     new Vector3(zone.Bounds.size.x - 2f, 0.02f, zone.Bounds.size.z - 2f), DomeMapAssets.FloorDisc);
                 Glow("Floor_YardLine_" + zone.Site, paint, new Vector3(0f, 0.045f, z + (attack ? 6.4f : -6.4f)), Quaternion.identity,
-                    new Vector3(zone.Bounds.size.x - 2f, 0.01f, 0.18f), attack ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                    new Vector3(zone.Bounds.size.x - 2f, 0.01f, 0.18f), attack ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
             }
 
             Transform zones = Group("Zones");
@@ -760,11 +832,11 @@ namespace FpsMaps.Dome.EditorTools
 
                 Vector3 barrier = Rot90(new Vector3(22f, 0.55f, 9f), k);
                 Box("Barrier_" + k, g, barrier, yaw, new Vector3(3f, 1.1f, 0.5f), DomeMapAssets.Drum);
-                Glow("Trim_Barrier_" + k, g, barrier + Vector3.up * 0.58f, yaw, new Vector3(3f, 0.06f, 0.2f), DomeMapAssets.TrimTeal);
+                Glow("Trim_Barrier_" + k, g, barrier + Vector3.up * 0.58f, yaw, new Vector3(3f, 0.06f, 0.2f), DomeMapAssets.TrimAmber);
 
                 Vector3 container = Rot90(new Vector3(26f, 1.3f, 13f), k);
                 Box("Container_" + k, g, container, yaw, new Vector3(6f, 2.6f, 2.4f), DomeMapAssets.Vehicle);
-                Glow("Trim_Container_" + k, g, container + Vector3.up * 1.33f, yaw, new Vector3(6f, 0.06f, 0.2f), DomeMapAssets.TrimViolet);
+                Glow("Trim_Container_" + k, g, container + Vector3.up * 1.33f, yaw, new Vector3(6f, 0.06f, 0.2f), DomeMapAssets.TrimWhite);
             }
 
             for (int i = 0; i < 8; i++)
@@ -773,7 +845,7 @@ namespace FpsMaps.Dome.EditorTools
                 Vector3 pos = DomeLayout.Direction(az) * 24f;
                 HexPrism("Pillar_Hex_" + i, g, pos, 0.9f, 5f, DomeMapAssets.Platform, az);
                 Glow("Trim_Pillar_" + i, g, pos + Vector3.up * 5.05f, Quaternion.identity, new Vector3(1.2f, 0.1f, 1.2f),
-                    i % 2 == 0 ? DomeMapAssets.TrimTeal : DomeMapAssets.TrimViolet);
+                    i % 2 == 0 ? DomeMapAssets.TrimAmber : DomeMapAssets.TrimWhite);
             }
 
             Vehicle("Vehicle_NW_A", g, new Vector3(-26f, 0f, 22f), 20f);
@@ -793,10 +865,10 @@ namespace FpsMaps.Dome.EditorTools
 
             Box("Body", t, new Vector3(0f, 0.75f, 0f), Quaternion.identity, new Vector3(4.4f, 1.1f, 2f), DomeMapAssets.Vehicle);
             Box("Cabin", t, new Vector3(-0.4f, 1.65f, 0f), Quaternion.identity, new Vector3(2.2f, 0.8f, 1.7f), DomeMapAssets.Vehicle);
-            Glow("Trim_Underglow", t, new Vector3(0f, 0.17f, 0f), Quaternion.identity, new Vector3(4f, 0.05f, 1.7f), DomeMapAssets.TrimViolet);
-            Glow("Trim_Headlight", t, new Vector3(2.21f, 0.95f, 0f), Quaternion.identity, new Vector3(0.06f, 0.14f, 1.5f), DomeMapAssets.TrimTeal);
-            Glow("Trim_Taillight", t, new Vector3(-2.21f, 0.95f, 0f), Quaternion.identity, new Vector3(0.06f, 0.14f, 1.5f), DomeMapAssets.TrimViolet);
-            Glow("Trim_Canopy", t, new Vector3(-0.4f, 2.06f, 0f), Quaternion.identity, new Vector3(2.2f, 0.04f, 0.1f), DomeMapAssets.TrimTeal);
+            Glow("Trim_Underglow", t, new Vector3(0f, 0.17f, 0f), Quaternion.identity, new Vector3(4f, 0.05f, 1.7f), DomeMapAssets.TrimWhite);
+            Glow("Trim_Headlight", t, new Vector3(2.21f, 0.95f, 0f), Quaternion.identity, new Vector3(0.06f, 0.14f, 1.5f), DomeMapAssets.TrimAmber);
+            Glow("Trim_Taillight", t, new Vector3(-2.21f, 0.95f, 0f), Quaternion.identity, new Vector3(0.06f, 0.14f, 1.5f), DomeMapAssets.TrimWhite);
+            Glow("Trim_Canopy", t, new Vector3(-0.4f, 2.06f, 0f), Quaternion.identity, new Vector3(2.2f, 0.04f, 0.1f), DomeMapAssets.TrimAmber);
         }
 
         #endregion
