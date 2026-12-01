@@ -70,6 +70,11 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
     private float fistWeight;
     private readonly List<SkinnedMeshRenderer> fistRenderers = new List<SkinnedMeshRenderer>();
     private float nextWeaponScan;
+    private readonly List<Renderer> magazineParts = new List<Renderer>();
+    private float nextMagazineScan;
+    private float supportElbowSwing;
+    private bool magazineBoxValid;
+    private Bounds magazineBox;
 
     /// <summary>Rest point (camera space) the free hand drops to while a one-handed melee weapon is held; below the view frame.</summary>
     public static readonly Vector3 MeleeFreeHandRest = new Vector3(-0.30f, -0.80f, 0.10f);
@@ -214,7 +219,89 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
 
         Vector3 toShoulder = shoulder - point;
         target = toShoulder.sqrMagnitude > 1e-6f ? point + toShoulder.normalized * backOff : point;
+        if (!right)
+            target = ClearSupportWristOfMagazine(weapon, target, shoulder);
         return true;
+    }
+
+    private Vector3 ClearSupportWristOfMagazine(Transform weapon, Vector3 wristCamera, Vector3 shoulderCamera)
+    {
+        if (!UpdateMagazineBox(weapon))
+            return wristCamera;
+
+        Vector3 local = weapon.InverseTransformPoint(transform.TransformPoint(wristCamera));
+        Vector3 shoulderLocal = weapon.InverseTransformPoint(transform.TransformPoint(shoulderCamera));
+        Vector3 pushed = SupportArmClearance.PushWristClear(magazineBox, local, SupportArmClearance.WristMargin, shoulderLocal, MaxReach);
+        return pushed == local ? wristCamera : transform.InverseTransformPoint(weapon.TransformPoint(pushed));
+    }
+
+    /// <summary>Weapon-local box around the magazine and every magazine-shaped attachment, as it is posed this frame (the inspect pulls it down). False while reloading, when the hand is meant to be on the magazine.</summary>
+    private bool UpdateMagazineBox(Transform weapon)
+    {
+        magazineBoxValid = false;
+        if (heldWeapon == null || heldWeapon.IsReloading)
+            return false;
+
+        if (Time.unscaledTime >= nextMagazineScan || magazineParts.Count == 0)
+        {
+            nextMagazineScan = Time.unscaledTime + 0.5f;
+            CollectMagazineParts(weapon);
+        }
+
+        bool any = false;
+        Matrix4x4 toWeapon = weapon.worldToLocalMatrix;
+        for (int i = 0; i < magazineParts.Count; i++)
+        {
+            Renderer part = magazineParts[i];
+            if (part == null || !part.enabled || !part.gameObject.activeInHierarchy)
+                continue;
+
+            Bounds local;
+            if (part is MeshRenderer meshRenderer)
+                local = meshRenderer.localBounds;
+            else if (part is SkinnedMeshRenderer skinned)
+                local = skinned.localBounds;
+            else
+                continue;
+
+            Matrix4x4 m = toWeapon * part.transform.localToWorldMatrix;
+            Vector3 c = local.center;
+            Vector3 e = local.extents;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 p = m.MultiplyPoint3x4(c + new Vector3((corner & 1) == 0 ? -e.x : e.x, (corner & 2) == 0 ? -e.y : e.y, (corner & 4) == 0 ? -e.z : e.z));
+                if (!any)
+                {
+                    magazineBox = new Bounds(p, Vector3.zero);
+                    any = true;
+                }
+                else
+                {
+                    magazineBox.Encapsulate(p);
+                }
+            }
+        }
+
+        magazineBoxValid = any;
+        return any;
+    }
+
+    private void CollectMagazineParts(Transform weapon)
+    {
+        magazineParts.Clear();
+        Transform magazine = heldMagazine != null ? heldMagazine : FindDescendant(weapon, "Magazine");
+        if (magazine != null)
+            magazine.GetComponentsInChildren(false, magazineParts);
+
+        var all = new List<Renderer>();
+        weapon.GetComponentsInChildren(false, all);
+        for (int i = 0; i < all.Count; i++)
+        {
+            string n = all[i].name;
+            if (!magazineParts.Contains(all[i]) && (n.StartsWith(AttachmentVisuals.DrumMagName) || n.StartsWith(AttachmentVisuals.MagExtensionName)
+                || n.StartsWith(AttachmentVisuals.FastMagName) || n.StartsWith(AttachmentVisuals.ArmorPiercingName)))
+                magazineParts.Add(all[i]);
+        }
     }
 
     private Vector3 ApplyMagazineFollow(Vector3 gripPoint)
@@ -251,6 +338,8 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         heldWeapon = found;
         heldProfile = GunHoldCatalog.Get(found.Config, found.gameObject);
         heldMagazine = FindDescendant(found.transform, "Magazine");
+        nextMagazineScan = 0f;
+        magazineParts.Clear();
         MeleeSlashAnimator slash = found.GetComponentInChildren<MeleeSlashAnimator>(true);
         heldMeleeModel = slash != null ? slash.Model : null;
         return true;
@@ -352,7 +441,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         }
 
         SolveArm(rightArm, rightShoulder + new Vector3(0f, breathe, 0f), rightTarget, rightHandRotation);
-        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null);
+        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null, true);
         ApplyFist(HoldsMelee ? 1f : 0f);
     }
 
@@ -481,13 +570,15 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         renderer.receiveShadows = false;
     }
 
-    private void SolveArm(Arm arm, Vector3 shoulderLocal, Vector3 targetLocal, Quaternion? handRotation)
+    private void SolveArm(Arm arm, Vector3 shoulderLocal, Vector3 targetLocal, Quaternion? handRotation, bool avoidMagazine = false)
     {
         if (arm.upper == null || arm.lower == null || arm.hand == null)
             return;
 
         Vector3 pole = new Vector3(arm.side * 0.35f, -1f, -0.2f);
         HumanoidIK.SolveTwoBone(shoulderLocal, targetLocal, upperLength, lowerLength, pole, out Vector3 elbow, out Vector3 wrist);
+        if (avoidMagazine)
+            elbow = SwingElbowClearOfMagazine(shoulderLocal, elbow, wrist);
 
         Vector3 upperDir = Direction(elbow - shoulderLocal, Vector3.forward);
         Vector3 lowerDir = Direction(wrist - elbow, Vector3.forward);
@@ -502,6 +593,31 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
 
         Vector3 handForward = (targetLocal - wrist).sqrMagnitude > 1e-6f ? lowerDir : Vector3.forward;
         arm.hand.localRotation = handRotation ?? AimDown(handForward, new Vector3(-arm.side, 0f, 0f));
+    }
+
+    private Vector3 SwingElbowClearOfMagazine(Vector3 shoulderLocal, Vector3 elbowLocal, Vector3 wristLocal)
+    {
+        float wanted = 0f;
+        Transform weapon = heldWeapon != null ? heldWeapon.transform : null;
+        Vector3 swung = elbowLocal;
+        if (weapon != null && magazineBoxValid && !HoldsMelee)
+        {
+            Vector3 s = weapon.InverseTransformPoint(transform.TransformPoint(shoulderLocal));
+            Vector3 e = weapon.InverseTransformPoint(transform.TransformPoint(elbowLocal));
+            Vector3 w = weapon.InverseTransformPoint(transform.TransformPoint(wristLocal));
+            SupportArmClearance.SwingElbowClear(magazineBox, s, e, w, out wanted);
+        }
+
+        float speed = Application.isPlaying ? 1440f * Time.deltaTime : 360f;
+        supportElbowSwing = Mathf.MoveTowards(supportElbowSwing, wanted, speed);
+        if (Mathf.Abs(supportElbowSwing) > 0.01f)
+        {
+            Vector3 axis = wristLocal - shoulderLocal;
+            if (axis.sqrMagnitude > 1e-8f)
+                swung = shoulderLocal + Quaternion.AngleAxis(supportElbowSwing, axis.normalized) * (elbowLocal - shoulderLocal);
+        }
+
+        return swung;
     }
 
     private Transform ResolveWeaponHolder()
