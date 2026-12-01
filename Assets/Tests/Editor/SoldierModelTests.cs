@@ -65,7 +65,7 @@ public class SoldierModelTests
 
         Assert.That(body.UsesImportedModel, Is.True, "import fell back: " + body.ImportFallbackReason);
         Assert.That(body.SoldierRenderers.Count, Is.EqualTo(4));
-        Assert.That(body.BodyRoot.GetComponentsInChildren<MeshRenderer>().Length, Is.Zero, "no procedural parts when the model is used");
+        Assert.That(body.BodyRoot.GetComponentsInChildren<MeshRenderer>().Length, Is.EqualTo(CuffCount(body)), "no procedural parts when the model is used (only the glove cuffs)");
 
         foreach (HumanoidBone bone in HumanoidParts.AllBones)
         {
@@ -274,7 +274,7 @@ public class SoldierModelTests
         body.Build();
         body.Build();
 
-        Assert.That(player.GetComponentsInChildren<SkinnedMeshRenderer>().Length, Is.EqualTo(body.UsesImportedModel ? 4 : 0));
+        Assert.That(player.GetComponentsInChildren<SkinnedMeshRenderer>().Length, Is.EqualTo(body.UsesImportedModel ? 4 + GloveCount(body) : 0));
         int extraColliders = 0;
         foreach (Collider collider in player.GetComponentsInChildren<Collider>())
         {
@@ -451,5 +451,15 @@ public class SoldierModelTests
         for (int i = 0; i < vertices.Length; i++)
             best = Mathf.Min(best, Vector3.Distance(toWorld.MultiplyPoint3x4(vertices[i]), point));
         Assert.That(best, Is.LessThan(radius), label + " has no skin around its joint");
+    }
+
+    private static int GloveCount(HumanoidBody body)
+    {
+        return (body.LeftGlove != null ? 1 : 0) + (body.RightGlove != null ? 1 : 0);
+    }
+
+    private static int CuffCount(HumanoidBody body)
+    {
+        return (body.LeftGlove?.Cuff != null ? 1 : 0) + (body.RightGlove?.Cuff != null ? 1 : 0);
     }
 }

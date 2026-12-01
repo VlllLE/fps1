@@ -374,6 +374,14 @@ public class HandFingerCurlBodyTests
         return body;
     }
 
+    private static float HandCurlWeight(HumanoidBody body, bool right)
+    {
+        GloveHandRig glove = right ? body.RightGlove : body.LeftGlove;
+        if (glove != null)
+            return glove.Curl * 100f;
+        return Weight(body, right ? HandFingerCurl.RightShape : HandFingerCurl.LeftShape);
+    }
+
     private static float Weight(HumanoidBody body, string shape)
     {
         float result = 0f;
@@ -414,7 +422,7 @@ public class HandFingerCurlBodyTests
         var relaxed = new HumanoidAnimationInput { armPose = HumanoidArmPose.Relaxed };
         for (int i = 0; i < 120; i++)
             body.Step(0.016f, relaxed);
-        float relaxedRight = Weight(body, HandFingerCurl.RightShape);
+        float relaxedRight = HandCurlWeight(body, true);
         Assert.That(relaxedRight, Is.InRange(15f, 45f), look + ": loose hand");
 
         var knife = new HumanoidAnimationInput
@@ -424,8 +432,8 @@ public class HandFingerCurlBodyTests
         };
         for (int i = 0; i < 120; i++)
             body.Step(0.016f, knife);
-        Assert.That(Weight(body, HandFingerCurl.RightShape), Is.GreaterThan(90f), look + ": closed fist on the knife");
-        Assert.That(Weight(body, HandFingerCurl.LeftShape), Is.LessThan(50f), look + ": free hand stays open");
+        Assert.That(HandCurlWeight(body, true), Is.GreaterThan(90f), look + ": closed fist on the knife");
+        Assert.That(HandCurlWeight(body, false), Is.LessThan(50f), look + ": free hand stays open");
 
         var rifle = new HumanoidAnimationInput
         {
@@ -434,8 +442,8 @@ public class HandFingerCurlBodyTests
         };
         for (int i = 0; i < 120; i++)
             body.Step(0.016f, rifle);
-        Assert.That(Weight(body, HandFingerCurl.RightShape), Is.GreaterThan(80f), look + ": wrapped round the grip");
-        Assert.That(Weight(body, HandFingerCurl.LeftShape), Is.InRange(55f, 80f), look + ": cupped under the handguard");
+        Assert.That(HandCurlWeight(body, true), Is.GreaterThan(80f), look + ": wrapped round the grip");
+        Assert.That(HandCurlWeight(body, false), Is.InRange(55f, 80f), look + ": cupped under the handguard");
     }
 
     [TestCase("Soldier")]

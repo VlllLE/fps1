@@ -11,6 +11,8 @@ public static class HandFingerCurl
 {
     public const string LeftShape = "FingerCurlL";
     public const string RightShape = "FingerCurlR";
+    public const string LeftHideShape = "HandHideL";
+    public const string RightHideShape = "HandHideR";
 
     /// <summary>Knuckle, middle and tip joint positions as a fraction of the hand length below the wrist.</summary>
     public static readonly float[] JointFractions = { 0.50f, 0.70f, 0.86f };
@@ -210,6 +212,60 @@ public static class HandFingerCurl
             mesh.AddBlendShapeFrame(shape, FrameFractions[f] * 100f, scaled, dn, tangents);
         }
 
+        return mesh.GetBlendShapeIndex(shape);
+    }
+
+    /// <summary>
+    /// A vertex skinned only to the hand and forearm bones lands on the wrist wherever the elbow is bent when it is collapsed to the wrist's rest
+    /// position; a vertex that also follows another bone would be dragged away from it.
+    /// </summary>
+    private static bool OnlyHandOrForearm(BoneWeight w, int hand, int forearm)
+    {
+        return Allowed(w.boneIndex0, w.weight0, hand, forearm)
+            && Allowed(w.boneIndex1, w.weight1, hand, forearm)
+            && Allowed(w.boneIndex2, w.weight2, hand, forearm)
+            && Allowed(w.boneIndex3, w.weight3, hand, forearm);
+    }
+
+    private static bool Allowed(int bone, float weight, int hand, int forearm)
+    {
+        return weight <= 1e-4f || bone == hand || bone == forearm;
+    }
+
+    /// <summary>
+    /// Adds a one-frame blend shape that collapses every vertex of the imported hand to the hand bone's origin, so a replacement hand can take
+    /// its place (full weight hides the hand). Returns the shape index or -1 when the mesh has no vertices of that hand.
+    /// </summary>
+    public static int AddHideShape(Mesh mesh, int handBoneSkinIndex, int forearmBoneSkinIndex, Vector3 handRest, bool right)
+    {
+        if (mesh == null)
+            return -1;
+
+        Vector3[] vertices = mesh.vertices;
+        BoneWeight[] weights = mesh.boneWeights;
+        if (weights.Length != vertices.Length)
+            return -1;
+
+        var dv = new Vector3[vertices.Length];
+        bool any = false;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            BoneWeight w = weights[i];
+            float handWeight = (w.boneIndex0 == handBoneSkinIndex ? w.weight0 : 0f) + (w.boneIndex1 == handBoneSkinIndex ? w.weight1 : 0f)
+                + (w.boneIndex2 == handBoneSkinIndex ? w.weight2 : 0f) + (w.boneIndex3 == handBoneSkinIndex ? w.weight3 : 0f);
+            if (handWeight < 0.5f - 1e-3f)
+                continue;
+            if (!OnlyHandOrForearm(w, handBoneSkinIndex, forearmBoneSkinIndex))
+                continue;
+            dv[i] = handRest - vertices[i];
+            any = true;
+        }
+
+        if (!any)
+            return -1;
+
+        string shape = right ? RightHideShape : LeftHideShape;
+        mesh.AddBlendShapeFrame(shape, 100f, dv, new Vector3[vertices.Length], new Vector3[vertices.Length]);
         return mesh.GetBlendShapeIndex(shape);
     }
 }

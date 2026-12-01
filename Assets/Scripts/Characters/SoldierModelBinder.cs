@@ -30,6 +30,47 @@ public sealed class SoldierBuildResult
         public SkinnedMeshRenderer renderer;
         public int leftShape;
         public int rightShape;
+        public int leftHide;
+        public int rightHide;
+    }
+
+    /// <summary>True when the imported mesh of <paramref name="right"/> hand can be hidden (so a replacement hand can be shown instead).</summary>
+    public bool CanHideImportedHand(bool right)
+    {
+        for (int i = 0; i < fingerCurl.Count; i++)
+        {
+            if ((right ? fingerCurl[i].rightHide : fingerCurl[i].leftHide) >= 0 && fingerCurl[i].renderer != null)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Shows or collapses the imported mesh of one hand.</summary>
+    public void SetImportedHandHidden(bool right, bool hidden)
+    {
+        for (int i = 0; i < fingerCurl.Count; i++)
+        {
+            FingerCurlTarget target = fingerCurl[i];
+            int shape = right ? target.rightHide : target.leftHide;
+            if (target.renderer == null || shape < 0)
+                continue;
+            target.renderer.SetBlendShapeWeight(shape, hidden ? 100f : 0f);
+            int curlShape = right ? target.rightShape : target.leftShape;
+            if (hidden && curlShape >= 0)
+                target.renderer.SetBlendShapeWeight(curlShape, 0f);
+        }
+    }
+
+    // The curl shape would displace the collapsed vertices again and stretch them away from the wrist.
+    private static bool LeftHidden(FingerCurlTarget target)
+    {
+        return target.leftHide >= 0 && target.renderer.GetBlendShapeWeight(target.leftHide) > 50f;
+    }
+
+    private static bool RightHidden(FingerCurlTarget target)
+    {
+        return target.rightHide >= 0 && target.renderer.GetBlendShapeWeight(target.rightHide) > 50f;
     }
 
     /// <summary>Sets how far each hand is closed (0 = open, 1 = full fist).</summary>
@@ -41,9 +82,9 @@ public sealed class SoldierBuildResult
             if (target.renderer == null)
                 continue;
             if (target.leftShape >= 0)
-                target.renderer.SetBlendShapeWeight(target.leftShape, Mathf.Clamp01(left) * 100f);
+                target.renderer.SetBlendShapeWeight(target.leftShape, LeftHidden(target) ? 0f : Mathf.Clamp01(left) * 100f);
             if (target.rightShape >= 0)
-                target.renderer.SetBlendShapeWeight(target.rightShape, Mathf.Clamp01(right) * 100f);
+                target.renderer.SetBlendShapeWeight(target.rightShape, RightHidden(target) ? 0f : Mathf.Clamp01(right) * 100f);
         }
     }
 
@@ -266,10 +307,16 @@ public static class SoldierModelBinder
                 build.triangleCount += CountTriangles(rest);
                 int leftShape = -1;
                 int rightShape = -1;
+                int leftHide = -1;
+                int rightHide = -1;
                 if (!isArms)
                 {
                     leftShape = HandFingerCurl.AddBlendShape(mesh, skeletonIndex[(int)HumanoidBone.HandL], RestWorldPosition(HumanoidBone.HandL) * scale, scale, handL, false);
                     rightShape = HandFingerCurl.AddBlendShape(mesh, skeletonIndex[(int)HumanoidBone.HandR], RestWorldPosition(HumanoidBone.HandR) * scale, scale, handR, true);
+                    if (leftShape >= 0)
+                        leftHide = HandFingerCurl.AddHideShape(mesh, skeletonIndex[(int)HumanoidBone.HandL], skeletonIndex[(int)HumanoidBone.ForearmL], RestWorldPosition(HumanoidBone.HandL) * scale, false);
+                    if (rightShape >= 0)
+                        rightHide = HandFingerCurl.AddHideShape(mesh, skeletonIndex[(int)HumanoidBone.HandR], skeletonIndex[(int)HumanoidBone.ForearmR], RestWorldPosition(HumanoidBone.HandR) * scale, true);
                 }
 
                 Transform parent = isArms ? root : ResolveParent(rest.name, bones, root);
@@ -307,7 +354,7 @@ public static class SoldierModelBinder
                 smr.localBounds = new Bounds(meshBounds.center - rootRest, meshBounds.size + Vector3.one * (BoundsMargin * 2f * scale));
                 build.renderers.Add(smr);
                 if (leftShape >= 0 || rightShape >= 0)
-                    build.fingerCurl.Add(new SoldierBuildResult.FingerCurlTarget { renderer = smr, leftShape = leftShape, rightShape = rightShape });
+                    build.fingerCurl.Add(new SoldierBuildResult.FingerCurlTarget { renderer = smr, leftShape = leftShape, rightShape = rightShape, leftHide = leftHide, rightHide = rightHide });
 
                 if (!hasBounds)
                 {
@@ -570,7 +617,7 @@ public static class SoldierModelBinder
         for (int v = 0; v < count; v++)
         {
             vertices[v] = rest.positions[v] * scale;
-            BoneWeight w = rest.weights[v];
+            BoneWeight w = AbsorbWristTwist(rest.weights[v]);
             weights[v] = new BoneWeight
             {
                 boneIndex0 = Remap(skeletonIndex, w.boneIndex0, w.weight0), weight0 = w.weight0,
@@ -596,6 +643,64 @@ public static class SoldierModelBinder
         mesh.bindposes = bindPoses;
         mesh.RecalculateBounds();
         return mesh;
+    }
+
+    /// <summary>
+    /// Sleeve and wrist vertices that are only partly skinned to a hand twist into a pale wrapper when the hand turns against the forearm (a held
+    /// knife turns it about 90 degrees). Vertices that follow the forearm more than the hand are skinned fully to the forearm instead.
+    /// </summary>
+    private static BoneWeight AbsorbWristTwist(BoneWeight w)
+    {
+        AbsorbWristTwist(ref w, HumanoidBone.HandL, HumanoidBone.ForearmL);
+        AbsorbWristTwist(ref w, HumanoidBone.HandR, HumanoidBone.ForearmR);
+        return w;
+    }
+
+    private static void AbsorbWristTwist(ref BoneWeight w, HumanoidBone hand, HumanoidBone forearm)
+    {
+        int[] bones = { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+        float[] weights = { w.weight0, w.weight1, w.weight2, w.weight3 };
+        float handWeight = 0f;
+        for (int i = 0; i < 4; i++)
+        {
+            if (weights[i] > 0f && bones[i] == (int)hand)
+                handWeight += weights[i];
+        }
+
+        if (handWeight <= 0f || handWeight >= 0.5f)
+            return;
+        float forearmWeight = 0f;
+        bool placed = false;
+        for (int i = 0; i < 4; i++)
+        {
+            if (weights[i] <= 0f || (bones[i] != (int)hand && bones[i] != (int)forearm))
+                continue;
+            forearmWeight += weights[i];
+            if (placed)
+            {
+                weights[i] = 0f;
+                bones[i] = 0;
+            }
+            else
+            {
+                bones[i] = (int)forearm;
+                placed = true;
+            }
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (bones[i] == (int)forearm && weights[i] > 0f)
+            {
+                weights[i] = forearmWeight;
+                break;
+            }
+        }
+
+        w.boneIndex0 = bones[0]; w.weight0 = weights[0];
+        w.boneIndex1 = bones[1]; w.weight1 = weights[1];
+        w.boneIndex2 = bones[2]; w.weight2 = weights[2];
+        w.boneIndex3 = bones[3]; w.weight3 = weights[3];
     }
 
     private static int Remap(int[] skeletonIndex, int boneId, float weight)

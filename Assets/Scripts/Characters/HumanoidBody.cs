@@ -102,6 +102,8 @@ public sealed class HumanoidBody : MonoBehaviour
     private Transform bodyRoot;
     private Material[] materials;
     private SoldierBuildResult soldierBuild;
+    private GloveHandRig gloveLeft;
+    private GloveHandRig gloveRight;
     private string importFallbackReason;
     private string lookFallbackReason;
     private HumanoidAnimator animator;
@@ -149,6 +151,10 @@ public sealed class HumanoidBody : MonoBehaviour
     public Transform BodyRoot => bodyRoot;
     public HumanoidAnimator Animator => animator;
     public float BuiltScale => builtScale;
+
+    /// <summary>The gloved hand drawn in place of the imported hand mesh (null on the procedural body, or when the imported hand could not be hidden).</summary>
+    public GloveHandRig RightGlove => gloveRight;
+    public GloveHandRig LeftGlove => gloveLeft;
     public bool IsBuilt => bodyRoot != null;
     public IReadOnlyList<GameObject> Hitboxes => hitboxes;
     public Material[] Materials => materials;
@@ -543,7 +549,9 @@ public sealed class HumanoidBody : MonoBehaviour
 
         ApplyPose();
 
-        if (!TryAttachImportedModel())
+        if (TryAttachImportedModel())
+            AttachGloveHands();
+        else
             AttachProceduralParts();
 
         if (createHitboxes)
@@ -589,6 +597,10 @@ public sealed class HumanoidBody : MonoBehaviour
         for (int i = 0; i < bones.Length; i++)
             bones[i] = null;
 
+        gloveLeft?.Destroy();
+        gloveRight?.Destroy();
+        gloveLeft = null;
+        gloveRight = null;
         if (soldierBuild != null)
         {
             soldierBuild.Destroy();
@@ -745,6 +757,41 @@ public sealed class HumanoidBody : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Replaces the blocky imported hands (rigid fingers with bare undersides) by smooth gloved hands: the imported hand meshes are collapsed
+    /// and a <see cref="GloveHandRig"/> on each hand bone draws one palm with fingers and a thumb that wrap whatever is held.
+    /// A hand whose imported mesh cannot be hidden keeps the imported one.
+    /// </summary>
+    private void AttachGloveHands()
+    {
+        gloveLeft = null;
+        gloveRight = null;
+        if (soldierBuild == null)
+            return;
+
+        Color color = GloveHandRig.GloveColor(soldierBuild.lookId);
+        Material material = GloveHandRig.CreateMaterial(color);
+        ownedObjects.Add(material);
+        gloveLeft = AttachGlove(false, material);
+        gloveRight = AttachGlove(true, material);
+        float curlLeft = animator != null ? animator.GetFingerCurl(false) : HumanoidAnimator.RelaxedFingerCurl;
+        float curlRight = animator != null ? animator.GetFingerCurl(true) : HumanoidAnimator.RelaxedFingerCurl;
+        gloveLeft?.SetCurl(curlLeft);
+        gloveRight?.SetCurl(curlRight);
+    }
+
+    private GloveHandRig AttachGlove(bool right, Material material)
+    {
+        if (!soldierBuild.CanHideImportedHand(right))
+            return null;
+        Transform hand = bones[(int)(right ? HumanoidBone.HandR : HumanoidBone.HandL)];
+        GloveHandRig glove = GloveHandRig.Create(hand, right, builtScale, material, gameObject.layer);
+        if (glove == null)
+            return null;
+        soldierBuild.SetImportedHandHidden(right, true);
+        return glove;
+    }
+
     private void AttachProceduralParts()
     {
         materials = HumanoidMaterials.Create(palette);
@@ -794,8 +841,12 @@ public sealed class HumanoidBody : MonoBehaviour
         if (hips != null)
             hips.localPosition = animator.GetLocalPosition(HumanoidBone.Hips) * builtScale;
 
+        float curlLeft = animator.GetFingerCurl(false);
+        float curlRight = animator.GetFingerCurl(true);
         if (soldierBuild != null)
-            soldierBuild.SetFingerCurl(animator.GetFingerCurl(false), animator.GetFingerCurl(true));
+            soldierBuild.SetFingerCurl(curlLeft, curlRight);
+        gloveLeft?.SetCurl(curlLeft);
+        gloveRight?.SetCurl(curlRight);
     }
 
     private HumanoidAnimationInput GatherInput(float dt)
