@@ -32,6 +32,9 @@ namespace FpsTactical
         private Color bannerColor = Color.white;
         private CombatTeam lastPlayerSide = CombatTeam.None;
 
+        private float acedStart = -100f;
+        private AudioSource acedSource;
+
         private bool classSelectOpen;
         private bool pageShown;
         private ILoadoutMenuPage shownPage;
@@ -50,6 +53,12 @@ namespace FpsTactical
         public bool IsClassSelectOpen => classSelectOpen && match != null && match.Model != null
             && match.Model.Phase == TacticalPhase.ClassSelect;
 
+        /// <summary>How many ACED popups this HUD has shown.</summary>
+        public int AcedCount { get; private set; }
+
+        /// <summary>True while the ACED popup is on screen (a couple of seconds, hidden once the next round's class select opens).</summary>
+        public bool AcedActive => AcedCount > 0 && Time.unscaledTime - acedStart < TacticalHudText.AcedSeconds && !IsClassSelectOpen;
+
         public bool BannerActive => !string.IsNullOrEmpty(BannerTitle) && Time.unscaledTime - bannerStart < bannerLength;
 
         public bool ScoreboardVisible => match != null && match.Model != null
@@ -60,6 +69,7 @@ namespace FpsTactical
             match = owner;
             match.PhaseEntered += OnPhaseEntered;
             match.Model.RoundEnded += OnRoundEnded;
+            match.AceAchieved += OnAce;
         }
 
         private void OnDestroy()
@@ -67,6 +77,7 @@ namespace FpsTactical
             if (match != null)
             {
                 match.PhaseEntered -= OnPhaseEntered;
+                match.AceAchieved -= OnAce;
                 if (match.Model != null)
                     match.Model.RoundEnded -= OnRoundEnded;
             }
@@ -121,6 +132,20 @@ namespace FpsTactical
             bool won = result.WinnerSquad == TacticalMatch.PlayerSquad;
             ShowBanner(TacticalHudText.RoundTitle(won), TacticalMatchModel.Describe(result.Reason), won ? Good : Bad,
                 Mathf.Max(2f, match.Rules.roundEndSeconds));
+        }
+
+        private void OnAce()
+        {
+            acedStart = Time.unscaledTime;
+            AcedCount++;
+            if (acedSource == null)
+            {
+                acedSource = gameObject.AddComponent<AudioSource>();
+                acedSource.spatialBlend = 0f;
+                acedSource.playOnAwake = false;
+            }
+
+            TacticalAcedSting.Play(acedSource);
         }
 
         private void ShowBanner(string title, string subtitle, Color color, float seconds)
@@ -280,6 +305,7 @@ namespace FpsTactical
                         DrawBanner();
                     else
                         DrawStartChip();
+                    DrawAced();
                     if (ScoreboardVisible)
                         DrawScoreboard();
                 }
@@ -516,6 +542,32 @@ namespace FpsTactical
             Label(new Rect(0f, y, vw, 52f), BannerTitle, 44, TextAnchor.MiddleCenter, color);
             if (!string.IsNullOrEmpty(BannerSubtitle))
                 Label(new Rect(8f, y + 52f, vw - 16f, 26f), BannerSubtitle, 15, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, alpha));
+        }
+
+        private void DrawAced()
+        {
+            if (!AcedActive)
+                return;
+
+            float age = Time.unscaledTime - acedStart;
+            float length = TacticalHudText.AcedSeconds;
+            float alpha = Mathf.Clamp01(Mathf.Min(age / 0.1f, (length - age) / 0.5f));
+            float pop = 1f + 0.45f * Mathf.Clamp01(1f - age / 0.28f);
+            float y = vh * 0.36f;
+            float centre = y + 48f;
+
+            Fill(new Rect(0f, y - 8f, vw, 118f), new Color(0f, 0f, 0f, 0.45f * alpha));
+            Fill(new Rect(0f, y - 8f, vw, 3f), new Color(Gold.r, Gold.g, Gold.b, alpha));
+            Fill(new Rect(0f, y + 107f, vw, 3f), new Color(Gold.r, Gold.g, Gold.b, alpha));
+
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = previous * Matrix4x4.TRS(new Vector3(vw * 0.5f, centre, 0f), Quaternion.identity, new Vector3(pop, pop, 1f))
+                * Matrix4x4.TRS(new Vector3(-vw * 0.5f, -centre, 0f), Quaternion.identity, Vector3.one);
+            Label(new Rect(0f, y, vw, 96f), TacticalHudText.AcedTitle, 84, TextAnchor.MiddleCenter, new Color(Gold.r, Gold.g, Gold.b, alpha));
+            GUI.matrix = previous;
+
+            int enemies = Mathf.Max(1, match.Ace.EnemyCount);
+            Label(new Rect(8f, y + 82f, vw - 16f, 24f), TacticalHudText.AcedSubtitle(enemies), 15, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, alpha));
         }
 
         private void DrawSpectatorBar()

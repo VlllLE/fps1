@@ -90,6 +90,12 @@ namespace FpsTactical
         /// <summary>Kills, deaths and the kill feed of the running match.</summary>
         public TacticalStats Stats { get; } = new TacticalStats();
 
+        /// <summary>The local player's kills of the opposing squad this round, for the ACED popup.</summary>
+        public TacticalAceTracker Ace { get; } = new TacticalAceTracker();
+
+        /// <summary>Raised the moment the player's kill completes an ace (every enemy of the round killed by the player).</summary>
+        public event Action AceAchieved;
+
         public TacticalHud Hud => hud;
         public TacticalSpectator Spectator => spectator;
 
@@ -473,6 +479,7 @@ namespace FpsTactical
             DestroyBombProp();
             carrierBot = null;
             playerCarries = false;
+            Ace.BeginRound(EnemyCountOfPlayer());
 
             CombatTeam[] sides = { Model.SideOf(0), Model.SideOf(1) };
             var attackerPool = new List<Transform>(attackerSpawns);
@@ -928,6 +935,28 @@ namespace FpsTactical
             if (bot.HasLastAttacker)
                 killer = ResolveKiller(bot.LastAttackerId);
             Stats.RecordDeath(victim, killer, bot.LastHitWasHeadshot, Time.unscaledTime);
+            RecordAceKill(victim, killer);
+        }
+
+        private int EnemyCountOfPlayer()
+        {
+            int count = 0;
+            for (int i = 0; i < Stats.Participants.Count; i++)
+            {
+                if (Stats.Participants[i].Squad != PlayerSquad)
+                    count++;
+            }
+
+            return count;
+        }
+
+        private void RecordAceKill(TacticalParticipant victim, TacticalParticipant killer)
+        {
+            if (killer == null || Model == null || Model.Phase == TacticalPhase.ClassSelect || Model.Phase == TacticalPhase.Inactive)
+                return;
+
+            if (Ace.RecordKill(killer.IsPlayer, killer.Squad != victim.Squad, victim))
+                AceAchieved?.Invoke();
         }
 
         private void OnPlayerDied()
