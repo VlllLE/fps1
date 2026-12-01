@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -46,40 +47,62 @@ public class MagazineAmmoAttachmentTests
     // ------------------------------------------------------------ slots
 
     [Test]
-    public void Mags_ShareTheMagazineSlot_AmmoHasItsOwn()
+    public void MagsAndAmmo_ShareOneSlot_AndOneMenuRow()
     {
-        foreach (WeaponAttachment mag in Mags)
-            Assert.AreEqual(AttachmentSlot.Magazine, WeaponAttachments.SlotOf(mag), mag.ToString());
+        foreach (WeaponAttachment kind in Mags.Concat(new[] { WeaponAttachment.ArmorPiercing }))
+            Assert.AreEqual(AttachmentSlot.Magazine, WeaponAttachments.SlotOf(kind), kind.ToString());
 
-        Assert.AreEqual(AttachmentSlot.Ammo, WeaponAttachments.SlotOf(WeaponAttachment.ArmorPiercing));
-        Assert.AreEqual(3, WeaponAttachments.KindsIn(AttachmentSlot.Magazine).Count);
-        Assert.AreEqual(1, WeaponAttachments.KindsIn(AttachmentSlot.Ammo).Count);
-        Assert.That(WeaponAttachments.Slots, Does.Contain(AttachmentSlot.Ammo));
-        Assert.AreEqual("Ammo", WeaponAttachments.SlotName(AttachmentSlot.Ammo));
+        List<WeaponAttachment> kinds = WeaponAttachments.KindsIn(AttachmentSlot.Magazine);
+        Assert.AreEqual(4, kinds.Count);
+        Assert.AreEqual(WeaponAttachment.ArmorPiercing, kinds[3], "AP is last, so it loses a conflict with a magazine");
+
+        AttachmentRow row = WeaponAttachments.Rows.First(r => r.Slots.Contains(AttachmentSlot.Magazine));
+        Assert.AreEqual(1, row.Slots.Length, "the magazine slot has a line of its own");
+        Assert.AreEqual(4, WeaponAttachments.KindsInRow(row).Count);
+        Assert.AreEqual(0, WeaponAttachments.Slots.Count(s => s.ToString() == "Ammo"), "there is no separate ammo slot any more");
     }
 
     [Test]
-    public void Toggle_FittingAMag_DisplacesTheOtherMag_ButKeepsAmmoAndMuzzle()
+    public void Toggle_FittingOneOfTheFour_DisplacesTheOthers_ButKeepsOtherSlots()
     {
-        WeaponAttachment fit = WeaponAttachment.ExtendedMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor;
+        WeaponAttachment fit = WeaponAttachment.ExtendedMag | WeaponAttachment.Suppressor | WeaponAttachment.RedDot;
+        fit = WeaponAttachments.Toggle(fit, WeaponAttachment.ArmorPiercing);
+        Assert.AreEqual(WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor | WeaponAttachment.RedDot, fit, "AP displaces the extended mag");
+
         fit = WeaponAttachments.Toggle(fit, WeaponAttachment.DrumMag);
-        Assert.AreEqual(WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor, fit);
+        Assert.AreEqual(WeaponAttachment.DrumMag | WeaponAttachment.Suppressor | WeaponAttachment.RedDot, fit, "a mag displaces AP");
 
         fit = WeaponAttachments.Toggle(fit, WeaponAttachment.FastMag);
-        Assert.AreEqual(WeaponAttachment.FastMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor, fit);
+        Assert.AreEqual(WeaponAttachment.FastMag | WeaponAttachment.Suppressor | WeaponAttachment.RedDot, fit);
 
         fit = WeaponAttachments.Toggle(fit, WeaponAttachment.FastMag);
-        Assert.AreEqual(WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor, fit, "toggling the fitted mag takes it off");
+        Assert.AreEqual(WeaponAttachment.Suppressor | WeaponAttachment.RedDot, fit, "toggling the fitted one takes it off");
+
+        foreach (WeaponAttachment a in Mags.Concat(new[] { WeaponAttachment.ArmorPiercing }))
+        {
+            foreach (WeaponAttachment b in Mags.Concat(new[] { WeaponAttachment.ArmorPiercing }))
+            {
+                if (a == b)
+                    continue;
+                WeaponAttachment result = WeaponAttachments.Toggle(WeaponAttachments.Toggle(WeaponAttachment.None, a), b);
+                Assert.AreEqual(b, result, a + " then " + b);
+            }
+        }
     }
 
     [Test]
-    public void Sanitize_KeepsOneMag_NeverTwo()
+    public void Sanitize_KeepsOneOfMagsAndAmmo_PreferringAMagazineOverAP()
     {
         WeaponConfig rifle = NewConfig(WeaponType.AssaultRifle);
         WeaponAttachment all = WeaponAttachment.ExtendedMag | WeaponAttachment.FastMag | WeaponAttachment.DrumMag;
-        WeaponAttachment result = WeaponAttachments.Sanitize(rifle, all | WeaponAttachment.ArmorPiercing);
-        Assert.AreEqual(WeaponAttachment.ExtendedMag | WeaponAttachment.ArmorPiercing, result, "the first mag in menu order wins");
+        Assert.AreEqual(WeaponAttachment.ExtendedMag, WeaponAttachments.Sanitize(rifle, all | WeaponAttachment.ArmorPiercing), "the first mag in menu order wins");
         Assert.AreEqual(WeaponAttachment.FastMag, WeaponAttachments.Sanitize(rifle, WeaponAttachment.DrumMag | WeaponAttachment.FastMag), "menu order decides");
+        Assert.AreEqual(WeaponAttachment.FastMag, WeaponAttachments.Sanitize(rifle, WeaponAttachment.FastMag | WeaponAttachment.ArmorPiercing), "fast mag + AP keeps the mag");
+        Assert.AreEqual(WeaponAttachment.DrumMag, WeaponAttachments.Sanitize(rifle, WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing), "drum + AP keeps the drum");
+        Assert.AreEqual(WeaponAttachment.ExtendedMag, WeaponAttachments.Sanitize(rifle, WeaponAttachment.ExtendedMag | WeaponAttachment.ArmorPiercing));
+        Assert.AreEqual(WeaponAttachment.ArmorPiercing, WeaponAttachments.Sanitize(rifle, WeaponAttachment.ArmorPiercing), "AP alone stays");
+        Assert.AreEqual(WeaponAttachment.FastMag | WeaponAttachment.Suppressor | WeaponAttachment.RedDot,
+            WeaponAttachments.Sanitize(rifle, WeaponAttachment.FastMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor | WeaponAttachment.RedDot));
     }
 
     // ------------------------------------------------------------ compatibility
@@ -196,15 +219,33 @@ public class MagazineAmmoAttachmentTests
     }
 
     [Test]
-    public void Combined_MagAndAmmo_StackTheirStats()
+    public void AmmoStillStacks_WithTheMuzzleDevice()
     {
         WeaponConfig rifle = NewConfig(WeaponType.AssaultRifle);
-        WeaponConfig fitted = WeaponAttachments.Apply(rifle, WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor);
+        WeaponConfig fitted = WeaponAttachments.Apply(rifle, WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor);
 
-        Assert.AreEqual(70, fitted.magazineSize);
         Assert.AreEqual(100f * WeaponAttachments.ArmorPiercingRange * WeaponAttachments.SuppressorRange, fitted.range, 0.001f);
         Assert.Greater(fitted.coverPierceDepth, 0f);
-        Assert.AreEqual(WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor, fitted.attachments);
+        Assert.AreEqual(WeaponAttachment.ArmorPiercing | WeaponAttachment.Suppressor, fitted.attachments);
+    }
+
+    [Test]
+    public void ApplyingAConflictingFit_ResolvesToTheMagazine_AndLeavesNoApStats()
+    {
+        WeaponConfig rifle = NewConfig(WeaponType.AssaultRifle);
+
+        WeaponConfig fastAp = WeaponAttachments.Apply(rifle, WeaponAttachment.FastMag | WeaponAttachment.ArmorPiercing);
+        Assert.AreEqual(WeaponAttachment.FastMag, fastAp.attachments);
+        Assert.AreSame(WeaponAttachments.Apply(rifle, WeaponAttachment.FastMag), fastAp, "the same fit shares one config");
+        Assert.AreEqual(0f, fastAp.coverPierceDepth);
+        Assert.AreEqual(rifle.range, fastAp.range);
+        Assert.AreEqual(2.2f * WeaponAttachments.FastMagReload, fastAp.reloadTime, 0.0001f);
+
+        WeaponConfig drumAp = WeaponAttachments.Apply(rifle, WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing);
+        Assert.AreEqual(WeaponAttachment.DrumMag, drumAp.attachments);
+        Assert.AreEqual(70, drumAp.magazineSize);
+        Assert.AreEqual(0f, drumAp.coverPierceDepth);
+        Assert.AreEqual(rifle.range, drumAp.range);
     }
 
     [Test]
@@ -292,11 +333,11 @@ public class MagazineAmmoAttachmentTests
     public void Selection_RoundTripsTheNewFlags_AcrossJson()
     {
         var selection = new LoadoutSelection { ClassId = "Assault", PrimaryId = "M4A1", SecondaryId = "UMP" };
-        selection.SetAttachments("M4A1", WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Compensator);
+        selection.SetAttachments("M4A1", WeaponAttachment.DrumMag | WeaponAttachment.Compensator);
         selection.SetAttachments("UMP", WeaponAttachment.FastMag);
 
         Assert.That(LoadoutSelection.TryFromJson(selection.ToJson(), out LoadoutSelection loaded), Is.True);
-        Assert.AreEqual(WeaponAttachment.DrumMag | WeaponAttachment.ArmorPiercing | WeaponAttachment.Compensator, loaded.GetAttachments("M4A1"));
+        Assert.AreEqual(WeaponAttachment.DrumMag | WeaponAttachment.Compensator, loaded.GetAttachments("M4A1"));
         Assert.AreEqual(WeaponAttachment.FastMag, loaded.GetAttachments("UMP"));
     }
 
@@ -313,7 +354,7 @@ public class MagazineAmmoAttachmentTests
     }
 
     [Test]
-    public void Normalize_ResolvesAConflictingSave_ToOneMag_AndDropsAmmoOnTheKnife()
+    public void Normalize_ResolvesAConflictingSave_ToOneOfTheFour_AndDropsAmmoOnTheKnife()
     {
         var riflePrefab = new GameObject("MagRiflePrefab");
         var knifePrefab = new GameObject("MagKnifePrefab");
@@ -338,7 +379,7 @@ public class MagazineAmmoAttachmentTests
         selection.SetAttachments(knifePrefab.name, WeaponAttachment.ArmorPiercing | WeaponAttachment.DrumMag);
         catalog.Normalize(selection);
 
-        Assert.AreEqual(WeaponAttachment.FastMag | WeaponAttachment.ArmorPiercing, selection.GetAttachments(riflePrefab.name));
+        Assert.AreEqual(WeaponAttachment.FastMag, selection.GetAttachments(riflePrefab.name), "the magazine beats AP in an old conflicting save");
         Assert.AreEqual(WeaponAttachment.None, selection.GetAttachments(knifePrefab.name));
     }
 }

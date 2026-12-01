@@ -61,7 +61,8 @@ public class WeaponAttachmentTests
         {
             WeaponAttachment.ExtendedMag, WeaponAttachment.RedDot, WeaponAttachment.Suppressor,
             WeaponAttachment.Compensator, WeaponAttachment.FlashHider, WeaponAttachment.MuzzleBrake,
-            WeaponAttachment.FastMag, WeaponAttachment.DrumMag, WeaponAttachment.ArmorPiercing
+            WeaponAttachment.FastMag, WeaponAttachment.DrumMag, WeaponAttachment.ArmorPiercing,
+            WeaponAttachment.VerticalGrip, WeaponAttachment.AngledGrip, WeaponAttachment.LongBarrel, WeaponAttachment.Stock
         }));
     }
 

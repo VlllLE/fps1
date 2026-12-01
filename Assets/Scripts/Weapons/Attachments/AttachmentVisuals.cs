@@ -20,11 +20,18 @@ public static class AttachmentVisuals
     public const string CompensatorName = "Attachment_Compensator";
     public const string FlashHiderName = "Attachment_FlashHider";
     public const string MuzzleBrakeName = "Attachment_MuzzleBrake";
+    public const string VerticalGripName = "Attachment_VerticalGrip";
+    public const string AngledGripName = "Attachment_AngledGrip";
+    public const string LongBarrelName = "Attachment_LongBarrel";
+    public const string StockName = "Attachment_Stock";
+    public const string MuzzleMountName = "MuzzleMount";
     public const string RedDotName = "Attachment_RedDot";
     public const string RedDotGlassName = "RedDotGlass";
     public const string RedDotEmitterName = "RedDotEmitter";
 
     private const WeaponAttachment MuzzleMask = WeaponAttachment.Suppressor | WeaponAttachment.Compensator | WeaponAttachment.FlashHider | WeaponAttachment.MuzzleBrake;
+    private const WeaponAttachment ContainerMask = MuzzleMask | WeaponAttachment.RedDot | WeaponAttachment.VerticalGrip | WeaponAttachment.AngledGrip
+        | WeaponAttachment.LongBarrel | WeaponAttachment.Stock;
 
     private static Material metal;
     private static Material rail;
@@ -86,7 +93,7 @@ public static class AttachmentVisuals
 
         WeaponType type = config != null ? config.weaponType : WeaponType.AssaultRifle;
         GameObject container = null;
-        if ((flags & (MuzzleMask | WeaponAttachment.RedDot)) != 0)
+        if ((flags & ContainerMask) != 0)
         {
             container = new GameObject(RootName);
             container.transform.SetParent(gunRoot, false);
@@ -94,14 +101,33 @@ public static class AttachmentVisuals
             container.transform.localRotation = Quaternion.LookRotation(forward, up);
             container.transform.localScale = Vector3.one;
 
+            Transform muzzleMount = container.transform;
+            if ((flags & WeaponAttachment.LongBarrel) != 0)
+            {
+                float extension = BuildLongBarrel(container.transform, type);
+                if ((flags & MuzzleMask) != 0)
+                {
+                    var mount = new GameObject(MuzzleMountName);
+                    mount.transform.SetParent(container.transform, false);
+                    mount.transform.localPosition = new Vector3(0f, 0f, extension);
+                    muzzleMount = mount.transform;
+                }
+            }
+
             if ((flags & WeaponAttachment.Suppressor) != 0)
-                BuildSuppressor(container.transform, type);
+                BuildSuppressor(muzzleMount, type);
             if ((flags & WeaponAttachment.Compensator) != 0)
-                BuildCompensator(container.transform, type);
+                BuildCompensator(muzzleMount, type);
             if ((flags & WeaponAttachment.FlashHider) != 0)
-                BuildFlashHider(container.transform, type);
+                BuildFlashHider(muzzleMount, type);
             if ((flags & WeaponAttachment.MuzzleBrake) != 0)
-                BuildMuzzleBrake(container.transform, type);
+                BuildMuzzleBrake(muzzleMount, type);
+            if ((flags & WeaponAttachment.VerticalGrip) != 0)
+                BuildVerticalGrip(container.transform, type, rearReach);
+            if ((flags & WeaponAttachment.AngledGrip) != 0)
+                BuildAngledGrip(container.transform, type, rearReach);
+            if ((flags & WeaponAttachment.Stock) != 0)
+                BuildStock(container.transform, type, rearReach);
             if ((flags & WeaponAttachment.RedDot) != 0)
                 BuildRedDot(container.transform, type, rearReach);
         }
@@ -254,6 +280,58 @@ public static class AttachmentVisuals
         AddCube(sight.transform, RedDotGlassName, new Vector3(0.022f, 0.026f, 0.002f), new Vector3(0f, 0.024f, 0.02f), Glass());
         GameObject emitter = AddCube(sight.transform, RedDotEmitterName, new Vector3(0.0045f, 0.0045f, 0.0045f), new Vector3(0f, 0.024f, 0.014f), Dot());
         emitter.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    private static Transform BuildGripMount(Transform container, string name, WeaponType type, float rearReach)
+    {
+        float fraction = type == WeaponType.SMG ? 0.3f : type == WeaponType.Sniper ? 0.3f : 0.27f;
+        var grip = new GameObject(name);
+        grip.transform.SetParent(container, false);
+        grip.transform.localPosition = new Vector3(0f, -0.019f, -rearReach * fraction);
+        AddCube(grip.transform, "Mount", new Vector3(0.032f, 0.012f, 0.05f), new Vector3(0f, -0.004f, 0f), Rail());
+        return grip.transform;
+    }
+
+    private static void BuildVerticalGrip(Transform container, WeaponType type, float rearReach)
+    {
+        Transform grip = BuildGripMount(container, VerticalGripName, type, rearReach);
+        AddPrimitive(PrimitiveType.Cylinder, grip, "Handle", new Vector3(0.034f, 0.047f, 0.034f), new Vector3(0f, -0.058f, 0f), Quaternion.identity, Metal());
+        AddPrimitive(PrimitiveType.Cylinder, grip, "Cap", new Vector3(0.04f, 0.004f, 0.04f), new Vector3(0f, -0.108f, 0f), Quaternion.identity, Rail());
+    }
+
+    private static void BuildAngledGrip(Transform container, WeaponType type, float rearReach)
+    {
+        Transform grip = BuildGripMount(container, AngledGripName, type, rearReach);
+        const float tilt = 35f;
+        float half = 0.0425f;
+        Vector3 center = new Vector3(0f, -0.004f - Mathf.Cos(tilt * Mathf.Deg2Rad) * half, Mathf.Sin(tilt * Mathf.Deg2Rad) * half);
+        AddPrimitive(PrimitiveType.Cube, grip, "Handle", new Vector3(0.028f, 0.085f, 0.034f), center, Quaternion.Euler(-tilt, 0f, 0f), Metal());
+        Vector3 end = new Vector3(0f, -0.004f - Mathf.Cos(tilt * Mathf.Deg2Rad) * half * 2f, Mathf.Sin(tilt * Mathf.Deg2Rad) * half * 2f);
+        AddPrimitive(PrimitiveType.Cube, grip, "Cap", new Vector3(0.032f, 0.006f, 0.038f), end, Quaternion.Euler(-tilt, 0f, 0f), Rail());
+    }
+
+    /// <summary>A barrel extension ahead of the muzzle; returns its length so the muzzle devices can ride on its end.</summary>
+    private static float BuildLongBarrel(Transform container, WeaponType type)
+    {
+        float length = type == WeaponType.Sniper ? 0.18f : type == WeaponType.SMG ? 0.11f : type == WeaponType.Shotgun ? 0.1f : 0.14f;
+        float radius = MuzzleRadius(type) * 0.75f;
+        var barrel = new GameObject(LongBarrelName);
+        barrel.transform.SetParent(container, false);
+        barrel.transform.localPosition = Vector3.zero;
+        AddCylinder(barrel.transform, "Tube", radius, length + 0.02f, new Vector3(0f, 0f, length * 0.5f - 0.01f), Metal());
+        AddCylinder(barrel.transform, "BaseCollar", radius * 1.7f, 0.034f, new Vector3(0f, 0f, 0.012f), Rail());
+        AddCylinder(barrel.transform, "MidRing", radius * 1.35f, 0.012f, new Vector3(0f, 0f, length * 0.55f), Rail());
+        return length;
+    }
+
+    private static void BuildStock(Transform container, WeaponType type, float rearReach)
+    {
+        var stock = new GameObject(StockName);
+        stock.transform.SetParent(container, false);
+        stock.transform.localPosition = new Vector3(0f, 0f, -rearReach);
+        float height = type == WeaponType.Sniper ? 0.12f : 0.1f;
+        AddCube(stock.transform, "ButtPad", new Vector3(0.04f, height, 0.014f), new Vector3(0f, 0.008f - height * 0.5f, -0.002f), Rail());
+        AddCube(stock.transform, "CheekRiser", new Vector3(0.03f, 0.014f, 0.09f), new Vector3(0f, 0.015f, 0.075f), Metal());
     }
 
     private static bool TryMagFrame(Transform gunRoot, out Transform magazine, out Bounds local, out int axis, out float sign)

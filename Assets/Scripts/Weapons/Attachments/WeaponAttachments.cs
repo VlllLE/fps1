@@ -19,7 +19,11 @@ public enum WeaponAttachment
     MuzzleBrake = 32,
     FastMag = 64,
     DrumMag = 128,
-    ArmorPiercing = 256
+    ArmorPiercing = 256,
+    VerticalGrip = 512,
+    AngledGrip = 1024,
+    LongBarrel = 2048,
+    Stock = 4096
 }
 
 /// <summary>The places on a gun that take one attachment each.</summary>
@@ -28,7 +32,22 @@ public enum AttachmentSlot
     Muzzle = 0,
     Magazine = 1,
     Optic = 2,
-    Ammo = 3
+    Grip = 3,
+    Barrel = 4,
+    Stock = 5
+}
+
+/// <summary>One line of the loadout menu: a label and the slots whose attachments it lists.</summary>
+public readonly struct AttachmentRow
+{
+    public readonly string Label;
+    public readonly AttachmentSlot[] Slots;
+
+    public AttachmentRow(string label, params AttachmentSlot[] slots)
+    {
+        Label = label;
+        Slots = slots;
+    }
 }
 
 /// <summary>How a weapon's Extended Mag grows its magazine (set per weapon in <see cref="WeaponConfig.extendedMagMode"/>).</summary>
@@ -71,6 +90,13 @@ public static class WeaponAttachments
     public const float ArmorPiercingDepth = 0.6f;
     public const float ArmorPiercingRetention = 0.7f;
 
+    public const float VerticalGripSpreadGrowth = 0.55f;
+    public const float AngledGripAdsSpeed = 0.85f;
+    public const float LongBarrelRange = 1.25f;
+    public const float LongBarrelAdsSpeed = 1.15f;
+    public const float StockSway = 0.6f;
+    public const float StockBob = 0.5f;
+
     private struct Info
     {
         public WeaponAttachment attachment;
@@ -89,7 +115,11 @@ public static class WeaponAttachments
         new Info { attachment = WeaponAttachment.Compensator, slot = AttachmentSlot.Muzzle, name = "Compensator", shortName = "Comp." },
         new Info { attachment = WeaponAttachment.FlashHider, slot = AttachmentSlot.Muzzle, name = "Flash Hider", shortName = "Flash Hider" },
         new Info { attachment = WeaponAttachment.MuzzleBrake, slot = AttachmentSlot.Muzzle, name = "Muzzle Brake", shortName = "Brake" },
-        new Info { attachment = WeaponAttachment.ArmorPiercing, slot = AttachmentSlot.Ammo, name = "Armour Piercing Rounds", shortName = "AP Rounds" }
+        new Info { attachment = WeaponAttachment.ArmorPiercing, slot = AttachmentSlot.Magazine, name = "Armour Piercing Rounds", shortName = "AP Rounds" },
+        new Info { attachment = WeaponAttachment.VerticalGrip, slot = AttachmentSlot.Grip, name = "Vertical Grip", shortName = "Vert. Grip" },
+        new Info { attachment = WeaponAttachment.AngledGrip, slot = AttachmentSlot.Grip, name = "Angled Grip", shortName = "Angled Grip" },
+        new Info { attachment = WeaponAttachment.LongBarrel, slot = AttachmentSlot.Barrel, name = "Long Barrel", shortName = "Long Barrel" },
+        new Info { attachment = WeaponAttachment.Stock, slot = AttachmentSlot.Stock, name = "Stock", shortName = "Stock" }
     };
 
     private static readonly WeaponAttachment[] All = BuildAll();
@@ -106,16 +136,39 @@ public static class WeaponAttachments
     public static IReadOnlyList<WeaponAttachment> Kinds => All;
 
     /// <summary>The slots in menu order.</summary>
-    public static IReadOnlyList<AttachmentSlot> Slots { get; } = new[] { AttachmentSlot.Muzzle, AttachmentSlot.Magazine, AttachmentSlot.Ammo, AttachmentSlot.Optic };
+    public static IReadOnlyList<AttachmentSlot> Slots { get; } = new[]
+    {
+        AttachmentSlot.Muzzle, AttachmentSlot.Magazine, AttachmentSlot.Grip, AttachmentSlot.Barrel, AttachmentSlot.Stock, AttachmentSlot.Optic
+    };
+
+    /// <summary>The menu lines: the magazine slot also holds the ammo type (one of the four at a time), and the grip, barrel and stock share one line.</summary>
+    public static IReadOnlyList<AttachmentRow> Rows { get; } = new[]
+    {
+        new AttachmentRow("Muzzle", AttachmentSlot.Muzzle),
+        new AttachmentRow("Mag/Ammo", AttachmentSlot.Magazine),
+        new AttachmentRow("Handling", AttachmentSlot.Grip, AttachmentSlot.Barrel, AttachmentSlot.Stock),
+        new AttachmentRow("Optic", AttachmentSlot.Optic)
+    };
+
+    /// <summary>Every attachment of the slots of <paramref name="row"/>, in menu order.</summary>
+    public static List<WeaponAttachment> KindsInRow(AttachmentRow row)
+    {
+        var list = new List<WeaponAttachment>(4);
+        for (int s = 0; s < row.Slots.Length; s++)
+            list.AddRange(KindsIn(row.Slots[s]));
+        return list;
+    }
 
     public static string SlotName(AttachmentSlot slot)
     {
         switch (slot)
         {
             case AttachmentSlot.Muzzle: return "Muzzle";
-            case AttachmentSlot.Magazine: return "Magazine";
+            case AttachmentSlot.Magazine: return "Magazine and ammo";
             case AttachmentSlot.Optic: return "Optic";
-            case AttachmentSlot.Ammo: return "Ammo";
+            case AttachmentSlot.Grip: return "Grip";
+            case AttachmentSlot.Barrel: return "Barrel";
+            case AttachmentSlot.Stock: return "Stock";
             default: return slot.ToString();
         }
     }
@@ -216,6 +269,14 @@ public static class WeaponAttachments
                 return "Capacity " + drumBase + " > " + DrumMagSize(drumSource) + " rounds, reload " + Percent(DrumMagReload) + " slower, weapon switch " + Percent(DrumMagSwitch) + " slower";
             case WeaponAttachment.ArmorPiercing:
                 return "Rounds pass through thin cover (up to " + ArmorPiercingDepth.ToString("0.#") + " m), keeping " + Mathf.RoundToInt(ArmorPiercingRetention * 100f) + "% damage. Range " + Percent(ArmorPiercingRange, true);
+            case WeaponAttachment.VerticalGrip:
+                return "Spread growth while firing " + Percent(VerticalGripSpreadGrowth, true) + ": the first shots of a burst stay tight";
+            case WeaponAttachment.AngledGrip:
+                return "Aims " + Mathf.RoundToInt((1f - AngledGripAdsSpeed) * 100f) + "% faster";
+            case WeaponAttachment.LongBarrel:
+                return "Range " + Percent(LongBarrelRange) + " (damage falls off " + Mathf.RoundToInt((LongBarrelRange - 1f) * 100f) + "% later), aims " + Mathf.RoundToInt((LongBarrelAdsSpeed - 1f) * 100f) + "% slower";
+            case WeaponAttachment.Stock:
+                return "Weapon sway " + Percent(StockSway, true) + ", walking bob " + Percent(StockBob, true);
             case WeaponAttachment.RedDot:
                 return "Red dot reticle when aiming. Aims " + Mathf.RoundToInt((1f - RedDotAdsSpeed) * 100f) + "% faster, aimed spread "
                     + Mathf.RoundToInt((1f - RedDotAdsSpread) * 100f) + "% tighter";
@@ -302,6 +363,12 @@ public static class WeaponAttachments
                 return !source.perShellReload && source.magazineSize > 1;
             case WeaponAttachment.ArmorPiercing:
                 return source.weaponType != WeaponType.Shotgun;
+            case WeaponAttachment.VerticalGrip:
+            case WeaponAttachment.AngledGrip:
+            case WeaponAttachment.Stock:
+                return source.weaponType != WeaponType.Pistol;
+            case WeaponAttachment.LongBarrel:
+                return true;
             case WeaponAttachment.RedDot:
                 return ScopeProfile.For(source) == null;
             case WeaponAttachment.Suppressor:
@@ -398,9 +465,28 @@ public static class WeaponAttachments
             copy.coverPierceRetention = ArmorPiercingRetention;
         }
 
+        if ((fitted & WeaponAttachment.VerticalGrip) != 0)
+            copy.spreadPerShot = baseConfig.spreadPerShot * VerticalGripSpreadGrowth;
+
+        if ((fitted & WeaponAttachment.AngledGrip) != 0)
+            copy.adsSpeed = copy.adsSpeed * AngledGripAdsSpeed;
+
+        if ((fitted & WeaponAttachment.LongBarrel) != 0)
+        {
+            copy.range = copy.range * LongBarrelRange;
+            copy.adsSpeed = copy.adsSpeed * LongBarrelAdsSpeed;
+        }
+
+        if ((fitted & WeaponAttachment.Stock) != 0)
+        {
+            copy.swayAmount = baseConfig.swayAmount * StockSway;
+            copy.maxSwayAmount = baseConfig.maxSwayAmount * StockSway;
+            copy.bobAmount = baseConfig.bobAmount * StockBob;
+        }
+
         if ((fitted & WeaponAttachment.RedDot) != 0)
         {
-            copy.adsSpeed = baseConfig.adsSpeed * RedDotAdsSpeed;
+            copy.adsSpeed = copy.adsSpeed * RedDotAdsSpeed;
             copy.adsSpread = baseConfig.adsSpread * RedDotAdsSpread;
         }
 
