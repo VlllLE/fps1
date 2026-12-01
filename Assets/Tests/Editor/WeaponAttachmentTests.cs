@@ -54,12 +54,13 @@ public class WeaponAttachmentTests
     // ------------------------------------------------------------ rules
 
     [Test]
-    public void Rifle_TakesAllThreeAttachments()
+    public void Rifle_TakesEveryAttachment()
     {
         WeaponConfig rifle = Rifle();
         Assert.That(WeaponAttachments.AllowedFor(rifle), Is.EquivalentTo(new[]
         {
-            WeaponAttachment.ExtendedMag, WeaponAttachment.RedDot, WeaponAttachment.Suppressor
+            WeaponAttachment.ExtendedMag, WeaponAttachment.RedDot, WeaponAttachment.Suppressor,
+            WeaponAttachment.Compensator, WeaponAttachment.FlashHider, WeaponAttachment.MuzzleBrake
         }));
     }
 
