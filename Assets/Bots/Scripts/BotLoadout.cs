@@ -1,13 +1,5 @@
 using System;
 
-/// <summary>The four classes a bot can be dealt (they mirror the player's class definitions).</summary>
-public enum BotClass
-{
-    Assault,
-    SMG,
-    Sniper,
-    Hybrid
-}
 
 /// <summary>Soft hint for the class roll: a mode that knows a bot's job nudges the odds, it never forces a class.</summary>
 public enum BotRoleHint
