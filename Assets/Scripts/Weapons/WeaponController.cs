@@ -75,6 +75,10 @@ public class WeaponController : MonoBehaviour
     private Vector3 rechamberPosition;
     private Quaternion rechamberRotation = Quaternion.identity;
 
+    private float shotgunKickShotTime = -100f;
+    private Vector3 shotgunKickPosition;
+    private Quaternion shotgunKickRotation = Quaternion.identity;
+
     private static AudioClip proceduralMagOutClip;
     private static AudioClip proceduralMagInClip;
     private static AudioClip proceduralBoltRackClip;
@@ -290,6 +294,13 @@ public class WeaponController : MonoBehaviour
     public Vector3 RechamberPositionOffset => rechamberPosition;
     public Quaternion RechamberRotationOffset => rechamberRotation;
 
+    /// <summary>True while the shotgun's whole-gun kick or pump lean is still on the pose. Never gates fire.</summary>
+    public bool IsShotgunKicking => ShotgunKick.AppliesTo(config) && ShotgunKick.IsActive(Time.time - shotgunKickShotTime);
+
+    /// <summary>The whole-gun kick pose of a shotgun shot (identity when idle). Visual only — fire rate and ADS are unchanged.</summary>
+    public Vector3 ShotgunKickPositionOffset => shotgunKickPosition;
+    public Quaternion ShotgunKickRotationOffset => shotgunKickRotation;
+
     /// <summary>The ADS progress that is on screen: the raw progress, lowered while a scoped shooter works the bolt.</summary>
     private float VisibleAdsProgress => adsProgress * (1f - boltSuspend);
     public bool IsAuthoritative { get => isAuthoritative; set => isAuthoritative = value; }
@@ -352,6 +363,9 @@ public class WeaponController : MonoBehaviour
         fireKick.Reset();
         boltCycleStart = -100f;
         CancelRechamberEffects();
+        shotgunKickShotTime = -100f;
+        shotgunKickPosition = Vector3.zero;
+        shotgunKickRotation = Quaternion.identity;
         ResetReloadVisuals();
     }
     
@@ -366,6 +380,7 @@ public class WeaponController : MonoBehaviour
         UpdateBob();
         ApplyFireKick();
         ApplyRechamberPose();
+        ApplyShotgunKickPose();
         ApplyInspect();
         ApplyFireBoltCycle();
         UpdateSpreadRecovery();
@@ -404,6 +419,8 @@ public class WeaponController : MonoBehaviour
         WeaponFxProfile profile = WeaponFxProfile.For(config);
         if (profile.boltAction)
             StartRechamber(profile);
+        if (ShotgunKick.AppliesTo(config))
+            shotgunKickShotTime = Time.time;
     }
 
     private void ApplyFireBoltCycle()
@@ -508,6 +525,26 @@ public class WeaponController : MonoBehaviour
         BoltCycle.WeaponPose(profile, since, strength, out rechamberPosition, out rechamberRotation);
         transform.localPosition += rechamberPosition;
         transform.localRotation *= rechamberRotation;
+    }
+
+    private void ApplyShotgunKickPose()
+    {
+        shotgunKickPosition = Vector3.zero;
+        shotgunKickRotation = Quaternion.identity;
+        if (config == null || IsMelee || isReloading || shotgunKickShotTime < 0f)
+            return;
+        if (!ShotgunKick.AppliesTo(config))
+            return;
+
+        float since = Time.time - shotgunKickShotTime;
+        if (!ShotgunKick.IsActive(since))
+            return;
+
+        // ADS softens the kick a little so the sights stay readable; it never drops the scope like the bolt cycle.
+        float strength = 1f - 0.35f * VisibleAdsProgress;
+        ShotgunKick.WeaponPose(since, strength, out shotgunKickPosition, out shotgunKickRotation);
+        transform.localPosition += shotgunKickPosition;
+        transform.localRotation *= shotgunKickRotation;
     }
 
     public void Initialize(WeaponConfig weaponConfig)
@@ -1759,6 +1796,9 @@ public class WeaponController : MonoBehaviour
         rechamberShotTime = -100f;
         rechamberReadyTime = -100f;
         CancelRechamberEffects();
+        shotgunKickShotTime = -100f;
+        shotgunKickPosition = Vector3.zero;
+        shotgunKickRotation = Quaternion.identity;
         ReleaseScope();
         ResetReloadVisuals();
         
