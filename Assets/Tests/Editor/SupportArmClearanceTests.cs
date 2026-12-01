@@ -69,4 +69,56 @@ public class SupportArmClearanceTests
         Assert.AreEqual((elbow - shoulder).magnitude, (result - shoulder).magnitude, 1e-4f);
         Assert.AreEqual((wrist - elbow).magnitude, (wrist - result).magnitude, 1e-4f);
     }
+
+    [Test]
+    public void RestPush_DoesNotFloatLeftWhenInspectWouldSlideOutward()
+    {
+        // Tall thin mag: long forward clearance, short outward clearance.
+        var box = new Bounds(new Vector3(0f, -0.1f, 0f), new Vector3(0.04f, 0.2f, 0.2f));
+        Vector3 wrist = new Vector3(-0.005f, -0.1f, -0.08f);
+        Vector3 shoulder = new Vector3(-0.2f, -0.4f, -0.2f);
+        Assert.Greater(SupportArmClearance.Depth(box, wrist, SupportArmClearance.WristMargin), 0f);
+
+        float forwardDist = box.max.z + SupportArmClearance.WristMargin - wrist.z;
+        float outwardDist = wrist.x - (box.min.x - SupportArmClearance.OutwardMargin);
+        Assert.Greater(forwardDist, outwardDist, "setup: outward is the shorter inspect slide");
+
+        Vector3 rest = SupportArmClearance.PushWristClear(
+            box, wrist, SupportArmClearance.WristMargin, SupportArmClearance.OutwardMargin, shoulder, 2f, preferForward: true);
+        Vector3 inspect = SupportArmClearance.PushWristClear(
+            box, wrist, SupportArmClearance.WristMargin, SupportArmClearance.OutwardMargin, shoulder, 2f, preferForward: false);
+
+        Assert.AreEqual(wrist.x, rest.x, 1e-5f, "rest keeps lateral grip on the handguard");
+        Assert.Greater(rest.z, wrist.z);
+        Assert.AreEqual(box.min.x - SupportArmClearance.OutwardMargin, inspect.x, 1e-5f);
+        Assert.AreEqual(0f, SupportArmClearance.Depth(box, rest, SupportArmClearance.WristMargin), 1e-5f);
+        Assert.AreEqual(0f, SupportArmClearance.Depth(box, inspect, SupportArmClearance.WristMargin), 1e-5f);
+    }
+
+    [Test]
+    public void RestPush_PrefersForwardAlongTheHandguard_NotOutToTheLeft()
+    {
+        Vector3 wrist = new Vector3(-0.02f, Mag.center.y, Mag.center.z);
+        Vector3 shoulder = new Vector3(-0.15f, -0.35f, 0f);
+        Assert.Greater(SupportArmClearance.Depth(Mag, wrist, SupportArmClearance.RestWristMargin), 0f);
+
+        Vector3 rest = SupportArmClearance.PushWristClear(
+            Mag, wrist, SupportArmClearance.RestWristMargin, SupportArmClearance.RestOutwardMargin, shoulder, 2f, preferForward: true);
+        Assert.AreEqual(wrist.x, rest.x, 1e-5f, "hand stays on the handguard laterally");
+        Assert.Greater(rest.z, wrist.z);
+        Assert.AreEqual(0f, SupportArmClearance.Depth(Mag, rest, SupportArmClearance.RestWristMargin), 1e-5f);
+
+        Vector3 inspect = SupportArmClearance.PushWristClear(Mag, wrist, SupportArmClearance.WristMargin, shoulder, 2f);
+        // Inspect may choose outward when that slide is shorter; rest must not float left of the mag.
+        Assert.GreaterOrEqual(rest.x, Mag.min.x - SupportArmClearance.RestOutwardMargin - 1e-4f);
+        Assert.Less(rest.x - wrist.x, 0.001f, "no leftward float at rest");
+        Assert.Less(Mathf.Abs(inspect.x - rest.x) + Mathf.Abs(inspect.z - rest.z), 1f); // sanity: both cleared somehow
+    }
+
+    [Test]
+    public void RestOutwardMargin_IsMuchTighterThanInspect()
+    {
+        Assert.AreEqual(SupportArmClearance.RestWristMargin, SupportArmClearance.WristMargin, "depth matches; preference differs");
+        Assert.Less(SupportArmClearance.RestOutwardMargin, SupportArmClearance.OutwardMargin * 0.35f);
+    }
 }

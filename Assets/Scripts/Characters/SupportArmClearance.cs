@@ -5,14 +5,23 @@ using UnityEngine;
 /// well, extended/fast/drum parts and the animated pull of the inspect all included); the wrist is slid forward along the
 /// handguard until it clears it and the elbow is swung around the shoulder-to-wrist axis to the angle where the forearm and
 /// upper arm clear it best. Pure math over weapon-local points so it is unit-testable.
+/// <para>
+/// Resting / ADS hold uses a tight margin and prefers the handguard (forward) slide so the glove stays on the gun.
+/// Inspect uses a larger margin and may slide the wrist out to the left when the gun is rolled.
+/// </para>
 /// </summary>
 public static class SupportArmClearance
 {
+    /// <summary>Inspect clearance: grow the magazine enough that the glove never clips large mags while the gun rolls.</summary>
     public const float WristMargin = 0.075f;
+    /// <summary>Resting / ADS uses the same depth margin as inspect — the float bug was outward preference, not the margin — but prefer-forward keeps the glove on the handguard.</summary>
+    public const float RestWristMargin = 0.075f;
     public const float ForearmRadius = 0.075f;
     public const float UpperArmRadius = 0.065f;
-    /// <summary>The glove reaches this far from the wrist towards the gun, so a wrist slid out to the side clears the box by this much.</summary>
+    /// <summary>Inspect: the glove reaches this far from the wrist towards the gun, so a wrist slid out to the side clears the box by this much.</summary>
     public const float OutwardMargin = 0.14f;
+    /// <summary>Resting: tiny outward allowance used only when a forward handguard slide is out of reach.</summary>
+    public const float RestOutwardMargin = 0.03f;
     public const float HandLength = 0.1f;
     public const float HandRadius = 0.06f;
     public const float MaxElbowSwing = 150f;
@@ -29,19 +38,41 @@ public static class SupportArmClearance
         return Mathf.Max(0f, depth);
     }
 
-    /// <summary>The wrist moved out of the magazine box by the shorter of two slides, forward along the handguard (weapon +Z) or out to the left (weapon -X); a slide the arm cannot reach from <paramref name="shoulder"/> is skipped. Unchanged when it is already clear.</summary>
+    /// <summary>Inspect-style push: shorter of forward (handguard) or outward (left), reach permitting. Unchanged when already clear of <see cref="WristMargin"/>.</summary>
     public static Vector3 PushWristClear(Bounds box, Vector3 wrist, float margin, Vector3 shoulder, float reach)
+    {
+        return PushWristClear(box, wrist, margin, OutwardMargin, shoulder, reach, preferForward: false);
+    }
+
+    /// <summary>
+    /// The wrist moved out of the magazine box by sliding forward along the handguard (weapon +Z) and/or out to the left
+    /// (weapon -X). A slide the arm cannot reach from <paramref name="shoulder"/> is skipped. Unchanged when already clear.
+    /// When <paramref name="preferForward"/> is set (resting hold), a reachable forward slide always wins so the hand stays on the gun.
+    /// </summary>
+    public static Vector3 PushWristClear(
+        Bounds box,
+        Vector3 wrist,
+        float margin,
+        float outwardMargin,
+        Vector3 shoulder,
+        float reach,
+        bool preferForward)
     {
         if (Depth(box, wrist, margin) <= 0f)
             return wrist;
+
         float forward = box.max.z + margin - wrist.z;
-        float outward = wrist.x - (box.min.x - Mathf.Max(margin, OutwardMargin));
+        float outward = wrist.x - (box.min.x - Mathf.Max(margin, outwardMargin));
         Vector3 slidForward = wrist + new Vector3(0f, 0f, forward);
         Vector3 slidOutward = wrist + new Vector3(-outward, 0f, 0f);
         bool forwardReachable = (slidForward - shoulder).sqrMagnitude <= reach * reach;
         bool outwardReachable = (slidOutward - shoulder).sqrMagnitude <= reach * reach;
+
+        if (preferForward && forwardReachable)
+            return slidForward;
         if (forwardReachable && (forward <= outward || !outwardReachable))
             return slidForward;
+        // Outward is the last resort (including when it stretches the arm a little past MaxReach).
         return slidOutward;
     }
 

@@ -231,7 +231,13 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
 
         Vector3 local = weapon.InverseTransformPoint(transform.TransformPoint(wristCamera));
         Vector3 shoulderLocal = weapon.InverseTransformPoint(transform.TransformPoint(shoulderCamera));
-        Vector3 pushed = SupportArmClearance.PushWristClear(magazineBox, local, SupportArmClearance.WristMargin, shoulderLocal, MaxReach);
+
+        // Same clearance depth always (glove must clear large mags). Resting / ADS prefer a forward handguard
+        // slide so the hand stays on the gun; inspect may slide out to the left when the gun rolls.
+        bool inspecting = heldWeapon != null && heldWeapon.IsInspecting;
+        Vector3 pushed = SupportArmClearance.PushWristClear(
+            magazineBox, local, SupportArmClearance.WristMargin, SupportArmClearance.OutwardMargin,
+            shoulderLocal, MaxReach, preferForward: !inspecting);
         return pushed == local ? wristCamera : transform.InverseTransformPoint(weapon.TransformPoint(pushed));
     }
 
@@ -441,7 +447,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         }
 
         SolveArm(rightArm, rightShoulder + new Vector3(0f, breathe, 0f), rightTarget, rightHandRotation);
-        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null, true);
+        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null, ShouldSwingSupportElbowClear());
         ApplyFist(HoldsMelee ? 1f : 0f);
     }
 
@@ -593,6 +599,12 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
 
         Vector3 handForward = (targetLocal - wrist).sqrMagnitude > 1e-6f ? lowerDir : Vector3.forward;
         arm.hand.localRotation = handRotation ?? AimDown(handForward, new Vector3(-arm.side, 0f, 0f));
+    }
+
+    /// <summary>True when the left elbow should run magazine clearance. SwingElbowClear itself no-ops when the arm is already clear.</summary>
+    private bool ShouldSwingSupportElbowClear()
+    {
+        return !HoldsMelee && heldWeapon != null;
     }
 
     private Vector3 SwingElbowClearOfMagazine(Vector3 shoulderLocal, Vector3 elbowLocal, Vector3 wristLocal)
