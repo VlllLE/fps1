@@ -156,6 +156,20 @@ public class WeaponLoadoutService : MonoBehaviour
         return true;
     }
 
+    /// <summary>Picks the camo of the always-equipped karambit (null = its default skin). Attachments never apply to it.</summary>
+    public bool SelectSidearmSkin(WeaponSkinDefinition skin)
+    {
+        EnsureReady();
+        return SelectSkin(selection.SecondaryId, skin);
+    }
+
+    /// <summary>The camo chosen for the karambit, or null when it wears its default skin.</summary>
+    public WeaponSkinDefinition GetSidearmSkin()
+    {
+        EnsureReady();
+        return GetSelectedSkin(selection.SecondaryId);
+    }
+
     /// <summary>The attachments fitted to <paramref name="weaponId"/> in the saved loadout.</summary>
     public WeaponAttachment GetAttachments(string weaponId)
     {
