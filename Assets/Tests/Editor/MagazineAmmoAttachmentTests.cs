@@ -269,15 +269,29 @@ public class MagazineAmmoAttachmentTests
     // ------------------------------------------------------------ bots
 
     [Test]
-    public void BotRolls_StayTheSame_AndNeverPickTheNewOnes()
+    public void BotRolls_AssaultPicksMagazines_Exclusively()
     {
         WeaponConfig rifle = NewConfig(WeaponType.AssaultRifle);
-        WeaponAttachment allowedHere = WeaponAttachment.ExtendedMag | WeaponAttachment.RedDot | WeaponAttachment.Suppressor;
-        for (int seed = 0; seed < 50; seed++)
+        WeaponAttachment magMask = WeaponAttachments.SlotMask(AttachmentSlot.Magazine);
+        int withMag = 0;
+        for (int seed = 0; seed < 300; seed++)
         {
-            WeaponAttachment rolled = WeaponAttachments.RollForBot(new System.Random(seed), rifle);
-            Assert.AreEqual(WeaponAttachment.None, rolled & ~allowedHere, "seed " + seed);
+            WeaponAttachment rolled = WeaponAttachments.RollForBot(new System.Random(seed), rifle, BotClass.Assault);
+            WeaponAttachment mag = rolled & magMask;
+            Assert.AreEqual(mag, WeaponAttachments.InSlot(rolled, AttachmentSlot.Magazine));
+            int bits = 0;
+            for (int bit = 1; bit <= (int)magMask; bit <<= 1)
+            {
+                if ((mag & (WeaponAttachment)bit) != 0)
+                    bits++;
+            }
+
+            Assert.LessOrEqual(bits, 1, "seed " + seed + " kept one magazine choice");
+            if (mag != WeaponAttachment.None)
+                withMag++;
         }
+
+        Assert.Greater(withMag, 80, "assault bots often take a magazine or ammo");
     }
 
     // ------------------------------------------------------------ visuals

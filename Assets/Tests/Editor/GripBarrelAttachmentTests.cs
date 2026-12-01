@@ -261,12 +261,33 @@ public class GripBarrelAttachmentTests
     }
 
     [Test]
-    public void BotRolls_StayTheSame_AndNeverPickTheNewOnes()
+    public void BotRolls_AssaultPicksGrips_AndSanitizeKeepsOnePerSlot()
     {
         WeaponConfig rifle = NewConfig(WeaponType.AssaultRifle);
-        WeaponAttachment allowedHere = WeaponAttachment.ExtendedMag | WeaponAttachment.RedDot | WeaponAttachment.Suppressor;
-        for (int seed = 0; seed < 50; seed++)
-            Assert.AreEqual(WeaponAttachment.None, WeaponAttachments.RollForBot(new System.Random(seed), rifle) & ~allowedHere, "seed " + seed);
+        int grips = 0;
+        for (int seed = 0; seed < 300; seed++)
+        {
+            WeaponAttachment rolled = WeaponAttachments.RollForBot(new System.Random(seed), rifle, BotClass.Assault);
+            Assert.AreEqual(rolled, WeaponAttachments.Sanitize(rifle, rolled), "seed " + seed);
+            Assert.LessOrEqual(BitCount(rolled & WeaponAttachments.SlotMask(AttachmentSlot.Grip)), 1);
+            if ((rolled & (WeaponAttachment.VerticalGrip | WeaponAttachment.AngledGrip)) != 0)
+                grips++;
+        }
+
+        Assert.Greater(grips, 80, "assault bots often take a grip");
+    }
+
+    private static int BitCount(WeaponAttachment flags)
+    {
+        int n = (int)flags;
+        int count = 0;
+        while (n != 0)
+        {
+            count += n & 1;
+            n >>= 1;
+        }
+
+        return count;
     }
 
     // ------------------------------------------------------------ visuals
