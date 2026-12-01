@@ -412,18 +412,18 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
         string hovered = null;
         string fittedText = string.Empty;
-        IReadOnlyList<AttachmentSlot> slots = WeaponAttachments.Slots;
+        IReadOnlyList<AttachmentRow> rows = WeaponAttachments.Rows;
         int columns = 1;
-        for (int s = 0; s < slots.Count; s++)
-            columns = Mathf.Max(columns, WeaponAttachments.KindsIn(slots[s]).Count);
-        for (int s = 0; s < slots.Count; s++)
+        for (int s = 0; s < rows.Count; s++)
+            columns = Mathf.Max(columns, WeaponAttachments.KindsInRow(rows[s]).Count);
+        for (int s = 0; s < rows.Count; s++)
         {
-            List<WeaponAttachment> kinds = WeaponAttachments.KindsIn(slots[s]);
+            List<WeaponAttachment> kinds = WeaponAttachments.KindsInRow(rows[s]);
             if (kinds.Count == 0)
                 continue;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(WeaponAttachments.SlotName(slots[s]), captionSmallStyle, GUILayout.Width(compact ? 54f : 64f), GUILayout.Height(26f));
+            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(compact ? 54f : 64f), GUILayout.Height(26f));
             for (int i = 0; i < kinds.Count; i++)
             {
                 WeaponAttachment kind = kinds[i];
