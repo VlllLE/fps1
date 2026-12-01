@@ -16,7 +16,10 @@ public enum WeaponAttachment
     Suppressor = 4,
     Compensator = 8,
     FlashHider = 16,
-    MuzzleBrake = 32
+    MuzzleBrake = 32,
+    FastMag = 64,
+    DrumMag = 128,
+    ArmorPiercing = 256
 }
 
 /// <summary>The places on a gun that take one attachment each.</summary>
@@ -24,7 +27,8 @@ public enum AttachmentSlot
 {
     Muzzle = 0,
     Magazine = 1,
-    Optic = 2
+    Optic = 2,
+    Ammo = 3
 }
 
 /// <summary>How a weapon's Extended Mag grows its magazine (set per weapon in <see cref="WeaponConfig.extendedMagMode"/>).</summary>
@@ -60,6 +64,13 @@ public static class WeaponAttachments
     public const float MuzzleBrakeFlash = 1.35f;
     public const float MuzzleBrakeNearRadius = 1.5f;
 
+    public const float FastMagReload = 0.7f;
+    public const float DrumMagReload = 1.25f;
+    public const float DrumMagSwitch = 1.35f;
+    public const float ArmorPiercingRange = 0.85f;
+    public const float ArmorPiercingDepth = 0.6f;
+    public const float ArmorPiercingRetention = 0.7f;
+
     private struct Info
     {
         public WeaponAttachment attachment;
@@ -71,11 +82,14 @@ public static class WeaponAttachments
     private static readonly Info[] Table =
     {
         new Info { attachment = WeaponAttachment.ExtendedMag, slot = AttachmentSlot.Magazine, name = "Extended Mag", shortName = "Ext. Mag" },
+        new Info { attachment = WeaponAttachment.FastMag, slot = AttachmentSlot.Magazine, name = "Fast Mag", shortName = "Fast Mag" },
+        new Info { attachment = WeaponAttachment.DrumMag, slot = AttachmentSlot.Magazine, name = "Drum Mag", shortName = "Drum" },
         new Info { attachment = WeaponAttachment.RedDot, slot = AttachmentSlot.Optic, name = "Red Dot Sight", shortName = "Red Dot" },
         new Info { attachment = WeaponAttachment.Suppressor, slot = AttachmentSlot.Muzzle, name = "Suppressor", shortName = "Suppressor" },
         new Info { attachment = WeaponAttachment.Compensator, slot = AttachmentSlot.Muzzle, name = "Compensator", shortName = "Comp." },
         new Info { attachment = WeaponAttachment.FlashHider, slot = AttachmentSlot.Muzzle, name = "Flash Hider", shortName = "Flash Hider" },
-        new Info { attachment = WeaponAttachment.MuzzleBrake, slot = AttachmentSlot.Muzzle, name = "Muzzle Brake", shortName = "Brake" }
+        new Info { attachment = WeaponAttachment.MuzzleBrake, slot = AttachmentSlot.Muzzle, name = "Muzzle Brake", shortName = "Brake" },
+        new Info { attachment = WeaponAttachment.ArmorPiercing, slot = AttachmentSlot.Ammo, name = "Armour Piercing Rounds", shortName = "AP Rounds" }
     };
 
     private static readonly WeaponAttachment[] All = BuildAll();
@@ -92,7 +106,7 @@ public static class WeaponAttachments
     public static IReadOnlyList<WeaponAttachment> Kinds => All;
 
     /// <summary>The slots in menu order.</summary>
-    public static IReadOnlyList<AttachmentSlot> Slots { get; } = new[] { AttachmentSlot.Muzzle, AttachmentSlot.Magazine, AttachmentSlot.Optic };
+    public static IReadOnlyList<AttachmentSlot> Slots { get; } = new[] { AttachmentSlot.Muzzle, AttachmentSlot.Magazine, AttachmentSlot.Ammo, AttachmentSlot.Optic };
 
     public static string SlotName(AttachmentSlot slot)
     {
@@ -101,6 +115,7 @@ public static class WeaponAttachments
             case AttachmentSlot.Muzzle: return "Muzzle";
             case AttachmentSlot.Magazine: return "Magazine";
             case AttachmentSlot.Optic: return "Optic";
+            case AttachmentSlot.Ammo: return "Ammo";
             default: return slot.ToString();
         }
     }
@@ -193,6 +208,14 @@ public static class WeaponAttachments
                     ? Percent(source.extendedMagMultiplier) + " capacity"
                     : "+" + (grown - size) + " rounds";
                 return change + " (" + size + " > " + grown + "), reload " + Percent(ExtendedMagReloadTime) + " slower";
+            case WeaponAttachment.FastMag:
+                return "Reload time " + Percent(FastMagReload, true) + ", same " + (config != null ? config.BaseConfig.magazineSize : 0) + " round capacity";
+            case WeaponAttachment.DrumMag:
+                WeaponConfig drumSource = config != null ? config.BaseConfig : null;
+                int drumBase = drumSource != null ? drumSource.magazineSize : 0;
+                return "Capacity " + drumBase + " > " + DrumMagSize(drumSource) + " rounds, reload " + Percent(DrumMagReload) + " slower, weapon switch " + Percent(DrumMagSwitch) + " slower";
+            case WeaponAttachment.ArmorPiercing:
+                return "Rounds pass through thin cover (up to " + ArmorPiercingDepth.ToString("0.#") + " m), keeping " + Mathf.RoundToInt(ArmorPiercingRetention * 100f) + "% damage. Range " + Percent(ArmorPiercingRange, true);
             case WeaponAttachment.RedDot:
                 return "Red dot reticle when aiming. Aims " + Mathf.RoundToInt((1f - RedDotAdsSpeed) * 100f) + "% faster, aimed spread "
                     + Mathf.RoundToInt((1f - RedDotAdsSpread) * 100f) + "% tighter";
@@ -230,6 +253,21 @@ public static class WeaponAttachments
             : baseSize + Mathf.Max(0, baseConfig.extendedMagBonus);
     }
 
+    /// <summary>Magazine size of <paramref name="baseConfig"/> with the drum: twice the extended mag's growth, by the config's own mode. Single-shot weapons stay single-shot.</summary>
+    public static int DrumMagSize(WeaponConfig baseConfig)
+    {
+        if (baseConfig == null)
+            return 0;
+
+        int baseSize = baseConfig.magazineSize;
+        if (baseSize <= 1)
+            return baseSize;
+
+        return baseConfig.extendedMagMode == ExtendedMagMode.Proportional
+            ? Mathf.CeilToInt(baseSize * (1f + 2f * Mathf.Max(0f, baseConfig.extendedMagMultiplier - 1f)))
+            : baseSize + 2 * Mathf.Max(0, baseConfig.extendedMagBonus);
+    }
+
     /// <summary>The attachments actually fitted to <paramref name="config"/>: the weapon's own fit when it is a fitted copy.</summary>
     public static WeaponAttachment Fitted(WeaponConfig config)
     {
@@ -259,7 +297,11 @@ public static class WeaponAttachments
         switch (attachment)
         {
             case WeaponAttachment.ExtendedMag:
+            case WeaponAttachment.DrumMag:
+            case WeaponAttachment.FastMag:
                 return !source.perShellReload && source.magazineSize > 1;
+            case WeaponAttachment.ArmorPiercing:
+                return source.weaponType != WeaponType.Shotgun;
             case WeaponAttachment.RedDot:
                 return ScopeProfile.For(source) == null;
             case WeaponAttachment.Suppressor:
@@ -339,6 +381,23 @@ public static class WeaponAttachments
             copy.reloadAmmoTime = baseConfig.reloadAmmoTime * ExtendedMagReloadTime;
         }
 
+        if ((fitted & WeaponAttachment.FastMag) != 0)
+            ScaleReload(copy, baseConfig, FastMagReload);
+
+        if ((fitted & WeaponAttachment.DrumMag) != 0)
+        {
+            copy.magazineSize = DrumMagSize(baseConfig);
+            ScaleReload(copy, baseConfig, DrumMagReload);
+            copy.switchTimeMultiplier = baseConfig.switchTimeMultiplier * DrumMagSwitch;
+        }
+
+        if ((fitted & WeaponAttachment.ArmorPiercing) != 0)
+        {
+            copy.range = copy.range * ArmorPiercingRange;
+            copy.coverPierceDepth = ArmorPiercingDepth;
+            copy.coverPierceRetention = ArmorPiercingRetention;
+        }
+
         if ((fitted & WeaponAttachment.RedDot) != 0)
         {
             copy.adsSpeed = baseConfig.adsSpeed * RedDotAdsSpeed;
@@ -347,8 +406,8 @@ public static class WeaponAttachments
 
         if ((fitted & WeaponAttachment.Suppressor) != 0)
         {
-            copy.damage = baseConfig.damage * SuppressorDamage;
-            copy.range = baseConfig.range * SuppressorRange;
+            copy.damage = copy.damage * SuppressorDamage;
+            copy.range = copy.range * SuppressorRange;
             copy.fireSoundVolume = baseConfig.fireSoundVolume * SuppressorVolume;
         }
 
@@ -356,6 +415,13 @@ public static class WeaponAttachments
             ScaleRecoil(copy, baseConfig, CompensatorRecoil);
         if ((fitted & WeaponAttachment.MuzzleBrake) != 0)
             ScaleRecoil(copy, baseConfig, MuzzleBrakeRecoil);
+    }
+
+    private static void ScaleReload(WeaponConfig copy, WeaponConfig baseConfig, float factor)
+    {
+        copy.reloadTime = baseConfig.reloadTime * factor;
+        copy.tacticalReloadTime = baseConfig.tacticalReloadTime * factor;
+        copy.reloadAmmoTime = baseConfig.reloadAmmoTime * factor;
     }
 
     private static void ScaleRecoil(WeaponConfig copy, WeaponConfig baseConfig, float factor)

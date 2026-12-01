@@ -12,6 +12,10 @@ public static class AttachmentVisuals
     public const string RootName = "Attachments";
     public const string PartPrefix = "Attachment";
     public const string MagExtensionName = "Attachment_MagExtension";
+    public const string FastMagName = "Attachment_FastMagAccent";
+    public const string DrumMagName = "Attachment_DrumMag";
+    public const string DrumMagRimName = "Attachment_DrumMagRim";
+    public const string ArmorPiercingName = "Attachment_APBandAccent";
     public const string SuppressorName = "Attachment_Suppressor";
     public const string CompensatorName = "Attachment_Compensator";
     public const string FlashHiderName = "Attachment_FlashHider";
@@ -26,6 +30,8 @@ public static class AttachmentVisuals
     private static Material rail;
     private static Material glass;
     private static Material dot;
+    private static Material tape;
+    private static Material apBand;
 
     /// <summary>
     /// Replaces the attachment models under <paramref name="gunRoot"/> with those of <paramref name="flags"/>. The barrel
@@ -101,7 +107,13 @@ public static class AttachmentVisuals
         }
 
         if ((flags & WeaponAttachment.ExtendedMag) != 0)
-            BuildMagExtension(gunRoot);
+            BuildMagBlock(gunRoot, MagExtensionName, 0.4f, 1.05f, Metal());
+        if ((flags & WeaponAttachment.DrumMag) != 0)
+            BuildDrumMag(gunRoot);
+        if ((flags & WeaponAttachment.FastMag) != 0)
+            BuildMagTint(gunRoot, FastMagName, Tape(), 1.035f);
+        if ((flags & WeaponAttachment.ArmorPiercing) != 0)
+            BuildMagTint(gunRoot, ArmorPiercingName, ApBand(), 1.06f);
 
         SetLayer(gunRoot, gunRoot.gameObject.layer);
         return container;
@@ -244,14 +256,16 @@ public static class AttachmentVisuals
         emitter.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
-    private static void BuildMagExtension(Transform gunRoot)
+    private static bool TryMagFrame(Transform gunRoot, out Transform magazine, out Bounds local, out int axis, out float sign)
     {
-        Transform magazine = FindDescendant(gunRoot, "Magazine");
-        if (magazine == null || !TryGetBounds(magazine, magazine, out Bounds local))
-            return;
+        axis = 0;
+        sign = 1f;
+        magazine = FindDescendant(gunRoot, "Magazine");
+        local = default;
+        if (magazine == null || !TryGetBounds(magazine, magazine, out local))
+            return false;
 
         Vector3 down = gunRoot.TransformDirection(Vector3.down).normalized;
-        int axis = 0;
         float best = 0f;
         for (int a = 0; a < 3; a++)
         {
@@ -264,16 +278,85 @@ public static class AttachmentVisuals
             }
         }
 
-        float sign = best >= 0f ? 1f : -1f;
-        float extension = local.size[axis] * 0.4f;
+        sign = best >= 0f ? 1f : -1f;
+        return true;
+    }
+
+    /// <summary>A block fitted under the magazine's lower end, <paramref name="lengthFactor"/> of the magazine's length long and <paramref name="widthScale"/> as wide.</summary>
+    private static void BuildMagBlock(Transform gunRoot, string name, float lengthFactor, float widthScale, Material material, float inset = 0f)
+    {
+        if (!TryMagFrame(gunRoot, out Transform magazine, out Bounds local, out int axis, out float sign))
+            return;
+
+        float extension = local.size[axis] * lengthFactor;
         float overlap = extension * 0.15f;
         Vector3 center = local.center;
-        center[axis] += sign * (local.extents[axis] + extension * 0.5f - overlap);
-        Vector3 size = local.size * 1.05f;
+        center[axis] += sign * (local.extents[axis] + extension * 0.5f - overlap - inset * local.size[axis]);
+        Vector3 size = local.size * widthScale;
         size[axis] = extension;
 
-        GameObject part = AddCube(magazine, MagExtensionName, size, center, Metal());
+        GameObject part = AddCube(magazine, name, size, center, material);
         part.transform.localRotation = Quaternion.identity;
+    }
+
+    /// <summary>A coloured shell that hugs the magazine's own mesh (a copy a little larger than it), so the fitted magazine or ammo reads from a distance.</summary>
+    private static void BuildMagTint(Transform gunRoot, string name, Material material, float grow)
+    {
+        Transform magazine = FindDescendant(gunRoot, "Magazine");
+        if (magazine == null)
+            return;
+
+        MeshFilter[] filters = magazine.GetComponentsInChildren<MeshFilter>(true);
+        for (int i = 0; i < filters.Length; i++)
+        {
+            MeshFilter source = filters[i];
+            if (source.sharedMesh == null || IsPart(source.transform, magazine) || source.GetComponent<MeshRenderer>() == null)
+                continue;
+
+            var shell = new GameObject(name);
+            shell.transform.SetParent(source.transform.parent, false);
+            Vector3 scale = source.transform.localScale;
+            Vector3 center = source.sharedMesh.bounds.center;
+            shell.transform.localRotation = source.transform.localRotation;
+            shell.transform.localScale = scale * grow;
+            shell.transform.localPosition = source.transform.localPosition - source.transform.localRotation * Vector3.Scale(scale, center) * (grow - 1f);
+            shell.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+            MeshRenderer renderer = shell.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+    }
+
+    /// <summary>A round drum under the magazine, axis across the gun, riding on the magazine so it moves with it when reloading.</summary>
+    private static void BuildDrumMag(Transform gunRoot)
+    {
+        Transform magazine = FindDescendant(gunRoot, "Magazine");
+        if (magazine == null || !TryGetBounds(gunRoot, magazine, out Bounds b))
+            return;
+
+        float radius = Mathf.Clamp(Mathf.Max(b.size.z * 1.1f, b.size.y * 0.4f), 0.04f, 0.14f);
+        float width = Mathf.Max(b.size.x * 1.6f, radius * 0.9f);
+        Vector3 center = new Vector3(b.center.x, b.min.y - radius * 0.35f, b.center.z);
+        Vector3 worldCenter = gunRoot.TransformPoint(center);
+        Quaternion worldRotation = gunRoot.rotation * Quaternion.Euler(0f, 0f, 90f);
+
+        Vector3 scale = magazine.lossyScale;
+        bool uniform = Mathf.Abs(scale.x - scale.y) < 0.001f && Mathf.Abs(scale.y - scale.z) < 0.001f && scale.x > 0f;
+        Transform parent = uniform ? magazine : gunRoot;
+        float parentScale = uniform ? scale.x : 1f / Mathf.Max(0.0001f, gunRoot.lossyScale.x);
+        Quaternion localRotation = Quaternion.Inverse(parent.rotation) * worldRotation;
+        Vector3 localCenter = parent.InverseTransformPoint(worldCenter);
+        float k = uniform ? 1f / scale.x : parentScale;
+        float worldUnit = gunRoot.lossyScale.x;
+
+        GameObject drum = AddPrimitive(PrimitiveType.Cylinder, parent, DrumMagName, new Vector3(2f * radius, width * 0.5f, 2f * radius) * worldUnit * k, localCenter, localRotation, Metal());
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector3 rimWorld = gunRoot.TransformPoint(center + new Vector3(side * width * 0.5f, 0f, 0f));
+            AddPrimitive(PrimitiveType.Cylinder, parent, DrumMagRimName, new Vector3(2.12f * radius, width * 0.07f, 2.12f * radius) * worldUnit * k, parent.InverseTransformPoint(rimWorld), localRotation, Rail());
+        }
+
+        drum.transform.localRotation = localRotation;
     }
 
     private static GameObject AddCube(Transform parent, string name, Vector3 size, Vector3 localPosition, Material material)
@@ -317,6 +400,16 @@ public static class AttachmentVisuals
     private static Material Rail()
     {
         return rail != null ? rail : rail = MakeMaterial("AttachmentRail", "Standard", new Color(0.16f, 0.16f, 0.17f), 0.45f, 0.4f);
+    }
+
+    private static Material Tape()
+    {
+        return tape != null ? tape : tape = MakeMaterial("AttachmentTape", "Standard", new Color(0.95f, 0.45f, 0.08f), 0f, 0.25f);
+    }
+
+    private static Material ApBand()
+    {
+        return apBand != null ? apBand : apBand = MakeMaterial("AttachmentApBand", "Standard", new Color(0.78f, 0.1f, 0.08f), 0.2f, 0.35f);
     }
 
     private static Material Glass()

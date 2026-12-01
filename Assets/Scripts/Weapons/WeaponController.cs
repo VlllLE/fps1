@@ -730,7 +730,9 @@ public class WeaponController : MonoBehaviour
             AllowPenetration = config.canPenetrate,
             MaxPenetrations = config.canPenetrate ? 3 : 0,
             PenetrationDamageRetention = config.penetrationDamageRetention,
-            MinimumPenetrationDamage = 1f
+            MinimumPenetrationDamage = 1f,
+            CoverPierceDepth = config.coverPierceDepth,
+            CoverPierceRetention = config.coverPierceRetention
         };
     }
     

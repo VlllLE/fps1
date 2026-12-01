@@ -283,6 +283,12 @@ public class WeaponSwitcher : MonoBehaviour
         OnWeaponChanged?.Invoke(GetCurrentWeapon());
     }
     
+    private static float SwitchTimeMultiplier(WeaponController weapon)
+    {
+        WeaponConfig config = weapon != null ? weapon.Config : null;
+        return config != null ? Mathf.Max(0.1f, config.switchTimeMultiplier) : 1f;
+    }
+
     private IEnumerator SwitchWeaponRoutine(int newSlotIndex, bool isQuickSwitch = false)
     {
         isSwitching = true;
@@ -298,7 +304,7 @@ public class WeaponSwitcher : MonoBehaviour
             if (armsAnimator != null)
                 armsAnimator.SetTrigger(holsterTrigger);
             
-            yield return new WaitForSeconds(actualSwitchSpeed * 0.5f);
+            yield return new WaitForSeconds(actualSwitchSpeed * 0.5f * SwitchTimeMultiplier(currentWeapon));
             
             currentWeapon.gameObject.SetActive(false);
         }
@@ -315,7 +321,7 @@ public class WeaponSwitcher : MonoBehaviour
         if (armsAnimator != null)
             armsAnimator.SetTrigger(equipTrigger);
         
-        yield return new WaitForSeconds(actualSwitchSpeed * 0.5f);
+        yield return new WaitForSeconds(actualSwitchSpeed * 0.5f * SwitchTimeMultiplier(newWeapon));
         
         newWeapon.Equip();
         

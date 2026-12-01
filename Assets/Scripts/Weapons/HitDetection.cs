@@ -490,13 +490,20 @@ public sealed class HitDetection : MonoBehaviour
                 && penetrations < request.MaxPenetrations
                 && IsLayerInMask(rayHit.collider.gameObject.layer, penetrableLayers.value)
                 && damage > request.MinimumPenetrationDamage;
+            float retention = Mathf.Clamp01(request.PenetrationDamageRetention);
+            if (!canContinue && receiver == null && CanPierceCover(request, rayHit, direction, penetrations, damage))
+            {
+                canContinue = true;
+                retention = Mathf.Clamp01(request.CoverPierceRetention);
+            }
+
             DrawImpact(request, rayHit, direction, canContinue);
 
             if (!canContinue)
                 break;
 
             penetrations++;
-            remainingDamage *= Mathf.Clamp01(request.PenetrationDamageRetention);
+            remainingDamage *= retention;
         }
 
         result.DidHit = result.Impacts.Count > 0;
@@ -506,6 +513,22 @@ public sealed class HitDetection : MonoBehaviour
             Debug.DrawRay(request.Origin, direction * request.MaxDistance, missColor, debugDuration);
 
         return result;
+    }
+
+    private const int MaxCoverPierces = 3;
+
+    /// <summary>Whether an armour-piercing round carries on through the cover it just hit: an upright surface thinner than the pierce depth, with enough damage left.</summary>
+    private static bool CanPierceCover(HitRequest request, RaycastHit hit, Vector3 direction, int penetrations, float damage)
+    {
+        if (request.CoverPierceDepth <= 0f || penetrations >= MaxCoverPierces)
+            return false;
+        if (damage * Mathf.Clamp01(request.CoverPierceRetention) <= request.MinimumPenetrationDamage)
+            return false;
+        if (Mathf.Abs(hit.normal.y) > 0.7f)
+            return false;
+
+        Vector3 behind = hit.point + direction * request.CoverPierceDepth;
+        return hit.collider.Raycast(new Ray(behind, -direction), out RaycastHit _, request.CoverPierceDepth);
     }
 
     private bool CanApplyDamage(HitRequest request, HitDamageInfo damage)
@@ -605,6 +628,8 @@ public struct HitRequest
     public int MaxPenetrations;
     public float PenetrationDamageRetention;
     public float MinimumPenetrationDamage;
+    public float CoverPierceDepth;
+    public float CoverPierceRetention;
     public bool OverrideTriggerInteraction;
     public QueryTriggerInteraction TriggerInteraction;
 

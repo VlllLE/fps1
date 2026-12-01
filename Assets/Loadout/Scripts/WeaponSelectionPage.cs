@@ -431,11 +431,12 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 bool on = (fitted & kind) != 0;
                 string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
                 if (on)
-                    fittedText += (fittedText.Length > 0 ? "\n" : string.Empty) + WeaponAttachments.DisplayName(kind) + ": " + detail;
+                    fittedText += (fittedText.Length > 0 ? ", " : string.Empty) + WeaponAttachments.ShortName(kind);
 
                 GUI.enabled = allowed;
                 Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
-                bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (compact ? WeaponAttachments.ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
+                bool useShort = compact || rect.width < 150f;
+                bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (useShort ? WeaponAttachments.ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
                 GUI.enabled = true;
                 if (rect.Contains(Event.current.mousePosition))
                     hovered = WeaponAttachments.DisplayName(kind) + ": " + detail;
@@ -455,7 +456,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
         if (Event.current.type == EventType.Repaint)
         {
-            attachmentCaption = hovered ?? (fittedText.Length > 0 ? fittedText : "Hover an attachment for details.");
+            attachmentCaption = hovered ?? (fittedText.Length > 0 ? "Fitted: " + fittedText + ". Hover an attachment for its stats." : "Hover an attachment for details.");
         }
 
         GUILayout.Label(attachmentCaption, captionSmallStyle, GUILayout.Height(compact ? 44f : 32f));
@@ -478,8 +479,10 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     {
         if (kind == WeaponAttachment.RedDot && ScopeProfile.For(config) != null)
             return "Not available: this weapon already has a scope.";
-        if (kind == WeaponAttachment.ExtendedMag && config.perShellReload)
+        if ((kind == WeaponAttachment.ExtendedMag || kind == WeaponAttachment.DrumMag) && config.perShellReload)
             return "Not available: tube magazine.";
+        if (kind == WeaponAttachment.ArmorPiercing && config.weaponType == WeaponType.Shotgun)
+            return "Not available: shotguns fire pellets.";
         return "Not available on this weapon.";
     }
 
