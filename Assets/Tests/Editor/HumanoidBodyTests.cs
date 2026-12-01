@@ -519,7 +519,7 @@ public class HumanoidBodyTests
         Assert.That(head.GetComponent<SphereCollider>(), Is.Not.Null);
         Assert.That(head.GetComponent<HitZone>().ZoneType, Is.EqualTo(HitZoneType.Head));
         Assert.That(root.transform.Find("Body").GetComponent<MeshFilter>(), Is.Null, "legacy cylinder body was replaced");
-        Assert.That(body.BodyRoot.GetComponentsInChildren<Renderer>().Length, Is.EqualTo(body.UsesImportedModel ? 4 : HumanoidParts.BoneCount));
+        Assert.That(body.BodyRoot.GetComponentsInChildren<Renderer>().Length, Is.EqualTo(body.UsesImportedModel ? 4 + GloveRendererCount(body) : HumanoidParts.BoneCount));
 
         Color.RGBToHSV(Color.green, out float legacyHue, out _, out _);
         Color.RGBToHSV(body.Materials[(int)HumanoidSlot.Suit].color, out float suitHue, out _, out _);
@@ -738,5 +738,18 @@ public class HumanoidBodyTests
         {
             HitCount++;
         }
+    }
+
+    private static int GloveRendererCount(HumanoidBody body)
+    {
+        int count = 0;
+        foreach (GloveHandRig glove in new[] { body.LeftGlove, body.RightGlove })
+        {
+            if (glove == null)
+                continue;
+            count += 1 + (glove.Cuff != null ? 1 : 0);
+        }
+
+        return count;
     }
 }

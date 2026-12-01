@@ -389,6 +389,8 @@ the primitive parts. If the FBX is missing, empty or fails validation, the primi
 working. The soldier works the same way: `SoldierModelBinder` skins the FBX onto the runtime bones, and
 `HumanoidBody.UsesImportedModel` / `ImportFallbackReason` report which body is active.
 
+**Third-person hands.** The imported mesh's blocky stacked-finger hands are collapsed away (a `HandHideL/R` blend shape on the vertices that belong to the hand and forearm only; wrist-twist skin is re-weighted to the forearm) and each wrist carries one procedural gloved hand instead (`GloveHandRig`, `GloveHandMesh`, `GloveHandPose`): a rounded palm, four tapered fingers of three smooth segments, a three-segment thumb that closes over the grip, and a forearm-parented cuff tube that closes the sleeve opening. The finger curl from `HumanoidAnimator.GetFingerCurl` (karambit fist 1.0, rifle grip about 0.88, idle 0.30) drives the joints, the karambit sits in the closed palm, and the weapon camo only paints the knife, never the glove (dark gloves per look, `GloveHandRig.GloveColor`).
+
 ### Wiring scripts
 
 Plain Python, no Unity or Blender needed, and safe to re-run:
