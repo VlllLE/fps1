@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Sits on a spawned first-person weapon and carries its attachments: it swaps the weapon over to the fitted config
 /// (see <see cref="WeaponAttachments.Apply"/>), keeps the attachment models on the gun and draws the red dot reticle
-/// while aiming through a red dot sight.
+/// while aiming through a red-dot or holographic sight, and wakes the thermal overlay when a thermal is fitted.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class WeaponAttachmentHost : MonoBehaviour
@@ -14,6 +14,7 @@ public sealed class WeaponAttachmentHost : MonoBehaviour
     private bool visualsBuilt;
     private bool visualsHadModel;
     private static Texture2D dotTexture;
+    private static Texture2D holoTexture;
 
     public WeaponAttachment Fitted => fitted;
     public GameObject Visuals => visuals;
@@ -62,6 +63,9 @@ public sealed class WeaponAttachmentHost : MonoBehaviour
             RebuildVisuals();
         }
 
+        if ((fitted & WeaponAttachment.Thermal) != 0)
+            ThermalOverlay.Attach(weapon);
+
         return fitted;
     }
 
@@ -87,7 +91,9 @@ public sealed class WeaponAttachmentHost : MonoBehaviour
 
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || (fitted & WeaponAttachment.RedDot) == 0 || weapon == null || !weapon.IsEquipped)
+        bool redDot = (fitted & WeaponAttachment.RedDot) != 0;
+        bool holo = (fitted & WeaponAttachment.Holographic) != 0;
+        if (Event.current.type != EventType.Repaint || (!redDot && !holo) || weapon == null || !weapon.IsEquipped)
             return;
         if (Time.timeScale <= 0f)
             return;
@@ -96,8 +102,12 @@ public sealed class WeaponAttachmentHost : MonoBehaviour
         if (alpha <= 0f)
             return;
 
-        Texture2D texture = DotTexture();
-        float size = Mathf.Max(18f, Screen.height * 0.03f);
+        Texture2D texture = holo ? HoloTexture() : DotTexture();
+        float size = holo
+            ? Mathf.Max(34f, Screen.height * 0.055f)
+            : Mathf.Max(18f, Screen.height * 0.03f);
+        if (holo)
+            alpha *= 0.72f;
         var rect = new Rect(Screen.width * 0.5f - size * 0.5f, Screen.height * 0.5f - size * 0.5f, size, size);
         Color previous = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, alpha);
@@ -133,5 +143,40 @@ public sealed class WeaponAttachmentHost : MonoBehaviour
 
         dotTexture.Apply(false, true);
         return dotTexture;
+    }
+
+    private static Texture2D HoloTexture()
+    {
+        if (holoTexture != null)
+            return holoTexture;
+
+        const int size = 96;
+        holoTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "HoloReticle",
+            hideFlags = HideFlags.HideAndDontSave,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float half = size * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - half) / half;
+                float dy = (y + 0.5f - half) / half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float ring = Mathf.Clamp01(1f - Mathf.Abs(d - 0.42f) / 0.12f);
+                float cross = Mathf.Max(
+                    Mathf.Clamp01(1f - Mathf.Abs(dx) / 0.04f) * Mathf.Clamp01(1f - Mathf.Abs(dy) / 0.55f),
+                    Mathf.Clamp01(1f - Mathf.Abs(dy) / 0.04f) * Mathf.Clamp01(1f - Mathf.Abs(dx) / 0.55f));
+                float glow = Mathf.Pow(Mathf.Clamp01(1f - d), 2.2f) * 0.35f;
+                float a = Mathf.Clamp01(ring * 0.85f + cross * 0.9f + glow);
+                holoTexture.SetPixel(x, y, new Color(1f, 0.45f + cross * 0.2f, 0.12f, a));
+            }
+        }
+
+        holoTexture.Apply(false, true);
+        return holoTexture;
     }
 }

@@ -26,22 +26,37 @@ public sealed class ScopeProfile
     public float Clamp(int index) => Magnifications[Mathf.Clamp(index, 0, Magnifications.Length - 1)];
 
     /// <summary>
-    /// The scope of <paramref name="config"/>, or null when the weapon has none. An explicit
-    /// <see cref="WeaponConfig.scopeMagnifications"/> list wins; otherwise snipers get a scope: a 4x/8x variable one
-    /// for the bolt-action rifle and a fixed 3x for the faster marksman rifle.
+    /// The scope of <paramref name="config"/>, or null when the weapon has none. A fitted 2x or 4x optic attachment
+    /// wins; otherwise an explicit <see cref="WeaponConfig.scopeMagnifications"/> list; otherwise snipers get a scope:
+    /// a 4x/8x variable one for the bolt-action rifle and a fixed 3x for the faster marksman rifle.
     /// </summary>
     public static ScopeProfile For(WeaponConfig config)
     {
         if (config == null)
             return null;
 
-        if (config.scopeMagnifications != null && config.scopeMagnifications.Length > 0)
-            return new ScopeProfile(config.scopeMagnifications);
+        if ((config.attachments & WeaponAttachment.Scope4x) != 0)
+            return new ScopeProfile(new[] { 4f });
+        if ((config.attachments & WeaponAttachment.Scope2x) != 0)
+            return new ScopeProfile(new[] { 2f });
 
-        if (config.weaponType != WeaponType.Sniper)
+        return BuiltIn(config);
+    }
+
+    /// <summary>The scope built into the weapon itself (ignores fitted optic attachments).</summary>
+    public static ScopeProfile BuiltIn(WeaponConfig config)
+    {
+        if (config == null)
             return null;
 
-        return new ScopeProfile(config.fireRate >= MarksmanFireRate ? MarksmanSteps : BoltSteps);
+        WeaponConfig source = config.BaseConfig;
+        if (source.scopeMagnifications != null && source.scopeMagnifications.Length > 0)
+            return new ScopeProfile(source.scopeMagnifications);
+
+        if (source.weaponType != WeaponType.Sniper)
+            return null;
+
+        return new ScopeProfile(source.fireRate >= MarksmanFireRate ? MarksmanSteps : BoltSteps);
     }
 
     /// <summary>Vertical field of view (degrees) that shows <paramref name="magnification"/> times the angular size of <paramref name="baseFov"/>.</summary>

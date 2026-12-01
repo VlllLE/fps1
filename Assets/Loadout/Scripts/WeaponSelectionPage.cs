@@ -477,8 +477,12 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
     private static string UnavailableReason(WeaponConfig config, WeaponAttachment kind)
     {
-        if (kind == WeaponAttachment.RedDot && ScopeProfile.For(config) != null)
+        if ((kind == WeaponAttachment.RedDot || kind == WeaponAttachment.Holographic || kind == WeaponAttachment.Thermal
+            || kind == WeaponAttachment.Scope2x || kind == WeaponAttachment.Scope4x) && ScopeProfile.BuiltIn(config) != null)
             return "Not available: this weapon already has a scope.";
+        if ((kind == WeaponAttachment.Scope2x || kind == WeaponAttachment.Scope4x)
+            && config.weaponType != WeaponType.AssaultRifle && config.weaponType != WeaponType.LMG)
+            return "Not available: magnified scopes fit assault rifles and LMGs.";
         if ((kind == WeaponAttachment.ExtendedMag || kind == WeaponAttachment.DrumMag) && config.perShellReload)
             return "Not available: tube magazine.";
         if (kind == WeaponAttachment.ArmorPiercing && config.weaponType == WeaponType.Shotgun)

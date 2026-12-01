@@ -28,14 +28,23 @@ public static class AttachmentVisuals
     public const string RedDotName = "Attachment_RedDot";
     public const string RedDotGlassName = "RedDotGlass";
     public const string RedDotEmitterName = "RedDotEmitter";
+    public const string HoloName = "Attachment_Holographic";
+    public const string HoloGlassName = "HoloGlass";
+    public const string Scope2xName = "Attachment_Scope2x";
+    public const string Scope4xName = "Attachment_Scope4x";
+    public const string ScopeGlassName = "ScopeGlass";
+    public const string ThermalName = "Attachment_Thermal";
+    public const string ThermalGlassName = "ThermalGlass";
 
     private const WeaponAttachment MuzzleMask = WeaponAttachment.Suppressor | WeaponAttachment.Compensator | WeaponAttachment.FlashHider | WeaponAttachment.MuzzleBrake;
-    private const WeaponAttachment ContainerMask = MuzzleMask | WeaponAttachment.RedDot | WeaponAttachment.VerticalGrip | WeaponAttachment.AngledGrip
+    private const WeaponAttachment OpticMask = WeaponAttachment.RedDot | WeaponAttachment.Holographic | WeaponAttachment.Scope2x | WeaponAttachment.Scope4x | WeaponAttachment.Thermal;
+    private const WeaponAttachment ContainerMask = MuzzleMask | OpticMask | WeaponAttachment.VerticalGrip | WeaponAttachment.AngledGrip
         | WeaponAttachment.LongBarrel | WeaponAttachment.Stock;
 
     private static Material metal;
     private static Material rail;
     private static Material glass;
+    private static Material thermalGlass;
     private static Material dot;
     private static Material tape;
     private static Material apBand;
@@ -130,6 +139,14 @@ public static class AttachmentVisuals
                 BuildStock(container.transform, type, rearReach);
             if ((flags & WeaponAttachment.RedDot) != 0)
                 BuildRedDot(container.transform, type, rearReach);
+            if ((flags & WeaponAttachment.Holographic) != 0)
+                BuildHolographic(container.transform, type, rearReach);
+            if ((flags & WeaponAttachment.Scope2x) != 0)
+                BuildMagnifiedScope(container.transform, type, rearReach, Scope2xName, 0.9f);
+            if ((flags & WeaponAttachment.Scope4x) != 0)
+                BuildMagnifiedScope(container.transform, type, rearReach, Scope4xName, 1.15f);
+            if ((flags & WeaponAttachment.Thermal) != 0)
+                BuildThermal(container.transform, type, rearReach);
         }
 
         if ((flags & WeaponAttachment.ExtendedMag) != 0)
@@ -280,6 +297,57 @@ public static class AttachmentVisuals
         AddCube(sight.transform, RedDotGlassName, new Vector3(0.022f, 0.026f, 0.002f), new Vector3(0f, 0.024f, 0.02f), Glass());
         GameObject emitter = AddCube(sight.transform, RedDotEmitterName, new Vector3(0.0045f, 0.0045f, 0.0045f), new Vector3(0f, 0.024f, 0.014f), Dot());
         emitter.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    private static void BuildHolographic(Transform container, WeaponType type, float rearReach)
+    {
+        float scale = type == WeaponType.Pistol ? 0.85f : 1.05f;
+        float railHeight = type == WeaponType.SMG ? 0.04f : type == WeaponType.Pistol ? 0.03f : 0.036f;
+        float fraction = type == WeaponType.Pistol ? 0.42f : type == WeaponType.Shotgun ? 0.5f : 0.55f;
+        float z = -rearReach * fraction;
+
+        var sight = new GameObject(HoloName);
+        sight.transform.SetParent(container, false);
+        sight.transform.localPosition = new Vector3(0f, railHeight, z);
+        sight.transform.localScale = Vector3.one * scale;
+
+        AddCube(sight.transform, "Base", new Vector3(0.046f, 0.01f, 0.07f), new Vector3(0f, 0.005f, 0f), Rail());
+        AddCube(sight.transform, "Frame", new Vector3(0.052f, 0.048f, 0.012f), new Vector3(0f, 0.034f, 0.01f), Metal());
+        AddCube(sight.transform, HoloGlassName, new Vector3(0.04f, 0.036f, 0.002f), new Vector3(0f, 0.034f, 0.016f), Glass());
+    }
+
+    private static void BuildMagnifiedScope(Transform container, WeaponType type, float rearReach, string name, float lengthScale)
+    {
+        float railHeight = type == WeaponType.SMG ? 0.042f : 0.038f;
+        float fraction = 0.52f;
+        float z = -rearReach * fraction;
+        float length = 0.11f * lengthScale;
+
+        var sight = new GameObject(name);
+        sight.transform.SetParent(container, false);
+        sight.transform.localPosition = new Vector3(0f, railHeight, z);
+
+        AddCube(sight.transform, "Mount", new Vector3(0.03f, 0.012f, length * 0.7f), new Vector3(0f, 0.006f, 0f), Rail());
+        AddCylinder(sight.transform, "Tube", 0.016f * lengthScale, length, new Vector3(0f, 0.028f, 0f), Metal());
+        AddCylinder(sight.transform, "Eyepiece", 0.02f * lengthScale, 0.02f, new Vector3(0f, 0.028f, -length * 0.42f), Rail());
+        AddCylinder(sight.transform, "Objective", 0.022f * lengthScale, 0.018f, new Vector3(0f, 0.028f, length * 0.42f), Rail());
+        AddCube(sight.transform, ScopeGlassName, new Vector3(0.018f * lengthScale, 0.018f * lengthScale, 0.002f), new Vector3(0f, 0.028f, length * 0.5f), Glass());
+    }
+
+    private static void BuildThermal(Transform container, WeaponType type, float rearReach)
+    {
+        float railHeight = type == WeaponType.SMG ? 0.04f : type == WeaponType.Pistol ? 0.03f : 0.036f;
+        float fraction = type == WeaponType.Pistol ? 0.42f : 0.55f;
+        float z = -rearReach * fraction;
+
+        var sight = new GameObject(ThermalName);
+        sight.transform.SetParent(container, false);
+        sight.transform.localPosition = new Vector3(0f, railHeight, z);
+
+        AddCube(sight.transform, "Base", new Vector3(0.04f, 0.01f, 0.08f), new Vector3(0f, 0.005f, 0f), Rail());
+        AddCube(sight.transform, "Body", new Vector3(0.05f, 0.04f, 0.07f), new Vector3(0f, 0.03f, 0f), Metal());
+        AddCube(sight.transform, "LensHood", new Vector3(0.036f, 0.036f, 0.02f), new Vector3(0f, 0.03f, 0.04f), Rail());
+        AddCube(sight.transform, ThermalGlassName, new Vector3(0.028f, 0.028f, 0.002f), new Vector3(0f, 0.03f, 0.05f), ThermalGlass());
     }
 
     private static Transform BuildGripMount(Transform container, string name, WeaponType type, float rearReach)
@@ -493,6 +561,11 @@ public static class AttachmentVisuals
     private static Material Glass()
     {
         return glass != null ? glass : glass = MakeMaterial("AttachmentGlass", "Sprites/Default", new Color(0.55f, 0.85f, 1f, 0.22f), 0f, 0f);
+    }
+
+    private static Material ThermalGlass()
+    {
+        return thermalGlass != null ? thermalGlass : thermalGlass = MakeMaterial("AttachmentThermalGlass", "Sprites/Default", new Color(0.2f, 1f, 0.35f, 0.45f), 0f, 0f);
     }
 
     private static Material Dot()

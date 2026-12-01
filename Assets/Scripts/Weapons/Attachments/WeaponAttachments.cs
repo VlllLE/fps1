@@ -23,7 +23,11 @@ public enum WeaponAttachment
     VerticalGrip = 512,
     AngledGrip = 1024,
     LongBarrel = 2048,
-    Stock = 4096
+    Stock = 4096,
+    Holographic = 8192,
+    Scope2x = 16384,
+    Scope4x = 32768,
+    Thermal = 65536
 }
 
 /// <summary>The places on a gun that take one attachment each.</summary>
@@ -97,6 +101,12 @@ public static class WeaponAttachments
     public const float StockSway = 0.6f;
     public const float StockBob = 0.5f;
 
+    public const float HoloAdsSpeed = 0.9f;
+    public const float HoloAdsSpread = 0.92f;
+    public const float Scope2xAdsSpeed = 1.1f;
+    public const float Scope4xAdsSpeed = 1.2f;
+    public const float ThermalAdsSpeed = 1.05f;
+
     private struct Info
     {
         public WeaponAttachment attachment;
@@ -111,6 +121,10 @@ public static class WeaponAttachments
         new Info { attachment = WeaponAttachment.FastMag, slot = AttachmentSlot.Magazine, name = "Fast Mag", shortName = "Fast Mag" },
         new Info { attachment = WeaponAttachment.DrumMag, slot = AttachmentSlot.Magazine, name = "Drum Mag", shortName = "Drum" },
         new Info { attachment = WeaponAttachment.RedDot, slot = AttachmentSlot.Optic, name = "Red Dot Sight", shortName = "Red Dot" },
+        new Info { attachment = WeaponAttachment.Holographic, slot = AttachmentSlot.Optic, name = "Holographic Sight", shortName = "Holo" },
+        new Info { attachment = WeaponAttachment.Scope2x, slot = AttachmentSlot.Optic, name = "2x Scope", shortName = "2x" },
+        new Info { attachment = WeaponAttachment.Scope4x, slot = AttachmentSlot.Optic, name = "4x Scope", shortName = "4x" },
+        new Info { attachment = WeaponAttachment.Thermal, slot = AttachmentSlot.Optic, name = "Thermal Sight", shortName = "Thermal" },
         new Info { attachment = WeaponAttachment.Suppressor, slot = AttachmentSlot.Muzzle, name = "Suppressor", shortName = "Suppressor" },
         new Info { attachment = WeaponAttachment.Compensator, slot = AttachmentSlot.Muzzle, name = "Compensator", shortName = "Comp." },
         new Info { attachment = WeaponAttachment.FlashHider, slot = AttachmentSlot.Muzzle, name = "Flash Hider", shortName = "Flash Hider" },
@@ -280,6 +294,17 @@ public static class WeaponAttachments
             case WeaponAttachment.RedDot:
                 return "Red dot reticle when aiming. Aims " + Mathf.RoundToInt((1f - RedDotAdsSpeed) * 100f) + "% faster, aimed spread "
                     + Mathf.RoundToInt((1f - RedDotAdsSpread) * 100f) + "% tighter";
+            case WeaponAttachment.Holographic:
+                return "Bigger, softer holographic reticle when aiming. Aims " + Mathf.RoundToInt((1f - HoloAdsSpeed) * 100f) + "% faster, aimed spread "
+                    + Mathf.RoundToInt((1f - HoloAdsSpread) * 100f) + "% tighter";
+            case WeaponAttachment.Scope2x:
+                return "2x magnified scope when aiming (scope picture). Aims " + Mathf.RoundToInt((Scope2xAdsSpeed - 1f) * 100f) + "% slower";
+            case WeaponAttachment.Scope4x:
+                return "4x magnified scope when aiming (scope picture). Aims " + Mathf.RoundToInt((Scope4xAdsSpeed - 1f) * 100f) + "% slower";
+            case WeaponAttachment.Thermal:
+                return "Green thermal view that marks enemies through walls for " + ThermalSight.ActiveSeconds.ToString("0.#")
+                    + " s while aiming, then a " + ThermalSight.CooldownSeconds.ToString("0.#") + " s cooldown. Aims "
+                    + Mathf.RoundToInt((ThermalAdsSpeed - 1f) * 100f) + "% slower";
             case WeaponAttachment.Suppressor:
                 return "Quiet, hidden flash and faint tracer. Damage " + Percent(SuppressorDamage, true) + ", range " + Percent(SuppressorRange, true);
             case WeaponAttachment.Compensator:
@@ -370,7 +395,13 @@ public static class WeaponAttachments
             case WeaponAttachment.LongBarrel:
                 return true;
             case WeaponAttachment.RedDot:
-                return ScopeProfile.For(source) == null;
+            case WeaponAttachment.Holographic:
+            case WeaponAttachment.Thermal:
+                return ScopeProfile.BuiltIn(source) == null;
+            case WeaponAttachment.Scope2x:
+            case WeaponAttachment.Scope4x:
+                return ScopeProfile.BuiltIn(source) == null
+                    && (source.weaponType == WeaponType.AssaultRifle || source.weaponType == WeaponType.LMG);
             case WeaponAttachment.Suppressor:
             case WeaponAttachment.Compensator:
             case WeaponAttachment.FlashHider:
@@ -489,6 +520,21 @@ public static class WeaponAttachments
             copy.adsSpeed = copy.adsSpeed * RedDotAdsSpeed;
             copy.adsSpread = baseConfig.adsSpread * RedDotAdsSpread;
         }
+
+        if ((fitted & WeaponAttachment.Holographic) != 0)
+        {
+            copy.adsSpeed = copy.adsSpeed * HoloAdsSpeed;
+            copy.adsSpread = baseConfig.adsSpread * HoloAdsSpread;
+        }
+
+        if ((fitted & WeaponAttachment.Scope2x) != 0)
+            copy.adsSpeed = copy.adsSpeed * Scope2xAdsSpeed;
+
+        if ((fitted & WeaponAttachment.Scope4x) != 0)
+            copy.adsSpeed = copy.adsSpeed * Scope4xAdsSpeed;
+
+        if ((fitted & WeaponAttachment.Thermal) != 0)
+            copy.adsSpeed = copy.adsSpeed * ThermalAdsSpeed;
 
         if ((fitted & WeaponAttachment.Suppressor) != 0)
         {
