@@ -4,9 +4,9 @@ using UnityEngine;
 
 /// <summary>
 /// The weapon selection screen inside <see cref="LoadoutPauseMenu"/>: class and primary on the left; on the right a live
-/// preview of the primary plus two tabs, the weapon summary and "Camo &amp; Attachments" (a camo with a small swatch of its
-/// texture each, and the attachments; hover a camo to preview it before picking). A Primary / Karambit switch on that tab
-/// chooses which weapon the camo list applies to; the karambit takes a camo but no attachments. The secondary is always the
+/// preview plus two tabs — weapon summary, and "Camo &amp; Attachments". That tab splits camo and attachment slots into
+/// their own panels (a Camo / Attachments switch) so the lists are not one cramped stack. A Primary / Karambit switch
+/// chooses the weapon; the karambit shows only the camo panel (no attachment clutter). The secondary is always the
 /// karambit and is not selectable.
 /// Every click is queued and executed in Update, never inside OnGUI, so the IMGUI layout stays stable.
 /// </summary>
@@ -19,14 +19,23 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         CamoAttachments = 1
     }
 
-    /// <summary>Which weapon the camo list of the Camo &amp; Attachments tab applies to.</summary>
+    /// <summary>Which weapon the Camo &amp; Attachments tab edits.</summary>
     public enum CamoTarget
     {
         Primary = 0,
         Karambit = 1
     }
 
+    /// <summary>Which panel of the Camo &amp; Attachments tab is open (attachments only apply to the primary).</summary>
+    public enum CamoSection
+    {
+        Camo = 0,
+        Attachments = 1
+    }
+
     public const string CamoTabLabel = "Camo & Attachments";
+    public const string CamoSectionLabel = "Camo";
+    public const string AttachmentsSectionLabel = "Attachments";
     private const float CamoRowHeight = 36f;
     private const float CamoTwoColumnWidth = 420f;
     private const float NarrowPageWidth = 640f;
@@ -39,8 +48,10 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     private bool shown;
     private PageTab tab = PageTab.Weapon;
     private CamoTarget camoTarget = CamoTarget.Primary;
+    private CamoSection camoSection = CamoSection.Camo;
     private Vector2 leftScroll;
     private Vector2 skinScroll;
+    private Vector2 attachmentScroll;
     private bool hasHover;
     private WeaponSkinDefinition hoveredSkin;
     private bool hoverFound;
@@ -61,6 +72,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     public bool IsShown => shown;
     public PageTab Tab => tab;
     public CamoTarget Target => camoTarget;
+    public CamoSection Section => EffectiveSection;
     public WeaponPreviewRig PreviewRig => rig;
 
     public WeaponLoadoutService Service
@@ -127,7 +139,19 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     public void SetTarget(CamoTarget value)
     {
         camoTarget = value;
+        if (!ShowsAttachmentsFor(camoTarget))
+            camoSection = CamoSection.Camo;
     }
+
+    /// <summary>Opens the Camo or Attachments panel. Attachments are ignored while the karambit is targeted.</summary>
+    public void SetSection(CamoSection value)
+    {
+        camoSection = ShowsAttachmentsFor(camoTarget) ? value : CamoSection.Camo;
+    }
+
+    /// <summary>The panel currently shown (attachments collapse to camo for the karambit).</summary>
+    private CamoSection EffectiveSection =>
+        ShowsAttachmentsFor(camoTarget) ? camoSection : CamoSection.Camo;
 
     /// <summary>The weapon the camo list currently edits: the karambit when it is switched to, else the primary.</summary>
     public LoadoutWeaponEntry TargetWeapon
@@ -355,7 +379,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         if (sidearm != null)
             GUILayout.Label(sidearm.DisplayName + " camo: " + WeaponLoadoutCatalog.SkinDisplayName(svc.GetSelectedSkin(sidearm.Id)), labelStyle);
         GUILayout.Space(6f);
-        GUILayout.Label("Pick a camo and attachments on the " + CamoTabLabel + " tab (switch between the primary and the karambit there). The sidearm is always the karambit.", captionSmallStyle);
+        GUILayout.Label("Open " + CamoTabLabel + " — Camo and Attachments are separate panels; switch Primary / Karambit for skins. The sidearm is always the karambit.", captionSmallStyle);
         GUILayout.FlexibleSpace();
     }
 
@@ -368,18 +392,25 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         if (sidearm != null)
             DrawTargetSwitch(primary, sidearm);
 
+        if (ShowsAttachmentsFor(camoTarget))
+            DrawSectionSwitch();
+        else
+            GUILayout.Label("Karambit camo — no attachments on the sidearm.", captionSmallStyle);
+
         LoadoutWeaponEntry weapon = camoTarget == CamoTarget.Karambit && sidearm != null ? sidearm : primary;
+        CamoSection section = EffectiveSection;
+        if (section == CamoSection.Attachments)
+        {
+            DrawAttachmentSection(svc, primary, rightWidth < CamoTwoColumnWidth - 20f);
+            return;
+        }
+
         WeaponSkinDefinition chosen = svc.GetSelectedSkin(weapon.Id);
         WeaponSkinDefinition displayed = hasHover ? hoveredSkin : chosen;
         string camoName = WeaponLoadoutCatalog.SkinDisplayName(displayed) + (displayed != null ? $" ({displayed.rarity})" : string.Empty);
-        GUILayout.Label((hasHover ? "CAMO — previewing " : "CAMO — ") + camoName, headerStyle);
+        string owner = camoTarget == CamoTarget.Karambit ? "Karambit" : weapon.DisplayName;
+        GUILayout.Label((hasHover ? "CAMO — previewing " : "CAMO — ") + owner + " · " + camoName, headerStyle);
         DrawCamoList(svc, catalog, weapon, chosen, rightWidth);
-
-        if (ShowsAttachmentsFor(camoTarget))
-        {
-            GUILayout.Space(4f);
-            DrawAttachmentSection(svc, primary, rightWidth < CamoTwoColumnWidth - 20f);
-        }
     }
 
     private void DrawTargetSwitch(LoadoutWeaponEntry primary, LoadoutWeaponEntry sidearm)
@@ -392,7 +423,28 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             pending.Enqueue(() =>
             {
                 camoTarget = wanted;
+                if (!ShowsAttachmentsFor(wanted))
+                    camoSection = CamoSection.Camo;
                 skinScroll = Vector2.zero;
+                attachmentScroll = Vector2.zero;
+            });
+        }
+    }
+
+    private void DrawSectionSwitch()
+    {
+        string[] labels = { CamoSectionLabel, AttachmentsSectionLabel };
+        int picked = GUILayout.Toolbar((int)camoSection, labels, tabStyle, GUILayout.Height(26f));
+        if (picked != (int)camoSection)
+        {
+            CamoSection wanted = (CamoSection)picked;
+            pending.Enqueue(() =>
+            {
+                camoSection = wanted;
+                if (wanted == CamoSection.Camo)
+                    skinScroll = Vector2.zero;
+                else
+                    attachmentScroll = Vector2.zero;
             });
         }
     }
@@ -409,6 +461,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             return;
         }
 
+        attachmentScroll = GUILayout.BeginScrollView(attachmentScroll, false, false, GUILayout.ExpandHeight(true));
+
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
         string hovered = null;
         string fittedText = string.Empty;
@@ -423,7 +477,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 continue;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(compact ? 54f : 64f), GUILayout.Height(26f));
+            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(compact ? 54f : 64f), GUILayout.Height(28f));
             for (int i = 0; i < kinds.Count; i++)
             {
                 WeaponAttachment kind = kinds[i];
@@ -434,7 +488,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                     fittedText += (fittedText.Length > 0 ? ", " : string.Empty) + WeaponAttachments.ShortName(kind);
 
                 GUI.enabled = allowed;
-                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(28f), GUILayout.ExpandWidth(true));
                 bool useShort = compact || rect.width < 150f;
                 bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (useShort ? WeaponAttachments.ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
                 GUI.enabled = true;
@@ -449,10 +503,12 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             }
 
             for (int i = kinds.Count; i < columns; i++)
-                GUILayout.Label(GUIContent.none, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+                GUILayout.Label(GUIContent.none, GUILayout.Height(28f), GUILayout.ExpandWidth(true));
 
             GUILayout.EndHorizontal();
         }
+
+        GUILayout.EndScrollView();
 
         if (Event.current.type == EventType.Repaint)
         {

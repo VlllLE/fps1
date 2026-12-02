@@ -57,6 +57,7 @@ public class CamoAttachmentsTabPlayModeTests
 
         Assert.IsTrue(menu.IsOpen);
         Assert.IsTrue(page.IsShown);
+        Assert.AreEqual(WeaponSelectionPage.CamoSection.Camo, page.Section, "opens on the camo panel");
 
         foreach (WeaponSkinDefinition skin in service.Catalog.skins)
             Assert.IsNotNull(CamoSwatch.TileTexture(skin, out _), skin.name);
@@ -64,6 +65,32 @@ public class CamoAttachmentsTabPlayModeTests
 
         LoadoutWeaponEntry primary = service.Catalog.FindWeapon(service.Selection.PrimaryId);
         Assert.IsTrue(WeaponAttachments.AllowedFor(primary.EffectiveConfig).Count > 0, "the equipped primary takes attachments");
+
+        page.SetSection(WeaponSelectionPage.CamoSection.Attachments);
+        Assert.AreEqual(WeaponSelectionPage.CamoSection.Attachments, page.Section);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator CamoTab_SplitsCamoAndAttachments_AndKarambitStaysOnCamoOnly()
+    {
+        menu.SetOpen(true);
+        page.SetTab(WeaponSelectionPage.PageTab.CamoAttachments);
+        page.SetTarget(WeaponSelectionPage.CamoTarget.Primary);
+        page.SetSection(WeaponSelectionPage.CamoSection.Attachments);
+        for (int i = 0; i < 4; i++)
+            yield return null;
+
+        Assert.AreEqual(WeaponSelectionPage.CamoSection.Attachments, page.Section);
+        Assert.IsTrue(WeaponSelectionPage.ShowsAttachmentsFor(page.Target));
+
+        page.SetTarget(WeaponSelectionPage.CamoTarget.Karambit);
+        Assert.AreEqual(WeaponSelectionPage.CamoSection.Camo, page.Section, "karambit collapses to the camo panel");
+        Assert.IsFalse(WeaponSelectionPage.ShowsAttachmentsFor(page.Target));
+
+        page.SetSection(WeaponSelectionPage.CamoSection.Attachments);
+        Assert.AreEqual(WeaponSelectionPage.CamoSection.Camo, page.Section, "attachments cannot open for the karambit");
+        yield return null;
     }
 
     [UnityTest]
