@@ -54,6 +54,9 @@ public class KarambitHoldPlayModeTests
         Vector3 leftLocal = arms.ArmsRoot.InverseTransformPoint(arms.LeftHand.position);
         Vector3 rightLocal = arms.ArmsRoot.InverseTransformPoint(arms.RightHand.position);
         Assert.That(Vector3.Distance(leftLocal, rightLocal), Is.GreaterThan(0.25f));
+        Assert.That(leftLocal.x, Is.LessThan(-0.15f), "left fist stays on the bottom-left");
+        Assert.That(leftLocal.y, Is.GreaterThan(-0.40f), "left fist stays in frame");
+        Assert.That(arms.GetFingerCurl(false), Is.GreaterThan(0.85f), "left ready fist is closed");
     }
 
     [UnityTest]

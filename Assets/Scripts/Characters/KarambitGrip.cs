@@ -1,9 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// How the karambit sits in the right hand. The knife is rigidly attached to the fist: the handle lies across the curled fingers
-/// (hand-local X, ring end toward the index finger / thumb side), the blade leaves the little-finger side of the fist and sweeps
-/// forward, and the finger ring encircles the index finger. Hand-local axes: -Y along the fingers, +Z out of the palm, +X to the thumb.
+/// How the karambit sits in the right hand. Reverse / icepick grip: the handle lies across the curled fingers
+/// (hand-local X, ring end toward the index finger / thumb side), the blade leaves the little-finger side of the fist and
+/// sweeps toward screen centre, and the finger ring encircles the index finger. Hand-local axes: -Y along the fingers,
+/// +Z out of the palm, +X to the thumb.
 /// </summary>
 public static class KarambitGrip
 {
@@ -13,10 +14,20 @@ public static class KarambitGrip
     /// <summary>Knife model origin (grip centre) in hand-local space for an arm built at <see cref="HandFistPose.DesignScale"/>.</summary>
     public static readonly Vector3 ModelInHandPosition = new Vector3(-0.03f, -0.10f, 0.045f);
 
-    /// <summary>Where the fist rests relative to the camera when the knife is idle: knife centre, blade heading (forward, left and up) and palm normal (up and toward the thumb side).</summary>
-    public static readonly Vector3 RestGripCenter = new Vector3(0.18f, -0.22f, 0.45f);
-    public static readonly Vector3 RestBladeDirection = new Vector3(-0.7f, 0.45f, 0.55f).normalized;
-    public static readonly Vector3 RestPalmNormal = new Vector3(0.3f, 0.8f, -0.2f).normalized;
+    /// <summary>
+    /// Camera-space offset of the first-person <c>WeaponHolder</c> (see PlayerCharacter). Held model locals are authored
+    /// relative to this so the grip centre lands on <see cref="RestGripCenter"/>.
+    /// </summary>
+    public static readonly Vector3 WeaponHolderLocal = new Vector3(0.3f, -0.2f, 0.5f);
+
+    /// <summary>
+    /// Where the fist rests relative to the camera when the knife is idle (CS-style reverse ready): lower-right of frame,
+    /// blade leaving the pinky side toward screen centre (left and up), palm mostly toward the camera.
+    /// Kept high enough to stay inside a ~65° FP FOV.
+    /// </summary>
+    public static readonly Vector3 RestGripCenter = new Vector3(0.26f, -0.20f, 0.44f);
+    public static readonly Vector3 RestBladeDirection = new Vector3(-0.70f, 0.55f, 0.45f).normalized;
+    public static readonly Vector3 RestPalmNormal = new Vector3(0.10f, 0.50f, 0.86f).normalized;
 
     /// <summary>Hand rotation in camera space that points the blade along <see cref="RestBladeDirection"/> with the palm facing <see cref="RestPalmNormal"/>.</summary>
     public static Quaternion RestHandRotation
@@ -31,8 +42,9 @@ public static class KarambitGrip
     }
 
     /// <summary>Knife pose in weapon space as authored on the prefab (the first-person arms and the third-person profile both derive the hand from it).</summary>
-    public static readonly Vector3 HeldModelPosition = new Vector3(-0.12f, -0.02f, -0.05f);
-    public static readonly Quaternion HeldModelRotation = new Quaternion(-0.445637f, -0.160366f, 0.535828f, 0.698984f);
+    public static Vector3 HeldModelPosition => RestGripCenter - WeaponHolderLocal;
+
+    public static Quaternion HeldModelRotation => RestHandRotation * ModelInHandRotation;
 
     /// <summary>Hand bone pose that holds a knife whose model is at <paramref name="modelPosition"/>/<paramref name="modelRotation"/>.</summary>
     public static void GetHandPose(Vector3 modelPosition, Quaternion modelRotation, float armScale, out Vector3 wrist, out Quaternion hand)
