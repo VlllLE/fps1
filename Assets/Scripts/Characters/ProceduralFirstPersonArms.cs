@@ -69,6 +69,8 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
     private float meleeBlend;
     private float fistWeight;
     private readonly List<SkinnedMeshRenderer> fistRenderers = new List<SkinnedMeshRenderer>();
+    private float fingerCurlLeft = HumanoidAnimator.RelaxedFingerCurl;
+    private float fingerCurlRight = HumanoidAnimator.RelaxedFingerCurl;
     private float nextWeaponScan;
     private readonly List<Renderer> magazineParts = new List<Renderer>();
     private float nextMagazineScan;
@@ -204,24 +206,100 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         Transform weapon = heldWeapon.transform;
         Vector3 shoulder = right ? rightShoulder : leftShoulder;
         float backOff = HumanoidAnimator.PalmOffset * armScale;
-        Vector3 point;
         if (right)
         {
-            point = transform.InverseTransformPoint(weapon.TransformPoint(heldProfile.rightGrip));
+            // Same palm→wrist as third person: grip point is the palm, wrist sits along the hand frame
+            // (plus an outside bias so FP finger curl wraps the mesh instead of cutting through it).
+            Vector3 palmWeapon = heldProfile.rightGrip + Vector3.right * (backOff * 1.05f);
+            target = WristFromPalmWeapon(weapon, palmWeapon, true, heldProfile.rightFingers, heldProfile.rightPalmNormal, backOff);
         }
         else
         {
             Vector3 front = transform.InverseTransformPoint(weapon.TransformPoint(heldProfile.leftGrip));
             Vector3 rear = transform.InverseTransformPoint(weapon.TransformPoint(heldProfile.leftGripRear));
-            point = ClampSupportGrip(shoulder, front, rear, MaxReach + backOff);
+            Vector3 point = ClampSupportGrip(shoulder, front, rear, MaxReach + backOff);
             point = ApplyMagazineFollow(point);
+
+            // Palm on the rail (weapon-local), wrist via the profile hand frame — not shoulder-backoff, which floated
+            // the glove left of the handguard while Depth stayed 0 so preferForward never ran.
+            Vector3 palmNormal = heldProfile.leftPalmNormal.sqrMagnitude > 1e-8f
+                ? heldProfile.leftPalmNormal
+                : new Vector3(0.3f, 0.95f, 0f);
+            bool inspecting = heldWeapon.IsInspecting;
+
+            // Palm on the handguard column; a little up along the profile normal so the glove cups the rail.
+            Vector3 SeatPalm(Vector3 alongRail)
+            {
+                Vector3 seat = palmNormal.normalized * (backOff * 0.45f);
+                Vector3 palm = new Vector3(heldProfile.leftGrip.x, alongRail.y + seat.y, alongRail.z);
+                if (heldProfile.category == HoldCategory.Lmg)
+                    palm.y += backOff * 0.9f;
+                return palm;
+            }
+
+            Vector3 railPalm = weapon.InverseTransformPoint(transform.TransformPoint(ProjectOnHandguard(point, front, rear)));
+            Vector3 seated = WristFromPalmWeapon(weapon, SeatPalm(railPalm), false, heldProfile.leftFingers, palmNormal, backOff);
+            Vector3 cleared = ClearSupportWristOfMagazine(weapon, seated, shoulder);
+
+            if (inspecting)
+            {
+                // Inspect may slide out; do not re-pin X or the mag clearance is undone.
+                Vector3 away = transform.InverseTransformDirection(weapon.TransformDirection(Vector3.left));
+                target = away.sqrMagnitude > 1e-8f ? cleared + away.normalized * 0.07f : cleared;
+            }
+            else
+            {
+                // Rest/ADS: keep a forward handguard slide from clearance; refuse a pure outward (left) float.
+                Vector3 seatedRail = ProjectOnHandguard(seated, front, rear);
+                Vector3 clearedRail = ProjectOnHandguard(cleared, front, rear);
+                if ((clearedRail - seatedRail).sqrMagnitude > 1e-6f)
+                {
+                    Vector3 slid = weapon.InverseTransformPoint(transform.TransformPoint(clearedRail));
+                    target = WristFromPalmWeapon(weapon, SeatPalm(slid), false, heldProfile.leftFingers, palmNormal, backOff);
+                }
+                else
+                    target = WristFromPalmWeapon(weapon, SeatPalm(heldProfile.leftGrip), false, heldProfile.leftFingers, palmNormal, backOff);
+            }
         }
 
-        Vector3 toShoulder = shoulder - point;
-        target = toShoulder.sqrMagnitude > 1e-6f ? point + toShoulder.normalized * backOff : point;
-        if (!right)
-            target = ClearSupportWristOfMagazine(weapon, target, shoulder);
         return true;
+    }
+
+    /// <summary>
+    /// Seats the support palm on the handguard segment. Prefer-forward clearance alone could not fix the float:
+    /// shoulder-backoff put the wrist beside the rail but still outside the magazine box, so Depth was 0 and
+    /// PushWristClear was a no-op.
+    /// </summary>
+    public static Vector3 ProjectOnHandguard(Vector3 wrist, Vector3 front, Vector3 rear)
+    {
+        Vector3 axis = rear - front;
+        if (axis.sqrMagnitude < 1e-10f)
+            return front;
+        float t = Mathf.Clamp01(Vector3.Dot(wrist - front, axis) / axis.sqrMagnitude);
+        return front + axis * t;
+    }
+
+    /// <summary>Palm on the rail + offset along <paramref name="palmOut"/> (tests / helpers). Live grips use <see cref="WristFromPalmWeapon"/>.</summary>
+    public static Vector3 KeepSupportWristOnHandguard(Vector3 wrist, Vector3 front, Vector3 rear, Vector3 palmOut, float palmSeparation)
+    {
+        Vector3 onRail = ProjectOnHandguard(wrist, front, rear);
+        if (palmOut.sqrMagnitude < 1e-8f)
+            return onRail;
+        Vector3 axis = rear - front;
+        Vector3 outward = palmOut;
+        if (axis.sqrMagnitude > 1e-10f)
+            outward -= Vector3.Dot(outward, axis.normalized) * axis.normalized;
+        if (outward.sqrMagnitude < 1e-8f)
+            outward = palmOut;
+        return onRail + outward.normalized * Mathf.Max(0f, palmSeparation);
+    }
+
+    /// <summary>Camera-space wrist from a weapon-local palm, matching third-person <see cref="GunHoldCatalog.HandRotation"/>.</summary>
+    private Vector3 WristFromPalmWeapon(Transform weapon, Vector3 palmWeapon, bool right, Vector3 fingers, Vector3 palmNormal, float palmOffset)
+    {
+        Quaternion frame = GunHoldCatalog.HandRotation(right, fingers, palmNormal);
+        Vector3 wristWorld = weapon.TransformPoint(palmWeapon) + weapon.rotation * (frame * new Vector3(0f, palmOffset, 0f));
+        return transform.InverseTransformPoint(wristWorld);
     }
 
     private Vector3 ClearSupportWristOfMagazine(Transform weapon, Vector3 wristCamera, Vector3 shoulderCamera)
@@ -235,9 +313,10 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         // Same clearance depth always (glove must clear large mags). Resting / ADS prefer a forward handguard
         // slide so the hand stays on the gun; inspect may slide out to the left when the gun rolls.
         bool inspecting = heldWeapon != null && heldWeapon.IsInspecting;
+        float margin = inspecting ? SupportArmClearance.WristMargin * 1.15f : SupportArmClearance.WristMargin;
+        float outward = inspecting ? SupportArmClearance.OutwardMargin : SupportArmClearance.RestOutwardMargin;
         Vector3 pushed = SupportArmClearance.PushWristClear(
-            magazineBox, local, SupportArmClearance.WristMargin, SupportArmClearance.OutwardMargin,
-            shoulderLocal, MaxReach, preferForward: !inspecting);
+            magazineBox, local, margin, outward, shoulderLocal, MaxReach * (inspecting ? 1.08f : 1f), preferForward: !inspecting);
         return pushed == local ? wristCamera : transform.InverseTransformPoint(weapon.TransformPoint(pushed));
     }
 
@@ -330,16 +409,21 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         heldProfile = null;
         heldMagazine = null;
         heldMeleeModel = null;
-        if (Time.unscaledTime < nextWeaponScan)
-            return false;
-        nextWeaponScan = Time.unscaledTime + 0.2f;
 
         Transform holder = ResolveWeaponHolder();
         if (holder == null)
             return false;
+
         WeaponController found = holder.GetComponentInChildren<WeaponController>(false);
         if (found == null || found.Config == null)
+        {
+            // Throttle only empty scans — never ignore a gun that just appeared under the holder
+            // (Build() solves once with no weapon and used to block the next 0.2s of real grips).
+            if (Time.unscaledTime < nextWeaponScan)
+                return false;
+            nextWeaponScan = Time.unscaledTime + 0.2f;
             return false;
+        }
 
         heldWeapon = found;
         heldProfile = GunHoldCatalog.Get(found.Config, found.gameObject);
@@ -444,11 +528,14 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         else
         {
             rightTarget = GetGripTargetLocal(true);
+            // Keep AimDown hand roll for FP skinned gloves — GunHoldCatalog.HandRotation matches third-person
+            // bones but swings the FP glove mesh off the rail/grip.
         }
 
         SolveArm(rightArm, rightShoulder + new Vector3(0f, breathe, 0f), rightTarget, rightHandRotation);
         SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null, ShouldSwingSupportElbowClear());
         ApplyFist(HoldsMelee ? 1f : 0f);
+        ApplyWeaponFingerCurl();
     }
 
     /// <summary>Current weight (0-1) of the closed-fist blend shape on the right hand.</summary>
@@ -483,6 +570,52 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
                 renderer.SetBlendShapeWeight(index, fistWeight * 100f);
         }
     }
+
+    /// <summary>How far FP fingers close on a held gun (0 = flat, 1 = fist). Shyer than third-person: FP camera sits closer, so a full wrap cuts through the pistol-grip mesh.</summary>
+    public static float FpGripCurl(bool right, HoldCategory category)
+    {
+        switch (category)
+        {
+            case HoldCategory.Melee:
+                return 1f;
+            case HoldCategory.Pistol:
+                return right ? 0.66f : HumanoidAnimator.RelaxedFingerCurl;
+            case HoldCategory.Shotgun:
+                return right ? 0.64f : 0.64f;
+            case HoldCategory.Lmg:
+                return right ? 0.64f : 0.62f;
+            default:
+                return right ? 0.64f : 0.58f;
+        }
+    }
+
+    private void ApplyWeaponFingerCurl()
+    {
+        float leftTarget = HumanoidAnimator.RelaxedFingerCurl;
+        float rightTarget = HumanoidAnimator.RelaxedFingerCurl;
+        if (HoldsMelee)
+        {
+            rightTarget = 1f;
+            leftTarget = HumanoidAnimator.RelaxedFingerCurl;
+        }
+        else if (heldProfile != null && ResolveHeldWeapon())
+        {
+            rightTarget = FpGripCurl(true, heldProfile.category);
+            bool inspecting = heldWeapon != null && heldWeapon.IsInspecting;
+            leftTarget = heldWeapon != null && heldWeapon.IsReloading
+                ? 0.5f
+                : (inspecting ? HumanoidAnimator.RelaxedFingerCurl : FpGripCurl(false, heldProfile.category));
+        }
+
+        float speed = Application.isPlaying ? Time.deltaTime * 14f : 1f;
+        fingerCurlLeft = Mathf.MoveTowards(fingerCurlLeft, leftTarget, speed);
+        fingerCurlRight = Mathf.MoveTowards(fingerCurlRight, rightTarget, speed);
+        if (soldierBuild != null)
+            soldierBuild.SetFingerCurl(fingerCurlLeft, fingerCurlRight);
+    }
+
+    /// <summary>Current FP finger curl (0..1) after smoothing — for tests.</summary>
+    public float GetFingerCurl(bool right) => right ? fingerCurlRight : fingerCurlLeft;
 
     private void BuildArm(Arm arm)
     {
@@ -620,7 +753,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             SupportArmClearance.SwingElbowClear(magazineBox, s, e, w, out wanted);
         }
 
-        float speed = Application.isPlaying ? 1440f * Time.deltaTime : 360f;
+        float speed = Application.isPlaying ? 1800f * Time.deltaTime : 360f;
         supportElbowSwing = Mathf.MoveTowards(supportElbowSwing, wanted, speed);
         if (Mathf.Abs(supportElbowSwing) > 0.01f)
         {
