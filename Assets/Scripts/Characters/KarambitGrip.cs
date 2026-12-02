@@ -2,9 +2,9 @@ using UnityEngine;
 
 /// <summary>
 /// How the karambit sits in the right hand. Reverse / icepick grip: the handle lies across the curled fingers
-/// (hand-local X, ring end toward the index finger / thumb side), the blade leaves the little-finger side of the fist and
-/// sweeps toward screen centre, and the finger ring encircles the index finger. Hand-local axes: -Y along the fingers,
-/// +Z out of the palm, +X to the thumb.
+/// (hand-local X, ring end toward the index finger / thumb side), the blade leaves the little-finger side of the fist
+/// with the hooked tip sweeping outward to the right (away from the left fist), and the finger ring encircles the
+/// index finger. Hand-local axes: -Y along the fingers, +Z out of the palm, +X to the thumb.
 /// </summary>
 public static class KarambitGrip
 {
@@ -22,12 +22,28 @@ public static class KarambitGrip
 
     /// <summary>
     /// Where the fist rests relative to the camera when the knife is idle (CS-style reverse ready): lower-right of frame,
-    /// blade leaving the pinky side toward screen centre (left and up), palm mostly toward the camera.
+    /// hooked tip leaving the pinky side outward to the right (and up), back of hand readable to camera.
     /// Kept high enough to stay inside a ~65° FP FOV.
     /// </summary>
-    public static readonly Vector3 RestGripCenter = new Vector3(0.26f, -0.20f, 0.44f);
-    public static readonly Vector3 RestBladeDirection = new Vector3(-0.70f, 0.55f, 0.45f).normalized;
-    public static readonly Vector3 RestPalmNormal = new Vector3(0.10f, 0.50f, 0.86f).normalized;
+    public static readonly Vector3 RestGripCenter = new Vector3(0.16f, -0.22f, 0.42f);
+    /// <summary>Model +Z / blade spine in camera space (pinky-side exit).</summary>
+    public static readonly Vector3 RestBladeDirection = new Vector3(0.62f, 0.42f, 0.55f).normalized;
+    /// <summary>Palm normal in camera space. Mostly up so <see cref="RestTipDirection"/> (finger/hook axis) goes right+up.</summary>
+    public static readonly Vector3 RestPalmNormal = new Vector3(-0.18f, 0.92f, 0.35f).normalized;
+
+    /// <summary>
+    /// Camera-space direction of the hooked tip (model -Y / along the fingers). This is what reads as "blade points
+    /// outward" in the FP frame for a reverse-grip karambit.
+    /// </summary>
+    public static Vector3 RestTipDirection
+    {
+        get
+        {
+            Vector3 blade = RestBladeDirection;
+            Vector3 palm = (RestPalmNormal - blade * Vector3.Dot(RestPalmNormal, blade)).normalized;
+            return Vector3.Cross(palm, blade).normalized;
+        }
+    }
 
     /// <summary>Hand rotation in camera space that points the blade along <see cref="RestBladeDirection"/> with the palm facing <see cref="RestPalmNormal"/>.</summary>
     public static Quaternion RestHandRotation

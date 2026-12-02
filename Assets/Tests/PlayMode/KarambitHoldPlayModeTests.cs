@@ -57,6 +57,13 @@ public class KarambitHoldPlayModeTests
         Assert.That(leftLocal.x, Is.LessThan(-0.15f), "left fist stays on the bottom-left");
         Assert.That(leftLocal.y, Is.GreaterThan(-0.40f), "left fist stays in frame");
         Assert.That(arms.GetFingerCurl(false), Is.GreaterThan(0.85f), "left ready fist is closed");
+
+        Transform knifeModel = knife.GetComponentInChildren<MeleeSlashAnimator>().Model;
+        Camera cam = Camera.main;
+        Assert.IsNotNull(cam);
+        // Karambit tip is model -Y (hook); spine is model +Z.
+        Vector3 tipCam = cam.transform.InverseTransformDirection(knifeModel.TransformDirection(Vector3.down));
+        Assert.That(tipCam.x, Is.GreaterThan(0.20f), "hooked tip faces outward/right in camera space, not toward the left fist");
     }
 
     [UnityTest]
