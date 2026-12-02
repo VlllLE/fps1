@@ -6,9 +6,10 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Scene-level bot service. Created automatically after a scene with a player loads (TestRange, Shipment, Dome, Triad, Bazaar): it adds
+/// Scene-level bot service. Created automatically after a scene with a player loads (TestRange, Gangway/Shipment, Dome, Triad, Bazaar): it adds
 /// <see cref="PlayerHealth"/> and the damage HUD to the player, generates the runtime NavMesh, spawns the opening bots and
 /// handles the debug keys. Nothing here edits scenes or assets, so no map builder has to be re-run.
+/// Practice 1v1 (Gangway) keeps only one bot at a time.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class BotManager : MonoBehaviour
@@ -64,6 +65,8 @@ public sealed class BotManager : MonoBehaviour
     public BotSettings Settings => settings;
     public BotDifficulty Difficulty => settings != null ? settings.difficulty : BotDifficulty.Normal;
     public int AutoSpawnCount { get; set; } = DefaultBotCount;
+    /// <summary>Hard cap on concurrent free bots. Practice 1v1 (Gangway) sets this to 1.</summary>
+    public int MaxConcurrentBots { get; set; } = int.MaxValue;
     public BotDifficulty StartDifficulty { get; set; } = BotDifficulty.Normal;
     public bool NavigateOnStart { get; set; } = true;
     public IReadOnlyList<BotController> Bots => bots;
@@ -171,9 +174,22 @@ public sealed class BotManager : MonoBehaviour
         if (settings == null)
             UseOwnedSettings(StartDifficulty);
 
+        ApplyMapBotLimits();
         IsReady = true;
         for (int i = 0; i < AutoSpawnCount; i++)
             SpawnBot();
+    }
+
+    /// <summary>Gangway (Practice1v1) is a true 1v1: one bot only. Other free-bot maps keep the default trio.</summary>
+    public void ApplyMapBotLimits()
+    {
+        int index = MapCatalog.IndexOfScene(SceneManager.GetActiveScene().name);
+        if (index < 0)
+            return;
+        if (MapCatalog.Maps[index].Kind != MapKind.Practice1v1)
+            return;
+        AutoSpawnCount = 1;
+        MaxConcurrentBots = 1;
     }
 
     private void OnDestroy()
@@ -238,6 +254,9 @@ public sealed class BotManager : MonoBehaviour
     {
         if (settings == null)
             UseOwnedSettings(StartDifficulty);
+
+        if (bots.Count >= MaxConcurrentBots)
+            return null;
 
         Vector3 anchor = playerHealth != null ? playerHealth.transform.position : Vector3.zero;
         Vector3 point = position ?? FindSpawnPosition(anchor, null, rng);
@@ -641,7 +660,8 @@ public sealed class BotManager : MonoBehaviour
             }
             else
             {
-                for (int i = 0; i < DefaultBotCount; i++)
+                int count = Mathf.Max(1, Mathf.Min(AutoSpawnCount, MaxConcurrentBots < int.MaxValue ? MaxConcurrentBots : AutoSpawnCount));
+                for (int i = 0; i < count; i++)
                     SpawnBot();
                 Notice("Bots spawned (" + bots.Count + ")");
             }

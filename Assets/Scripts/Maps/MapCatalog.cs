@@ -41,7 +41,7 @@ public static class MapCatalog
     public static readonly MapEntry[] Maps =
     {
         new MapEntry("TestRange", "TestRange", "Assets/Scenes/TestRange.unity", KeyCode.F5, MapKind.Training),
-        new MapEntry("Shipment", "Shipment", "Assets/Scenes/Shipment.unity", KeyCode.F6, MapKind.Practice1v1),
+        new MapEntry("Gangway", "Shipment", "Assets/Scenes/Shipment.unity", KeyCode.F6, MapKind.Practice1v1),
         new MapEntry("Dome", "Dome", "Assets/Scenes/Dome.unity", KeyCode.F7),
         new MapEntry("Triad", "Triad", "Assets/Scenes/Triad.unity", KeyCode.Home),
         new MapEntry("Bazaar", "Bazaar", "Assets/Scenes/Bazaar.unity", KeyCode.End),
@@ -67,7 +67,7 @@ public static class MapCatalog
         return key.ToString();
     }
 
-    /// <summary>"F5 TestRange · F6 Shipment · ..." built from the catalog, so new maps show up automatically.</summary>
+    /// <summary>"F5 TestRange · F6 Gangway · ..." built from the catalog, so new maps show up automatically.</summary>
     public static string HotKeySummary()
     {
         var parts = new string[Maps.Length];

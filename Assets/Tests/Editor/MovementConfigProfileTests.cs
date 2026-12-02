@@ -79,7 +79,7 @@ public class MovementConfigProfileTests
     [Test]
     public void TheMenu_HasNoMovementTab()
     {
-        CollectionAssert.AreEquivalent(new[] { "Loadout", "Map" }, System.Enum.GetNames(typeof(LoadoutPauseMenu.MenuTab)));
+        CollectionAssert.AreEquivalent(new[] { "Hub", "Loadout", "Map" }, System.Enum.GetNames(typeof(LoadoutPauseMenu.MenuTab)));
         Assert.That(typeof(LoadoutPauseMenu).GetProperty("MovementHotkey"), Is.Null);
         Assert.That(typeof(LoadoutMenuPages).GetProperty("MovementPage"), Is.Null);
     }

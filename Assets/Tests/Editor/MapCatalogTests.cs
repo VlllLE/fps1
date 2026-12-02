@@ -15,6 +15,7 @@ public class MapCatalogTests
         Assert.AreEqual(7, MapCatalog.Count);
         Assert.AreEqual("TestRange", MapCatalog.Maps[0].SceneName);
         Assert.AreEqual("Shipment", MapCatalog.Maps[1].SceneName);
+        Assert.AreEqual("Gangway", MapCatalog.Maps[1].DisplayName);
         Assert.AreEqual("Dome", MapCatalog.Maps[2].SceneName);
         Assert.AreEqual(KeyCode.F5, MapCatalog.Maps[0].HotKey);
         Assert.AreEqual(KeyCode.F6, MapCatalog.Maps[1].HotKey);

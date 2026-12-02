@@ -1,9 +1,10 @@
-# Shipment map
+# Gangway map (scene id: Shipment)
 
 Tiny neon container-yard arena inspired by the classic "Shipment" layout (original geometry, generated
-materials/textures only): tight lanes between stacked cargo containers, an open central lane, jumpable
-container tops (cargo steps `0.9 -> 1.8 -> 2.6 m`), and a dock/crane edge on the east side opening onto
-a night-city skyline and water.
+materials/textures only). User-facing name is **Gangway**; the Unity scene/id stays `Shipment`.
+Tight lanes between stacked cargo containers, an open central lane, jumpable container tops
+(cargo steps `0.9 -> 1.8 -> 2.6 m`), and a dock/crane edge on the east side opening onto a
+night-city skyline and water. One practice bot at a time.
 
 ## Build the scene
 
