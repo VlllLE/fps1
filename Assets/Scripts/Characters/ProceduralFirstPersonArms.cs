@@ -78,10 +78,10 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
     private bool magazineBoxValid;
     private Bounds magazineBox;
 
-    /// <summary>Rest point (camera space) the free hand drops to while a one-handed melee weapon is held; below the view frame.</summary>
-    public static readonly Vector3 MeleeFreeHandRest = new Vector3(-0.30f, -0.80f, 0.10f);
+    /// <summary>Rest point (camera space) for the free left fist while a karambit is held — bottom-left ready stance, in frame.</summary>
+    public static readonly Vector3 MeleeFreeHandRest = new Vector3(-0.34f, -0.26f, 0.40f);
 
-    /// <summary>True while a melee weapon is held: only the right hand grips it and the left arm hangs out of view.</summary>
+    /// <summary>True while a melee weapon is held: the right hand grips the knife; the left fist holds a wide ready stance.</summary>
     public bool HoldsMelee => ResolveHeldWeapon() && heldProfile != null && heldProfile.category == HoldCategory.Melee;
 
     /// <summary>0 = left hand follows the gun, 1 = left arm fully dropped to its rest (melee held).</summary>
@@ -134,7 +134,6 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             return;
 
         idleTime += Time.deltaTime;
-        meleeBlend = Mathf.MoveTowards(meleeBlend, HoldsMelee ? 1f : 0f, Time.deltaTime * 6f);
         Solve();
     }
 
@@ -506,6 +505,9 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         if (armsRoot == null)
             return;
 
+        float blendSpeed = Application.isPlaying ? Time.deltaTime * 6f : 1f;
+        meleeBlend = Mathf.MoveTowards(meleeBlend, HoldsMelee ? 1f : 0f, blendSpeed);
+
         float breathe = Mathf.Sin(idleTime * Mathf.PI * 2f * 0.22f) * 0.004f;
         Quaternion? rightHandRotation = null;
         Vector3 rightTarget;
@@ -596,7 +598,7 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
         if (HoldsMelee)
         {
             rightTarget = 1f;
-            leftTarget = HumanoidAnimator.RelaxedFingerCurl;
+            leftTarget = 0.95f;
         }
         else if (heldProfile != null && ResolveHeldWeapon())
         {

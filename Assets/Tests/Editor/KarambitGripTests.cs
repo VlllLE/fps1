@@ -29,13 +29,35 @@ public class KarambitGripTests
     }
 
     [Test]
-    public void RestHand_PointsTheBladeForwardAndUpOutOfTheFist()
+    public void RestHand_PointsTheBladeTowardScreenCentreFromThePinkySide()
     {
         Quaternion hand = KarambitGrip.RestHandRotation;
         Vector3 blade = hand * KarambitGrip.ModelInHandRotation * Vector3.forward;
         Assert.That(Vector3.Angle(blade, KarambitGrip.RestBladeDirection), Is.LessThan(0.5f));
-        Assert.That(blade.z, Is.GreaterThan(0.3f), "forward");
-        Assert.That(blade.y, Is.GreaterThan(0.2f), "up");
+        Assert.That(blade.x, Is.LessThan(-0.4f), "toward screen centre (left of the right-hand fist)");
+        Assert.That(blade.y, Is.GreaterThan(0.4f), "up out of the pinky side");
+        Assert.That(blade.z, Is.GreaterThan(0.25f), "still readable past the fist");
+    }
+
+    [Test]
+    public void HeldModel_PlacesTheGripCentreAtTheCameraRestPoint()
+    {
+        Assert.That(Vector3.Distance(
+            KarambitGrip.WeaponHolderLocal + KarambitGrip.HeldModelPosition,
+            KarambitGrip.RestGripCenter), Is.LessThan(1e-5f));
+        Assert.That(Quaternion.Angle(
+            KarambitGrip.HeldModelRotation,
+            KarambitGrip.RestHandRotation * KarambitGrip.ModelInHandRotation), Is.LessThan(0.01f));
+    }
+
+    [Test]
+    public void MeleeFreeHandRest_KeepsTheLeftFistInTheBottomLeftOfTheFrame()
+    {
+        Vector3 left = ProceduralFirstPersonArms.MeleeFreeHandRest;
+        Assert.That(left.x, Is.LessThan(-0.2f), "bottom-left");
+        Assert.That(left.y, Is.GreaterThan(-0.40f), "still in the view frustum (was -0.80 off-screen)");
+        Assert.That(left.y, Is.LessThan(-0.15f), "ready stance stays low");
+        Assert.That(left.z, Is.GreaterThan(0.25f), "same depth band as the knife");
     }
 
     [Test]
