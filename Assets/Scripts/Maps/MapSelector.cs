@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Runtime map switcher. Auto-created (DontDestroyOnLoad) after the first scene loads, so no scene edits
-/// are needed. Only active while the current scene is a catalog map (TestRange / Shipment / Dome / Triad / Bazaar / Wasteland / Moon).
+/// are needed. Only active while the current scene is a catalog map (TestRange / Gangway / Dome / Triad / Bazaar / Wasteland / Moon).
 /// F5/F6/F7/Home/End load a specific map, PageUp/PageDown cycle. Shows a small current-map label.
 /// </summary>
 [DefaultExecutionOrder(-40)]

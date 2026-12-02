@@ -1,17 +1,18 @@
 using UnityEngine;
 
 /// <summary>
-/// Escape / hotkey menu: weapon selection (via a registered <see cref="ILoadoutMenuPage"/>) and map picker.
-/// Built with IMGUI so it works without UI prefab wiring. Esc toggles the menu, <see cref="loadoutHotkey"/> (L)
-/// toggles it straight onto the loadout tab. Closing always restores cursor lock and time scale.
+/// Escape / hotkey menu: a desktop main-menu hub (maps + loadout), a focused loadout page, and a full map picker.
+/// Built with IMGUI so it works without UI prefab wiring. Esc toggles the hub, <see cref="loadoutHotkey"/> (L)
+/// toggles straight onto the loadout tab. Closing always restores cursor lock and time scale.
 /// </summary>
 [DefaultExecutionOrder(-50)]
 public class LoadoutPauseMenu : MonoBehaviour
 {
     public enum MenuTab
     {
-        Loadout = 0,
-        Map = 1
+        Hub = 0,
+        Loadout = 1,
+        Map = 2
     }
 
     [SerializeField] private ClassLoadoutApplier loadoutApplier;
@@ -22,15 +23,17 @@ public class LoadoutPauseMenu : MonoBehaviour
     [SerializeField] private KeyCode loadoutHotkey = KeyCode.L;
     private PlayerWeaponBridge weaponBridge;
     private bool open;
-    private MenuTab tab = MenuTab.Loadout;
+    private MenuTab tab = MenuTab.Hub;
     private float previousTimeScale = 1f;
     private int pendingTab = -1;
     private ILoadoutMenuPage shownPage;
     private GUIStyle titleStyle;
     private GUIStyle buttonStyle;
     private GUIStyle labelStyle;
+    private GUIStyle sectionStyle;
     private bool stylesReady;
     private Vector2 mapScroll;
+    private Vector2 hubMapScroll;
 
     private const float VolumeRowHeight = 46f;
 
@@ -56,8 +59,8 @@ public class LoadoutPauseMenu : MonoBehaviour
     /// <summary>The panel rectangle in virtual (scaled) GUI units for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>.</summary>
     public static Rect PanelRect(float vw, float vh, bool wide)
     {
-        float w = wide ? Mathf.Min(1040f, vw - 30f) : Mathf.Min(460f, vw - 20f);
-        float h = Mathf.Min(wide ? 680f : 560f, vh - 20f);
+        float w = wide ? Mathf.Min(1180f, vw - 24f) : Mathf.Min(460f, vw - 20f);
+        float h = Mathf.Min(wide ? 740f : 560f, vh - 16f);
         return new Rect((vw - w) * 0.5f, (vh - h) * 0.5f, w, h);
     }
 
@@ -65,6 +68,7 @@ public class LoadoutPauseMenu : MonoBehaviour
     public static float CurrentScale => GuiScale.Resolve(Screen.width, Screen.height);
     public MenuTab CurrentTab => tab;
     public KeyCode LoadoutHotkey => loadoutHotkey;
+
     private void Awake()
     {
         if (loadoutApplier == null)
@@ -88,7 +92,12 @@ public class LoadoutPauseMenu : MonoBehaviour
         }
 
         if (Input.GetKeyDown(KeyCode.Escape))
-            SetOpen(!open);
+        {
+            if (!open)
+                OpenTab(MenuTab.Hub);
+            else
+                SetOpen(false);
+        }
         else if (Input.GetKeyDown(loadoutHotkey))
             ToggleTab(MenuTab.Loadout);
     }
@@ -156,7 +165,7 @@ public class LoadoutPauseMenu : MonoBehaviour
     private void RefreshShownPage()
     {
         ILoadoutMenuPage wanted = null;
-        if (open && tab == MenuTab.Loadout)
+        if (open && (tab == MenuTab.Loadout || tab == MenuTab.Hub))
             wanted = LoadoutMenuPages.Primary;
         if (ReferenceEquals(wanted, shownPage))
             return;
@@ -221,7 +230,7 @@ public class LoadoutPauseMenu : MonoBehaviour
         EnsureStyles();
 
         ILoadoutMenuPage page = LoadoutMenuPages.Primary;
-        bool wide = page != null || tab == MenuTab.Map;
+        bool wide = page != null || tab == MenuTab.Map || tab == MenuTab.Hub;
 
         Rect panel = PanelRect(vw, vh, wide);
         float w = panel.width;
@@ -231,21 +240,25 @@ public class LoadoutPauseMenu : MonoBehaviour
         float innerW = w - 40f;
         float innerH = h - 32f;
         GUILayout.BeginArea(new Rect(panel.x + 20f, panel.y + 16f, innerW, innerH));
-        GUILayout.Label("LOADOUT / OPTIONS", titleStyle);
+        GUILayout.Label(tab == MenuTab.Hub ? "MAIN MENU" : "LOADOUT / OPTIONS", titleStyle);
         GUILayout.Space(6f);
 
         string loadoutLabel = $"LOADOUT ({loadoutHotkey})";
         int shownIndex = (int)tab;
-        int picked = GUILayout.Toolbar(shownIndex, new[] { loadoutLabel, "MAP" }, buttonStyle, GUILayout.Height(30f));
+        int picked = GUILayout.Toolbar(shownIndex, new[] { "HUB", loadoutLabel, "MAP" }, buttonStyle, GUILayout.Height(30f));
         if (picked != shownIndex && picked >= 0)
             pendingTab = picked;
         GUILayout.Space(8f);
 
         float footerH = (ReadyAction != null ? 120f : 74f) + VolumeRowHeight;
         float contentH = Mathf.Max(120f, innerH - footerH - 60f);
-        if (tab == MenuTab.Map)
+        if (tab == MenuTab.Hub)
         {
-            DrawMapSection(MapViewSize(vw, vh, ReadyAction != null));
+            DrawHub(page, innerW, contentH, vw, vh);
+        }
+        else if (tab == MenuTab.Map)
+        {
+            DrawMapSection(MapViewSize(vw, vh, ReadyAction != null), ref mapScroll);
         }
         else if (page != null)
         {
@@ -271,9 +284,35 @@ public class LoadoutPauseMenu : MonoBehaviour
             GUI.backgroundColor = previousBackground;
         }
 
-        if (GUILayout.Button("Resume (Esc)", buttonStyle, GUILayout.Height(34f)))
+        if (GUILayout.Button(tab == MenuTab.Hub ? "Play / Resume (Esc)" : "Resume (Esc)", buttonStyle, GUILayout.Height(34f)))
             SetOpen(false);
         GUILayout.EndArea();
+    }
+
+    /// <summary>
+    /// Desktop hub: loadout (Primary / Camo &amp; Attachments / Karambit) above a map card strip so you set gear
+    /// then pick a map before dropping into the match.
+    /// </summary>
+    private void DrawHub(ILoadoutMenuPage page, float innerW, float contentH, float vw, float vh)
+    {
+        float mapH = Mathf.Clamp(contentH * 0.38f, 170f, 260f);
+        float loadoutH = Mathf.Max(160f, contentH - mapH - 28f);
+
+        GUILayout.Label("Loadout — Primary, Camo & Attachments, Karambit", sectionStyle);
+        if (page != null)
+        {
+            GUILayout.BeginVertical(GUILayout.Height(loadoutH));
+            page.DrawPage(innerW, loadoutH);
+            GUILayout.EndVertical();
+        }
+        else
+        {
+            DrawLegacyLoadout();
+        }
+
+        GUILayout.Space(6f);
+        GUILayout.Label("Maps — click a card to enter", sectionStyle);
+        DrawMapSection(new Vector2(innerW, mapH), ref hubMapScroll, compact: true);
     }
 
     private void DrawVolumeRow()
@@ -347,14 +386,17 @@ public class LoadoutPauseMenu : MonoBehaviour
         return true;
     }
 
-    private void DrawMapSection(Vector2 viewSize)
+    private void DrawMapSection(Vector2 viewSize, ref Vector2 scroll, bool compact = false)
     {
         var selector = MapSelector.EnsureInstance();
         int current = MapSelector.CurrentMapIndex;
         string currentName = current >= 0 ? MapCatalog.Maps[current].DisplayName : MapSelector.CurrentSceneName;
-        GUILayout.Label($"Map: {currentName}  ·  click a map or use its hotkey  ·  PgUp/PgDn cycles", labelStyle);
+        if (!compact)
+            GUILayout.Label($"Map: {currentName}  ·  click a map or use its hotkey  ·  PgUp/PgDn cycles", labelStyle);
+        else
+            GUILayout.Label($"Current: {currentName}  ·  hotkeys / PgUp·PgDn also work", labelStyle);
 
-        int clicked = MapCardsView.Draw(viewSize.x, viewSize.y, ref mapScroll, current, selector);
+        int clicked = MapCardsView.Draw(viewSize.x, viewSize.y, ref scroll, current, selector);
         if (clicked >= 0)
             ActivateMapCard(clicked);
 
@@ -362,6 +404,7 @@ public class LoadoutPauseMenu : MonoBehaviour
         if (!string.IsNullOrEmpty(status))
             GUILayout.Label(status, labelStyle);
     }
+
     private void DrawClassButton(string label, ClassDefinition definition)
     {
         if (!GUILayout.Button(label, buttonStyle, GUILayout.Height(34f)))
@@ -399,6 +442,13 @@ public class LoadoutPauseMenu : MonoBehaviour
         buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 15 };
         labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         labelStyle.normal.textColor = new Color(0.9f, 0.9f, 0.9f);
+        sectionStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 14,
+            fontStyle = FontStyle.Bold,
+            wordWrap = true
+        };
+        sectionStyle.normal.textColor = new Color(0.95f, 0.85f, 0.45f);
         stylesReady = true;
     }
 
