@@ -150,6 +150,9 @@ public class KarambitSkinTests
         Assert.That(WeaponSelectionPage.ShowsAttachmentsFor(WeaponSelectionPage.CamoTarget.Primary), Is.True);
         Assert.That(WeaponSelectionPage.ShowsAttachmentsFor(WeaponSelectionPage.CamoTarget.Karambit), Is.False);
         Assert.That(System.Enum.GetValues(typeof(WeaponSelectionPage.CamoTarget)).Length, Is.EqualTo(2));
+        Assert.That(System.Enum.GetValues(typeof(WeaponSelectionPage.CamoSection)).Length, Is.EqualTo(2));
+        Assert.AreEqual("Camo", WeaponSelectionPage.CamoSectionLabel);
+        Assert.AreEqual("Attachments", WeaponSelectionPage.AttachmentsSectionLabel);
     }
 
     [Test]
