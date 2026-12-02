@@ -29,14 +29,24 @@ public class KarambitGripTests
     }
 
     [Test]
-    public void RestHand_PointsTheBladeTowardScreenCentreFromThePinkySide()
+    public void RestHand_PointsTheBladeOutwardRightFromThePinkySide()
     {
         Quaternion hand = KarambitGrip.RestHandRotation;
         Vector3 blade = hand * KarambitGrip.ModelInHandRotation * Vector3.forward;
         Assert.That(Vector3.Angle(blade, KarambitGrip.RestBladeDirection), Is.LessThan(0.5f));
-        Assert.That(blade.x, Is.LessThan(-0.4f), "toward screen centre (left of the right-hand fist)");
-        Assert.That(blade.y, Is.GreaterThan(0.4f), "up out of the pinky side");
-        Assert.That(blade.z, Is.GreaterThan(0.25f), "still readable past the fist");
+        Assert.That(blade.x, Is.GreaterThan(0.35f), "spine exits pinky side toward the right");
+        Assert.That(blade.y, Is.GreaterThan(0.25f), "spine lifts out of the fist");
+        Assert.That(blade.z, Is.GreaterThan(0.20f), "still readable past the fist");
+    }
+
+    [Test]
+    public void RestTip_HooksOutwardRightAwayFromTheLeftFist()
+    {
+        Quaternion hand = KarambitGrip.RestHandRotation;
+        Vector3 tip = hand * KarambitGrip.ModelInHandRotation * Vector3.down;
+        Assert.That(Vector3.Angle(tip, KarambitGrip.RestTipDirection), Is.LessThan(0.5f));
+        Assert.That(tip.x, Is.GreaterThan(0.25f), "hooked tip faces outward/right, not toward the left fist");
+        Assert.That(tip.y, Is.GreaterThan(0.20f), "tip lifts into the frame");
     }
 
     [Test]
