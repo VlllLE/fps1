@@ -85,7 +85,7 @@ public class OpticsAttachmentPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator Holographic_BuildsTheSightAndKeepsIronSightAds()
+    public IEnumerator Holographic_BuildsTheSightAndUsesCentredAdsNotScopeOverlay()
     {
         yield return LoadRange();
         yield return Equip("M4A1", WeaponAttachment.Holographic);
@@ -93,11 +93,14 @@ public class OpticsAttachmentPlayModeTests
         Assert.AreEqual(WeaponAttachment.Holographic, weapon.Config.attachments);
         Assert.IsNull(weapon.Scope, "holo is a reticle, not a magnified scope");
         Assert.IsNotNull(AttachmentVisuals.FindPart(weapon.transform, AttachmentVisuals.HoloName));
+        Vector3 hipLocal = weapon.transform.localPosition;
         weapon.SprintingInput = () => false;
         weapon.StartAiming();
         yield return new WaitForSeconds(0.5f);
         Assert.IsFalse(weapon.IsScoped);
         Assert.Greater(weapon.ADSProgress, 0.5f);
+        Assert.That((weapon.transform.localPosition - hipLocal).sqrMagnitude, Is.GreaterThan(0.0005f),
+            "holo ADS pulls the whole viewmodel, not iron-sight FOV-only");
         weapon.StopAiming();
     }
 

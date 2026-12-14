@@ -41,6 +41,12 @@ public static class AttachmentVisuals
     private const WeaponAttachment ContainerMask = MuzzleMask | OpticMask | WeaponAttachment.VerticalGrip | WeaponAttachment.AngledGrip
         | WeaponAttachment.LongBarrel | WeaponAttachment.Stock;
 
+    /// <summary>Built-in rail / iron-sight parts that sit in the optic sightline and read as camo filling the window.</summary>
+    private static readonly string[] BuiltinOpticObstructions =
+    {
+        "CarryHandle", "FrontSight", "RearSight", "IronSight", "SightLeaf", "Rail"
+    };
+
     private static Material metal;
     private static Material rail;
     private static Material glass;
@@ -61,7 +67,10 @@ public static class AttachmentVisuals
 
         Remove(gunRoot);
         if (flags == WeaponAttachment.None)
+        {
+            SetBuiltinOpticObstructionsVisible(gunRoot, true);
             return null;
+        }
 
         bool hasBounds = TryGetBounds(gunRoot, gunRoot, out Bounds bounds);
         if (!hasBounds && muzzle == null)
@@ -158,8 +167,27 @@ public static class AttachmentVisuals
         if ((flags & WeaponAttachment.ArmorPiercing) != 0)
             BuildMagTint(gunRoot, ArmorPiercingName, ApBand(), 1.06f);
 
+        // Fitted optics need a clear aperture — hide the procedural iron sights / top rail that would
+        // otherwise sit in the head-on ADS picture as camo-filled blocks.
+        SetBuiltinOpticObstructionsVisible(gunRoot, (flags & OpticMask) == 0);
+
         SetLayer(gunRoot, gunRoot.gameObject.layer);
         return container;
+    }
+
+    /// <summary>Shows or hides built-in parts that occlude a fitted optic when aiming head-on.</summary>
+    public static void SetBuiltinOpticObstructionsVisible(Transform gunRoot, bool visible)
+    {
+        if (gunRoot == null)
+            return;
+
+        for (int i = 0; i < BuiltinOpticObstructions.Length; i++)
+        {
+            Transform part = FindDescendant(gunRoot, BuiltinOpticObstructions[i]);
+            if (part == null || IsPart(part, gunRoot))
+                continue;
+            part.gameObject.SetActive(visible);
+        }
     }
 
     /// <summary>Removes every attachment model under <paramref name="gunRoot"/>.</summary>
@@ -167,6 +195,8 @@ public static class AttachmentVisuals
     {
         if (gunRoot == null)
             return;
+
+        SetBuiltinOpticObstructionsVisible(gunRoot, true);
 
         var found = new List<GameObject>(4);
         CollectParts(gunRoot, found);
@@ -294,7 +324,12 @@ public static class AttachmentVisuals
         AddCube(sight.transform, "WallLeft", new Vector3(0.006f, 0.032f, 0.06f), new Vector3(-0.014f, 0.024f, 0f), Metal());
         AddCube(sight.transform, "WallRight", new Vector3(0.006f, 0.032f, 0.06f), new Vector3(0.014f, 0.024f, 0f), Metal());
         AddCube(sight.transform, "Roof", new Vector3(0.034f, 0.006f, 0.06f), new Vector3(0f, 0.043f, 0f), Metal());
-        AddCube(sight.transform, RedDotGlassName, new Vector3(0.022f, 0.026f, 0.002f), new Vector3(0f, 0.024f, 0.02f), Glass());
+        // Glass transform stays for ADS alignment / skin exclusion; mesh stays off so the aperture is open air
+        // (the OnGUI reticle carries the aim point). A visible lens plate read as camo-filled when head-on.
+        GameObject redDotGlass = AddCube(sight.transform, RedDotGlassName, new Vector3(0.022f, 0.026f, 0.002f), new Vector3(0f, 0.024f, 0.02f), Glass());
+        Renderer redDotGlassRenderer = redDotGlass.GetComponent<Renderer>();
+        redDotGlassRenderer.enabled = false;
+        redDotGlassRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         GameObject emitter = AddCube(sight.transform, RedDotEmitterName, new Vector3(0.0045f, 0.0045f, 0.0045f), new Vector3(0f, 0.024f, 0.014f), Dot());
         emitter.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
@@ -312,8 +347,15 @@ public static class AttachmentVisuals
         sight.transform.localScale = Vector3.one * scale;
 
         AddCube(sight.transform, "Base", new Vector3(0.046f, 0.01f, 0.07f), new Vector3(0f, 0.005f, 0f), Rail());
-        AddCube(sight.transform, "Frame", new Vector3(0.052f, 0.048f, 0.012f), new Vector3(0f, 0.034f, 0.01f), Metal());
-        AddCube(sight.transform, HoloGlassName, new Vector3(0.04f, 0.036f, 0.002f), new Vector3(0f, 0.034f, 0.016f), Glass());
+        // Hollow window frame — a solid cube here filled the aperture with camo when aiming head-on.
+        AddCube(sight.transform, "FrameLeft", new Vector3(0.006f, 0.044f, 0.014f), new Vector3(-0.023f, 0.034f, 0.01f), Metal());
+        AddCube(sight.transform, "FrameRight", new Vector3(0.006f, 0.044f, 0.014f), new Vector3(0.023f, 0.034f, 0.01f), Metal());
+        AddCube(sight.transform, "FrameTop", new Vector3(0.052f, 0.006f, 0.014f), new Vector3(0f, 0.053f, 0.01f), Metal());
+        AddCube(sight.transform, "FrameBottom", new Vector3(0.052f, 0.006f, 0.014f), new Vector3(0f, 0.015f, 0.01f), Metal());
+        GameObject holoGlass = AddCube(sight.transform, HoloGlassName, new Vector3(0.04f, 0.036f, 0.002f), new Vector3(0f, 0.034f, 0.016f), Glass());
+        Renderer holoGlassRenderer = holoGlass.GetComponent<Renderer>();
+        holoGlassRenderer.enabled = false;
+        holoGlassRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     private static void BuildMagnifiedScope(Transform container, WeaponType type, float rearReach, string name, float lengthScale)
@@ -560,7 +602,12 @@ public static class AttachmentVisuals
 
     private static Material Glass()
     {
-        return glass != null ? glass : glass = MakeMaterial("AttachmentGlass", "Sprites/Default", new Color(0.55f, 0.85f, 1f, 0.22f), 0f, 0f);
+        if (glass != null)
+            return glass;
+
+        // Very light tint only — head-on ADS must read the scene through the aperture, not a milky plate.
+        // Sprites/Default stays additive-transparent; ScopeGlass premul can look filled when the optic is close.
+        return glass = MakeMaterial("AttachmentGlass", "Sprites/Default", new Color(0.65f, 0.9f, 1f, 0.08f), 0f, 0f);
     }
 
     private static Material ThermalGlass()

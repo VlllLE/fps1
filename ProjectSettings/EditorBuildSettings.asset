@@ -26,4 +26,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Moon.unity
     guid: 0b296e954abb013408b12754893e57bd
+  - enabled: 1
+    path: Assets/Scenes/CityBlock.unity
+    guid: 0607407df9957e84c9cc8960def609af
   m_configObjects: {}
