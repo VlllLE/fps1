@@ -110,6 +110,8 @@ public class MovementController : MonoBehaviour
     // Wall Mechanics
     private float lastWallBounceTime = -999f;
     private Vector3 lastWallNormal;
+    private enum WallCarry { None, Launched, FirstLanding, Decaying }
+    private WallCarry wallCarry;
     
     // Mantling
     private bool isMantling;
@@ -184,6 +186,7 @@ public class MovementController : MonoBehaviour
     private void Update()
     {
         if (config == null || input == null) return;
+        if (input.GameplayLocked) wallCarry = WallCarry.None;
         
         CheckGrounded();
         UpdateTimers();
@@ -275,6 +278,13 @@ public class MovementController : MonoBehaviour
         lastLandTime = Time.time;
         lastLandHorizontalSpeed = horizSpeed;
         hasJumpedThisAirtime = false;
+
+        // Only a real touchdown advances the chain, including a frame-zero re-jump.
+        if (wallCarry == WallCarry.Launched)
+            wallCarry = WallCarry.FirstLanding;
+        else if (wallCarry == WallCarry.FirstLanding)
+            wallCarry = WallCarry.Decaying;
+
         Landed?.Invoke();
         
         // Auto-rejump / bhop chain on landing from Airborne (never hijack a dolphin dive landing).
@@ -384,7 +394,9 @@ public class MovementController : MonoBehaviour
     private void HandleCrouchInput()
     {
         bool wantsSlide = currentState == MovementState.Sprinting
-            || (currentState == MovementState.Walking && currentSpeed >= config.minSlideSpeed);
+            || (currentState == MovementState.Walking && currentSpeed >= config.minSlideSpeed)
+            // On the landing frame the airborne state hasn't switched to walking yet.
+            || (wallCarry != WallCarry.None && isGrounded && currentState == MovementState.Airborne);
         
         if (wantsSlide && CanSlide())
         {
@@ -484,11 +496,8 @@ public class MovementController : MonoBehaviour
         if (IsStandingCrouch())
             targetSpeed *= config.crouchSpeedMultiplier;
         
-        float friction = config.groundFriction;
-        
-        Vector3 targetVelocity = wishDir * targetSpeed;
-        
-        velocity = ApplyGroundAcceleration(velocity, targetVelocity, config.groundAcceleration, friction);
+        if (!TryCarryOnGround(wishDir, targetSpeed))
+            velocity = ApplyGroundAcceleration(velocity, wishDir * targetSpeed, config.groundAcceleration, config.groundFriction);
         
         // Apply gravity to keep grounded
         velocity.y = -2f;
@@ -527,7 +536,7 @@ public class MovementController : MonoBehaviour
         
         // Apply slide friction
         float speed = horizontalVel.magnitude;
-        if (speed > 0.1f)
+        if (wallCarry == WallCarry.None && speed > 0.1f)
         {
             float drop = speed * config.slideFriction * Time.deltaTime;
             float newSpeed = Mathf.Max(speed - drop, 0f);
@@ -546,6 +555,7 @@ public class MovementController : MonoBehaviour
         }
         
         velocity = new Vector3(horizontalVel.x, -2f, horizontalVel.z);
+        DecayWallCarry(config.slideBoostSpeed);
     }
     
     private void UpdateAirborneState()
@@ -567,6 +577,7 @@ public class MovementController : MonoBehaviour
         
         // Apply air movement (source-style strafing)
         ApplyAirMovement();
+        DecayWallCarry(config.bhopMaxSpeed * classSpeedMultiplier);
         
         // Apply gravity
         velocity.y -= Physics.gravity.magnitude * config.gravityMultiplier * Time.deltaTime;
@@ -679,7 +690,12 @@ public class MovementController : MonoBehaviour
         }
 
         float targetSpeed;
-        if (hasInput)
+        if (wallCarry != WallCarry.None)
+        {
+            // Use live momentum, never the cached landing speed or a stackable hop bonus.
+            targetSpeed = horizontalVel.magnitude;
+        }
+        else if (hasInput)
         {
             float baseSpeed = frameZeroBhop
                 ? entrySpeed * Mathf.Max(config.bhopSpeedRetention, 1f)
@@ -754,22 +770,15 @@ public class MovementController : MonoBehaviour
     
     private void ExecuteSlideCancel()
     {
-        float slideElapsed = Time.time - slideStartTime;
-        
-        // Calculate cancel boost (more boost if cancelled early)
-        float cancelMultiplier = slideElapsed < config.slideCancelWindow 
-            ? config.slideCancelBoost 
-            : 1f + (config.slideCancelBoost - 1f) * 0.5f;
-        
-        // Preserve horizontal momentum with boost
+        // A carried slide keeps its live speed instead of stacking a boost or clipping to the cap.
         Vector3 horizontalVel = new Vector3(velocity.x, 0f, velocity.z);
-        horizontalVel *= cancelMultiplier;
-        
-        // Cap to bhop max
-        float maxSpeed = config.bhopMaxSpeed * classSpeedMultiplier;
-        if (horizontalVel.magnitude > maxSpeed)
+        if (wallCarry == WallCarry.None)
         {
-            horizontalVel = horizontalVel.normalized * maxSpeed;
+            float cancelMultiplier = Time.time - slideStartTime < config.slideCancelWindow
+                ? config.slideCancelBoost
+                : 1f + (config.slideCancelBoost - 1f) * 0.5f;
+            horizontalVel = Vector3.ClampMagnitude(horizontalVel * cancelMultiplier,
+                config.bhopMaxSpeed * classSpeedMultiplier);
         }
         
         velocity = new Vector3(horizontalVel.x, config.jumpForce, horizontalVel.z);
@@ -797,6 +806,7 @@ public class MovementController : MonoBehaviour
     
     private void ExecuteDive()
     {
+        wallCarry = WallCarry.None;
         currentState = MovementState.Diving;
         diveStartTime = Time.time;
         
@@ -828,29 +838,29 @@ public class MovementController : MonoBehaviour
         Vector3 horizontalVel = new Vector3(velocity.x, 0f, velocity.z);
         if (Mathf.Max(currentSpeed, horizontalVel.magnitude) < config.minWallBounceSpeed) return false;
         
-        // Check for wall (include capsule radius so wallCheckDistance is clearance outside the player)
         Vector3 moveDir = horizontalVel.normalized;
         if (moveDir.sqrMagnitude < 0.1f) return false;
-        
+
+        // Keep momentum-based bounces (including coasting) first. During an air strafe
+        // the bound movement direction can point at a wall before velocity turns to match.
+        if (TryFindBounceWall(moveDir, moveDir)) return true;
+
+        Vector3 wishDir = GetWishDirection();
+        return wishDir != Vector3.zero && wishDir != moveDir && TryFindBounceWall(wishDir, moveDir);
+    }
+
+    private bool TryFindBounceWall(Vector3 probeDir, Vector3 approachDir)
+    {
+        // Include capsule radius so wallCheckDistance is clearance outside the player.
         float rayDistance = config.wallCheckDistance + (controller != null ? controller.radius : 0.4f);
-        RaycastHit hit;
-        if (Physics.Raycast(transform.position + Vector3.up * 0.5f, moveDir, out hit, 
-            rayDistance, config.wallLayers, QueryTriggerInteraction.Ignore))
-        {
-            float wallAngle = Vector3.Angle(hit.normal, Vector3.up);
-            if (wallAngle >= config.minWallAngle)
-            {
-                // Check approach angle
-                float approachAngle = Vector3.Angle(-moveDir, hit.normal);
-                if (approachAngle <= config.wallBounceAngleThreshold)
-                {
-                    lastWallNormal = hit.normal;
-                    return true;
-                }
-            }
-        }
-        
-        return false;
+        if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, probeDir, out RaycastHit hit,
+            rayDistance, config.wallLayers, QueryTriggerInteraction.Ignore)) return false;
+
+        if (Vector3.Angle(hit.normal, Vector3.up) < config.minWallAngle) return false;
+        if (Vector3.Angle(-approachDir, hit.normal) > config.wallBounceAngleThreshold) return false;
+
+        lastWallNormal = hit.normal;
+        return true;
     }
     
     private void ExecuteWallBounce()
@@ -863,6 +873,7 @@ public class MovementController : MonoBehaviour
         reflected = reflected.normalized * (horizontalVel.magnitude + config.wallBounceForce);
         
         velocity = new Vector3(reflected.x, config.wallBounceUpForce, reflected.z);
+        wallCarry = WallCarry.Launched;
         lastWallBounceTime = Time.time;
         lastJumpInputTime = -999f;
         
@@ -870,6 +881,48 @@ public class MovementController : MonoBehaviour
         bhopChainCount = Mathf.Max(bhopChainCount, 1);
         input.ConsumeJump();
         WallBounced?.Invoke();
+    }
+
+    private bool TryCarryOnGround(Vector3 wishDir, float targetSpeed)
+    {
+        if (wallCarry == WallCarry.None) return false;
+
+        Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
+        float speed = horizontal.magnitude;
+        bool stopped = !input.HasMoveInput && Time.time - lastLandTime > config.bhopWindow;
+        bool braking = Vector3.Dot(horizontal, wishDir) < -0.5f * speed;
+        if (stopped || braking || speed <= targetSpeed)
+        {
+            wallCarry = WallCarry.None;
+            return false;
+        }
+
+        // Steer without accelerating or snapping down to walking speed.
+        if (input.HasMoveInput)
+        {
+            float turn = 1f - Mathf.Exp(-config.groundAcceleration * Time.deltaTime);
+            velocity = Vector3.Slerp(horizontal, wishDir * speed, turn);
+        }
+        DecayWallCarry(targetSpeed);
+        return true;
+    }
+
+    private void DecayWallCarry(float normalSpeed)
+    {
+        if (wallCarry != WallCarry.Decaying) return;
+
+        // Shed only excess speed. Once the ordinary movement range is reached,
+        // hand control back to normal friction, acceleration and speed caps.
+        float speed = new Vector2(velocity.x, velocity.z).magnitude;
+        float step = config.wallBounceCarryDeceleration * Time.deltaTime;
+        if (speed > normalSpeed)
+        {
+            float scale = Mathf.Max(normalSpeed, speed - step) / speed;
+            velocity.x *= scale;
+            velocity.z *= scale;
+        }
+        if (speed - step <= normalSpeed)
+            wallCarry = WallCarry.None;
     }
     
     #endregion
@@ -914,6 +967,7 @@ public class MovementController : MonoBehaviour
     
     private void StartMantle(Vector3 targetPos)
     {
+        wallCarry = WallCarry.None;
         isMantling = true;
         mantleStartTime = Time.time;
         mantleStartPos = transform.position;
@@ -933,7 +987,7 @@ public class MovementController : MonoBehaviour
         if (wishDir.sqrMagnitude < 0.01f)
         {
             // Apply air friction when no input
-            ApplyAirFriction();
+            if (wallCarry == WallCarry.None) ApplyAirFriction();
             return;
         }
         
@@ -1048,7 +1102,7 @@ public class MovementController : MonoBehaviour
     
     private void DampenHorizontalVelocityWhenIdle()
     {
-        if (input == null || config == null || input.HasMoveInput)
+        if (input == null || config == null || input.HasMoveInput || wallCarry != WallCarry.None)
             return;
         
         if (currentState == MovementState.Sliding || currentState == MovementState.Diving ||
@@ -1287,6 +1341,7 @@ public class MovementController : MonoBehaviour
     /// </summary>
     public void SetVelocity(Vector3 newVelocity)
     {
+        wallCarry = WallCarry.None;
         velocity = newVelocity;
     }
     
@@ -1295,6 +1350,7 @@ public class MovementController : MonoBehaviour
     /// </summary>
     public void ResetMovement()
     {
+        wallCarry = WallCarry.None;
         velocity = Vector3.zero;
         currentState = MovementState.Walking;
         bhopChainCount = 0;
