@@ -1338,8 +1338,12 @@ public class WeaponController : MonoBehaviour
     {
         float targetProgress = isAiming ? 1f : 0f;
         adsProgress = Mathf.MoveTowards(adsProgress, targetProgress, Time.deltaTime / config.adsSpeed);
-        
-        if (adsPosition != null && hipPosition != null)
+
+        if (TryApplyCentredOpticAdsPose())
+        {
+            // Whole-gun red-dot / holo framing; hip locals restored as progress returns to 0.
+        }
+        else if (adsPosition != null && hipPosition != null)
         {
             transform.localPosition = Vector3.Lerp(hipPosition.localPosition, adsPosition.localPosition, VisibleAdsProgress);
             transform.localRotation = Quaternion.Slerp(hipPosition.localRotation, adsPosition.localRotation, VisibleAdsProgress);
@@ -1361,6 +1365,39 @@ public class WeaponController : MonoBehaviour
         }
 
         UpdateScope();
+    }
+
+    /// <summary>
+    /// Red-dot / holographic ADS: smoothly pull the viewmodel onto the camera centreline so the optic
+    /// glass sits at screen centre. Returns false when this weapon should keep authored or hip ADS.
+    /// </summary>
+    private bool TryApplyCentredOpticAdsPose()
+    {
+        if (!CentredOpticAds.AppliesTo(config) || playerCamera == null)
+            return false;
+
+        Transform glass = CentredOpticAds.FindAimGlass(transform, WeaponAttachments.Fitted(config));
+        Transform parent = transform.parent;
+        if (glass == null || parent == null)
+            return false;
+
+        if (!CentredOpticAds.TryComputeLocalPose(
+                transform, parent, playerCamera.transform, glass,
+                initialLocalPosition, initialLocalRotation,
+                out Vector3 adsLocalPos, out Quaternion adsLocalRot))
+            return false;
+
+        CentredOpticAds.LerpLocalPose(
+            VisibleAdsProgress,
+            initialLocalPosition,
+            initialLocalRotation,
+            adsLocalPos,
+            adsLocalRot,
+            out Vector3 localPos,
+            out Quaternion localRot);
+        transform.localPosition = localPos;
+        transform.localRotation = localRot;
+        return true;
     }
     
     #endregion
