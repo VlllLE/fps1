@@ -828,29 +828,29 @@ public class MovementController : MonoBehaviour
         Vector3 horizontalVel = new Vector3(velocity.x, 0f, velocity.z);
         if (Mathf.Max(currentSpeed, horizontalVel.magnitude) < config.minWallBounceSpeed) return false;
         
-        // Check for wall (include capsule radius so wallCheckDistance is clearance outside the player)
         Vector3 moveDir = horizontalVel.normalized;
         if (moveDir.sqrMagnitude < 0.1f) return false;
-        
+
+        // Keep momentum-based bounces (including coasting) first. During an air strafe
+        // the bound movement direction can point at a wall before velocity turns to match.
+        if (TryFindBounceWall(moveDir, moveDir)) return true;
+
+        Vector3 wishDir = GetWishDirection();
+        return wishDir != Vector3.zero && wishDir != moveDir && TryFindBounceWall(wishDir, moveDir);
+    }
+
+    private bool TryFindBounceWall(Vector3 probeDir, Vector3 approachDir)
+    {
+        // Include capsule radius so wallCheckDistance is clearance outside the player.
         float rayDistance = config.wallCheckDistance + (controller != null ? controller.radius : 0.4f);
-        RaycastHit hit;
-        if (Physics.Raycast(transform.position + Vector3.up * 0.5f, moveDir, out hit, 
-            rayDistance, config.wallLayers, QueryTriggerInteraction.Ignore))
-        {
-            float wallAngle = Vector3.Angle(hit.normal, Vector3.up);
-            if (wallAngle >= config.minWallAngle)
-            {
-                // Check approach angle
-                float approachAngle = Vector3.Angle(-moveDir, hit.normal);
-                if (approachAngle <= config.wallBounceAngleThreshold)
-                {
-                    lastWallNormal = hit.normal;
-                    return true;
-                }
-            }
-        }
-        
-        return false;
+        if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, probeDir, out RaycastHit hit,
+            rayDistance, config.wallLayers, QueryTriggerInteraction.Ignore)) return false;
+
+        if (Vector3.Angle(hit.normal, Vector3.up) < config.minWallAngle) return false;
+        if (Vector3.Angle(-approachDir, hit.normal) > config.wallBounceAngleThreshold) return false;
+
+        lastWallNormal = hit.normal;
+        return true;
     }
     
     private void ExecuteWallBounce()
