@@ -36,14 +36,12 @@ public class WallBouncePlayModeTests
         input.SetMoveInput(Vector2.up);
         movement = player.AddComponent<MovementController>();
         movement.SetConfig(config);
-        player.SetActive(true);
 
         // Wall face at 0.9 m, reach 1 m. At 8 m/s and a valid 37° approach,
         // the velocity ray reaches just 0.8 m towards it. Only the input ray hits.
         wall = new GameObject("Bounce wall").AddComponent<BoxCollider>();
         wall.size = new Vector3(4f, 4f, 0.2f);
         wall.transform.position = player.transform.position + Vector3.forward;
-        Physics.SyncTransforms();
         movement.AddImpulse(new Vector3(4.8f, 1f, 6.4f));
         bounces = 0;
         movement.WallBounced += () =>
@@ -51,6 +49,20 @@ public class WallBouncePlayModeTests
             bounces++;
             launch = movement.Velocity; // Before the rest of the frame's air control and gravity.
         };
+    }
+
+    private void BeginApproach(bool pressJump = true)
+    {
+        // Unity can tick between SetUp and the test coroutine. Keep the player inactive
+        // until jump input is ready so air control and cached speed can't change first.
+        Assert.That(movement.CurrentSpeed, Is.Zero);
+        if (pressJump)
+            input.SimulateJumpPress();
+        else
+            input.SetJumpHeld(true);
+
+        player.SetActive(true);
+        Physics.SyncTransforms();
     }
 
     [TearDown]
@@ -67,7 +79,7 @@ public class WallBouncePlayModeTests
         // Turn so each local direction points at the same world-space wall.
         player.transform.rotation = Quaternion.Inverse(Quaternion.LookRotation(new Vector3(move.x, 0f, move.y)));
         input.SetMoveInput(move);
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
 
         Assert.That(bounces, Is.EqualTo(1));
@@ -83,7 +95,7 @@ public class WallBouncePlayModeTests
     {
         input.SetMoveInput(Vector2.zero);
         movement.SetVelocity(Vector3.forward * 8f);
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.EqualTo(1));
     }
@@ -92,7 +104,7 @@ public class WallBouncePlayModeTests
     public IEnumerator NoInput_DoesNotProbeForward()
     {
         input.SetMoveInput(Vector2.zero);
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -102,7 +114,7 @@ public class WallBouncePlayModeTests
     {
         input.SetMoveInput(Vector2.zero);
         movement.SetVelocity(Vector3.zero);
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -111,7 +123,7 @@ public class WallBouncePlayModeTests
     public IEnumerator SteeringAway_DoesNotProbeUnrelatedDirections()
     {
         input.SetMoveInput(Vector2.left);
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -119,7 +131,7 @@ public class WallBouncePlayModeTests
     [UnityTest]
     public IEnumerator HoldingJumpWithoutPress_DoesNotBounce()
     {
-        input.SetJumpHeld(true);
+        BeginApproach(pressJump: false);
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -128,7 +140,7 @@ public class WallBouncePlayModeTests
     public IEnumerator SteeringIntoWall_RequiresHorizontalSpeed()
     {
         movement.SetVelocity(new Vector3(0f, 10f, config.minWallBounceSpeed - 0.1f));
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -137,7 +149,7 @@ public class WallBouncePlayModeTests
     public IEnumerator SteeringIntoWall_CannotBypassApproachAngle()
     {
         movement.SetVelocity(new Vector3(6.4f, 1f, 4.8f));
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -146,7 +158,7 @@ public class WallBouncePlayModeTests
     public IEnumerator SteeringIntoWall_IgnoresTriggers()
     {
         wall.isTrigger = true;
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -155,7 +167,7 @@ public class WallBouncePlayModeTests
     public IEnumerator SteeringIntoWall_RespectsLayerMask()
     {
         config.wallLayers = 0;
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.Zero);
     }
@@ -164,7 +176,7 @@ public class WallBouncePlayModeTests
     public IEnumerator SteeringIntoWall_RespectsCooldown()
     {
         Vector3 incoming = movement.Velocity;
-        input.SimulateJumpPress();
+        BeginApproach();
         yield return null;
         Assert.That(bounces, Is.EqualTo(1));
 
