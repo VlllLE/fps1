@@ -828,9 +828,21 @@ public class TestRangeSmokeTests
         Vector3 start = player.transform.position;
         inputHandler.SetTestInputLocked(true);
         inputHandler.SetMoveInput(new Vector2(0f, 1f));
-        for (int i = 0; i < 20; i++)
+
+        // Use simulated time, not a fixed frame count — batchmode can run at hundreds of FPS
+        // so 20 frames may only cover ~20ms and never reach walkSpeed.
+        float speedFloor = 4.5f;
+        float accelDeadline = Time.time + 1.2f;
+        while (movement.CurrentSpeed < speedFloor && Time.time < accelDeadline)
             yield return null;
         float walkSpeed = movement.CurrentSpeed;
+
+        // Keep walking a short simulated interval so horizontal displacement is meaningful
+        // even when acceleration completed in a few high-FPS frames.
+        float moveDeadline = Time.time + 0.35f;
+        while (Time.time < moveDeadline)
+            yield return null;
+
         inputHandler.SetMoveInput(Vector2.zero);
         inputHandler.SetTestInputLocked(false);
 
@@ -838,7 +850,7 @@ public class TestRangeSmokeTests
             new Vector2(start.x, start.z),
             new Vector2(player.transform.position.x, player.transform.position.z));
         Assert.Greater(moved, 0.3f, $"Forward move input should displace player from idle (moved={moved:F3})");
-        Assert.GreaterOrEqual(walkSpeed, 4.5f,
+        Assert.GreaterOrEqual(walkSpeed, speedFloor,
             $"Walking forward should reach near config walkSpeed, not cap at accel/friction (speed={walkSpeed:F2})");
     }
 
