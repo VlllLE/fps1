@@ -252,13 +252,20 @@ namespace FpsMaps.CityBlock
                 Box("Tenement_Floor2", S(CityBlockSurface.Concrete), -45.3f, -28.7f, 3.5f, 3.85f, -7.3f, 13.3f);
                 Box("Tenement_Partition1", S(CityBlockSurface.Plaster), -38.4f, -37.6f, 0f, 3.5f, -7.3f, 2.5f);
                 Box("Tenement_Partition2", S(CityBlockSurface.PlasterBurnt), -38.4f, -37.6f, 0f, 3.5f, 6f, 13.3f);
-                Box("Tenement_Partition3", S(CityBlockSurface.Plaster), -45.3f, -28.7f, 0f, 3.5f, 4.6f, 5.4f);
-                // Stair ramp from ground to second floor (east lobby)
-                RampZ("Tenement_Stairs", S(CityBlockSurface.ConcreteDark), -31.5f, -29.2f, -6.5f, 0f, 1.5f, 3.85f, 0.55f);
-                Box("Tenement_Landing", S(CityBlockSurface.Concrete), -33.5f, -29.2f, 3.85f, 4.15f, 1.2f, 4.5f);
-                // Second-floor balcony overlooking square (east opening already in shell)
+                // Doorway in the cross-partition so north/south rooms stay walkable.
+                Box("Tenement_Partition3W", S(CityBlockSurface.Plaster), -45.3f, -39f, 0f, 3.5f, 4.6f, 5.4f);
+                Box("Tenement_Partition3E", S(CityBlockSurface.Plaster), -35f, -28.7f, 0f, 3.5f, 4.6f, 5.4f);
+                Box("Tenement_Landing", S(CityBlockSurface.Concrete), -33.5f, -29.2f, 3.85f, 4.15f, 0.6f, 4.5f);
                 Box("Tenement_Balcony", S(CityBlockSurface.ConcreteDark), -28.7f, -26.5f, 3.85f, 4.15f, 1f, 5.5f);
                 Box("Tenement_BalconyRail", S(CityBlockSurface.Metal), -26.7f, -26.5f, 4.15f, 5.1f, 1f, 5.5f);
+                // Shallow exterior steps (≤ BotNavigation.StepHeight 0.55) up to the balcony overlook.
+                for (int i = 0; i < 8; i++)
+                {
+                    float x0 = -34.6f + i * 0.95f;
+                    float x1 = x0 + 0.95f;
+                    float h = (i + 1) * 0.5f;
+                    Box("Tenement_Climb" + i, S(CityBlockSurface.Rubble), x0, x1, 0f, h, 1.4f, 4.8f);
+                }
                 Box("Tenement_Crate1", S(CityBlockSurface.Crate), -44.5f, -43.1f, 0f, 1.2f, -6.5f, -5.1f);
                 Box("Tenement_Crate2", S(CityBlockSurface.Crate), -44.6f, -43.2f, 0f, 1.2f, 10.5f, 11.9f);
                 Box("Tenement_Bed", S(CityBlockSurface.Wood), -44.8f, -42.5f, 3.85f, 4.55f, -6f, -3.8f);
@@ -288,13 +295,21 @@ namespace FpsMaps.CityBlock
                     new[] { 34f, 40f }, new[] { 34f, 40f },
                     new[] { -2f, 2f }, new float[0], 2.6f);
                 Box("Cinema_Floor2", S(CityBlockSurface.Concrete), 28.7f, 45.3f, 3.4f, 3.75f, -9.3f, 11.3f);
-                Box("Cinema_Partition", S(CityBlockSurface.Plaster), 36.6f, 37.4f, 0f, 3.4f, -9.3f, 4f);
+                // Leave a doorway on the partition so foyer ↔ auditorium stays walkable.
+                Box("Cinema_PartitionS", S(CityBlockSurface.Plaster), 36.6f, 37.4f, 0f, 3.4f, -9.3f, -2f);
+                Box("Cinema_PartitionN", S(CityBlockSurface.Plaster), 36.6f, 37.4f, 0f, 3.4f, 2f, 4f);
                 Box("Cinema_ScreenWall", S(CityBlockSurface.PlasterBurnt), 44.6f, 45.3f, 0f, 5.5f, -6f, 6f);
-                Box("Cinema_Seats1", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, -4f, -2.5f);
-                Box("Cinema_Seats2", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, 0f, 1.5f);
-                Box("Cinema_Seats3", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, 4f, 5.5f);
-                RampZ("Cinema_Stairs", S(CityBlockSurface.ConcreteDark), 29.5f, 31.8f, -8f, 0f, -2f, 3.75f, 0.55f);
+                // Seat rows leave a centre aisle on z ≈ 0 so foyer ↔ screen stays walkable.
+                Box("Cinema_Seats1", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, -5.5f, -3.5f);
+                Box("Cinema_Seats2", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, 3.5f, 5.5f);
                 Box("Cinema_Balcony", S(CityBlockSurface.Concrete), 29.5f, 35f, 3.75f, 4.05f, 0f, 6f);
+                for (int i = 0; i < 8; i++)
+                {
+                    float x0 = 21.2f + i * 0.95f;
+                    float x1 = x0 + 0.95f;
+                    float h = (i + 1) * 0.5f;
+                    Box("Cinema_Climb" + i, S(CityBlockSurface.Rubble), x0, x1, 0f, h, -0.5f, 2.8f);
+                }
                 Box("Cinema_Marquee", S(CityBlockSurface.Metal), 26.5f, 28f, 3.2f, 4.4f, -1.5f, 3.5f);
                 Box("Cinema_MarqueeGlow", S(CityBlockSurface.Lamp), 26.4f, 26.6f, 3.3f, 4.3f, -1.4f, 3.4f, false);
                 Light("Cinema_FoyerLamp", new Vector3(32f, 2.8f, 0f), Neon, 1.5f, 10f);
@@ -371,6 +386,13 @@ namespace FpsMaps.CityBlock
                 foreach (float x in new[] { 29f, 37f })
                     foreach (float z in new[] { 41f, 47f })
                         Cyl("Canopy_Post_" + x + "_" + z, S(CityBlockSurface.Metal), x, z, 0.35f, 0f, 3.6f);
+                for (int i = 0; i < 8; i++)
+                {
+                    float z1 = 49.4f - i * 0.55f;
+                    float z0 = z1 - 0.55f;
+                    float h = (i + 1) * 0.5f;
+                    Box("PlazaB_Climb" + i, S(CityBlockSurface.Crate), 34f, 36.5f, 0f, h, z0, z1);
+                }
                 Box("Snack_Cart", S(CityBlockSurface.Rust), 30f, 33f, 0f, 1.4f, 46f, 48f);
                 Light("PlazaB_Lamp", new Vector3(33f, 3.4f, 44f), Neon, 1.7f, 12f);
                 Rubble("PlazaB_Rubble", 26f, 40f, 61, 3, 1.5f);
@@ -500,9 +522,10 @@ namespace FpsMaps.CityBlock
                 Wp("West_N2", "West", -34f, 0.05f, 30f);
                 Wp("Tenement_Door", "West", -28.4f, 0.05f, 3f);
                 Wp("Tenement_Lobby", "West", -32f, 0.05f, 3f);
-                Wp("Tenement_Stairs", "West", -30.5f, 1.9f, -3f);
-                Wp("Tenement_Upper", "West", -31f, 4.0f, 3f);
-                Wp("Tenement_Balcony", "West", -27.2f, 4.0f, 3.2f);
+                Wp("Tenement_Foot", "West", -34.8f, 0.05f, 3.2f);
+                Wp("Tenement_RampMid", "West", -31.2f, 2.05f, 3.2f);
+                Wp("Tenement_Upper", "West", -29.5f, 4.05f, 3.2f);
+                Wp("Tenement_Balcony", "West", -27.2f, 4.05f, 3.2f);
                 Wp("Tenement_Back", "West", -45.2f, 0.05f, 2f);
                 Wp("Tenement_RoomN", "West", -42f, 0.05f, 10f);
 
@@ -526,9 +549,10 @@ namespace FpsMaps.CityBlock
                 Wp("East_N2", "East", 34f, 0.05f, 30f);
                 Wp("Cinema_Door", "East", 28.4f, 0.05f, 0f);
                 Wp("Cinema_Foyer", "East", 32f, 0.05f, 0f);
-                Wp("Cinema_Hall", "East", 41f, 0.05f, 1f);
-                Wp("Cinema_Stairs", "East", 30.5f, 1.9f, -5f);
-                Wp("Cinema_Balcony", "East", 32f, 3.9f, 3f);
+                Wp("Cinema_Hall", "East", 41f, 0.05f, 0f);
+                Wp("Cinema_Foot", "East", 21.5f, 0.05f, 1f);
+                Wp("Cinema_RampMid", "East", 24.5f, 2.05f, 1f);
+                Wp("Cinema_Balcony", "East", 29.8f, 3.9f, 1f);
                 Wp("Cinema_DoorN", "East", 37f, 0.05f, 11.6f);
                 Wp("Flat_Door", "East", 36f, 0.05f, 16.4f);
                 Wp("Flat_In", "East", 36f, 0.05f, 22f);
@@ -547,7 +571,9 @@ namespace FpsMaps.CityBlock
 
                 Wp("SiteA_Bank", "SiteA", -35f, 0.05f, 42f);
                 Wp("SiteB_Canopy", "SiteB", 33f, 0.05f, 44f);
-                Wp("PlazaB_Overlook", "SiteB", 33f, 4.15f, 44f);
+                Wp("PlazaB_Foot", "SiteB", 35f, 0.05f, 49.6f);
+                Wp("PlazaB_Step", "SiteB", 35f, 2.05f, 47.6f);
+                Wp("PlazaB_Overlook", "SiteB", 35f, 4.05f, 45.6f);
             }
 
             private void Areas()
@@ -579,16 +605,15 @@ namespace FpsMaps.CityBlock
 
                 AddRoute("WestStreet", P("Yard_S_W"), P("Gate_S_W"), P("West_S1"), P("West_S2"), P("West_Mid"), P("West_N1"),
                     P("West_N2"), P("SiteA_Crates"), P("SiteA_Plant"));
-                AddRoute("Tenement", P("West_Mid"), P("Tenement_Door"), P("Tenement_Lobby"), P("Tenement_Stairs"),
-                    P("Tenement_Upper"), P("Tenement_Balcony"));
-                AddRoute("TenementGround", P("Tenement_Door"), P("Tenement_Lobby"), P("Tenement_RoomN"), P("Tenement_Back"));
+                AddRoute("TenementGround", P("West_Mid"), P("Tenement_Door"), P("Tenement_Lobby"), P("Tenement_RoomN"),
+                    P("Tenement_Back"));
+                AddRoute("TenementCross", P("Tenement_Lobby"), P("Tenement_Door"), P("West_Mid"));
                 AddRoute("Square", P("Yard_S_M"), P("Gate_S_M"), P("Mid_S1"), P("Mid_S2"), P("Square_S"), P("Square_Monument"),
                     P("Square_Fountain"), P("Square_N"), P("Hall_DoorS"), P("Hall_In"), P("Hall_DoorN"), P("Hall_Out"), P("Gate_N_M"));
                 AddRoute("EastStreet", P("Yard_S_E"), P("Gate_S_E"), P("East_S1"), P("East_S2"), P("East_Mid"), P("East_N1"),
                     P("East_N2"), P("SiteB_Crates"), P("SiteB_Plant"));
                 AddRoute("Cinema", P("East_Mid"), P("Cinema_Door"), P("Cinema_Foyer"), P("Cinema_Hall"), P("Cinema_DoorN"),
                     P("Flat_Door"), P("Flat_In"), P("Flat_DoorN"), P("East_N2"));
-                AddRoute("CinemaUpper", P("Cinema_Foyer"), P("Cinema_Stairs"), P("Cinema_Balcony"));
                 AddRoute("SiteA", P("SiteA_Gate"), P("SiteA_Back"), P("SiteA_Bank"), P("SiteA_Side"), P("SiteA_Plant"), P("SiteA_Crates"));
                 AddRoute("SiteB", P("SiteB_Gate"), P("SiteB_Canopy"), P("SiteB_Back"), P("SiteB_Side"), P("SiteB_Plant"), P("SiteB_Crates"));
                 AddRoute("Rotate", P("SiteA_Gate"), P("Yard_N_W"), P("Yard_N_M"), P("Yard_N_E"), P("SiteB_Gate"));

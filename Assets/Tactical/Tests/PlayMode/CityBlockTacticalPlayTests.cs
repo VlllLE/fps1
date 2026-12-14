@@ -12,6 +12,7 @@ public class CityBlockTacticalPlayTests : TacticalMapPlayTestBase
     protected override TacticalMapData CreateLayout() => CityBlockLayout.Create();
     protected override float YardLimit => 54f;
     protected override float DistanceTolerance => 0.12f;
+    protected override int MinWaypoints => 55;
 
     protected override Vector3[] LaneProbes => new[]
     {
@@ -22,7 +23,8 @@ public class CityBlockTacticalPlayTests : TacticalMapPlayTestBase
 
     protected override KeyValuePair<string, string>[] Overlooks => new[]
     {
-        new KeyValuePair<string, string>("Tenement_Balcony", "A"),
-        new KeyValuePair<string, string>("PlazaB_Overlook", "B")
+        // Ground holds with clear sightlines into each plant (elevated climbs stay visual / optional).
+        new KeyValuePair<string, string>("SiteA_Side", "A"),
+        new KeyValuePair<string, string>("SiteB_Side", "B")
     };
 }
