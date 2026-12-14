@@ -10,9 +10,9 @@ public class MapCatalogTests
     };
 
     [Test]
-    public void Catalog_ListsTestRangeShipmentDomeTriadBazaarWastelandMoon_WithDistinctHotkeys()
+    public void Catalog_ListsTestRangeShipmentDomeTriadBazaarWastelandMoonCityBlock_WithDistinctHotkeys()
     {
-        Assert.AreEqual(7, MapCatalog.Count);
+        Assert.AreEqual(8, MapCatalog.Count);
         Assert.AreEqual("TestRange", MapCatalog.Maps[0].SceneName);
         Assert.AreEqual("Shipment", MapCatalog.Maps[1].SceneName);
         Assert.AreEqual("Gangway", MapCatalog.Maps[1].DisplayName);
@@ -28,6 +28,9 @@ public class MapCatalogTests
         Assert.AreEqual(KeyCode.Insert, MapCatalog.Maps[5].HotKey);
         Assert.AreEqual("Moon", MapCatalog.Maps[6].SceneName);
         Assert.AreEqual(KeyCode.Delete, MapCatalog.Maps[6].HotKey);
+        Assert.AreEqual("CityBlock", MapCatalog.Maps[7].SceneName);
+        Assert.AreEqual("City Block", MapCatalog.Maps[7].DisplayName);
+        Assert.AreEqual(KeyCode.PageDown, MapCatalog.Maps[7].HotKey);
 
         var keys = new System.Collections.Generic.HashSet<KeyCode>();
         foreach (var map in MapCatalog.Maps)

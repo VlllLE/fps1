@@ -13,7 +13,8 @@
         "DomeMap",
         "TriadMap",
         "WastelandMap",
-        "MoonMap"
+        "MoonMap",
+        "CityBlockMap"
     ],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],

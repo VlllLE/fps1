@@ -47,6 +47,7 @@ public static class MapCatalog
         new MapEntry("Bazaar", "Bazaar", "Assets/Scenes/Bazaar.unity", KeyCode.End),
         new MapEntry("Wasteland", "Wasteland", "Assets/Scenes/Wasteland.unity", KeyCode.Insert),
         new MapEntry("Moon", "Moon", "Assets/Scenes/Moon.unity", KeyCode.Delete),
+        new MapEntry("City Block", "CityBlock", "Assets/Scenes/CityBlock.unity", KeyCode.PageDown),
     };
 
     public static string KindLabel(MapKind kind)
