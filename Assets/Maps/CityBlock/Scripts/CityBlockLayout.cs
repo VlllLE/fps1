@@ -6,6 +6,8 @@ namespace FpsMaps.CityBlock
     {
         Asphalt,
         Cobble,
+        Sidewalk,
+        Kerb,
         Concrete,
         ConcreteDark,
         Brick,
@@ -13,11 +15,15 @@ namespace FpsMaps.CityBlock
         Plaster,
         PlasterBurnt,
         Rubble,
+        Scorch,
         Metal,
         Rust,
         Wood,
+        Board,
+        Awning,
         Crate,
         Glass,
+        GlassBroken,
         Hazard,
         Lamp,
         Skyline,
@@ -133,22 +139,175 @@ namespace FpsMaps.CityBlock
                 }
             }
 
+            private void Scorch(string n, float x, float z, float diameter)
+            {
+                Disc(n, S(CityBlockSurface.Scorch), x, z, diameter, 0.018f);
+                Disc(n + "_Rim", S(CityBlockSurface.Asphalt), x, z, diameter + 1.4f, 0.014f);
+            }
+
             private void Car(string n, float x, float z, float yaw, CityBlockSurface paint)
             {
                 var o = new Vector3(x, 0f, z);
                 var rot = new Vector3(0f, yaw, 0f);
                 Piece(n + "_Body", S(paint), Local(o, yaw, 0f, 0.75f, 0f), new Vector3(1.9f, 0.75f, 4.2f), rot);
                 Piece(n + "_Cabin", S(paint), Local(o, yaw, 0f, 1.45f, -0.25f), new Vector3(1.7f, 0.65f, 2.1f), rot);
-                Piece(n + "_Glass", S(CityBlockSurface.Glass), Local(o, yaw, 0f, 1.48f, -0.25f), new Vector3(1.74f, 0.35f, 1.9f), rot, false);
+                Piece(n + "_Glass", S(CityBlockSurface.GlassBroken), Local(o, yaw, 0f, 1.48f, -0.25f), new Vector3(1.74f, 0.35f, 1.9f), rot, false);
             }
 
             private void BuildingShell(string n, float x0, float x1, float z0, float z1, float h, float wall,
                 float[] gapsS, float[] gapsN, float[] gapsW, float[] gapsE, float lintel = 2.5f)
             {
-                WallX(n + "_S", S(CityBlockSurface.Brick), x0, x1, z0 + wall * 0.5f, wall, h, lintel, gapsS);
-                WallX(n + "_N", S(CityBlockSurface.BrickDark), x0, x1, z1 - wall * 0.5f, wall, h, lintel, gapsN);
-                WallZ(n + "_W", S(CityBlockSurface.Brick), z0 + wall, z1 - wall, x0 + wall * 0.5f, wall, h, lintel, gapsW);
-                WallZ(n + "_E", S(CityBlockSurface.BrickDark), z0 + wall, z1 - wall, x1 - wall * 0.5f, wall, h, lintel, gapsE);
+                // Ground storey only through the door lintel — upper facade is windowed / broken separately.
+                WallX(n + "_S", S(CityBlockSurface.Brick), x0, x1, z0 + wall * 0.5f, wall, lintel, lintel, gapsS);
+                WallX(n + "_N", S(CityBlockSurface.BrickDark), x0, x1, z1 - wall * 0.5f, wall, lintel, lintel, gapsN);
+                WallZ(n + "_W", S(CityBlockSurface.Brick), z0 + wall, z1 - wall, x0 + wall * 0.5f, wall, lintel, lintel, gapsW);
+                WallZ(n + "_E", S(CityBlockSurface.BrickDark), z0 + wall, z1 - wall, x1 - wall * 0.5f, wall, lintel, lintel, gapsE);
+                // Interior ground slab so rooms don't sit on street asphalt.
+                Box(n + "_Floor0", S(CityBlockSurface.Concrete), x0 + wall, x1 - wall, 0.02f, 0.12f, z0 + wall, z1 - wall, false);
+                // Upper storey band with punched windows and missing sections.
+                FacadeWindowsX(n + "_SWin", x0 + 1.2f, x1 - 1.2f, z0 + wall * 0.5f, wall, lintel, h, 101, true);
+                FacadeWindowsX(n + "_NWin", x0 + 1.2f, x1 - 1.2f, z1 - wall * 0.5f, wall, lintel, h, 202, false);
+                FacadeWindowsZ(n + "_WWin", z0 + wall + 1.2f, z1 - wall - 1.2f, x0 + wall * 0.5f, wall, lintel, h, 303, true);
+                FacadeWindowsZ(n + "_EWin", z0 + wall + 1.2f, z1 - wall - 1.2f, x1 - wall * 0.5f, wall, lintel, h, 404, false);
+                // Broken / partial roof so aerial shots read as ruined, not sealed boxes.
+                float midX = (x0 + x1) * 0.5f;
+                float midZ = (z0 + z1) * 0.5f;
+                Box(n + "_RoofA", S(CityBlockSurface.ConcreteDark), x0 - 0.2f, midX + 1.5f, h, h + 0.4f, z0 - 0.2f, midZ + 1.2f);
+                Box(n + "_RoofB", S(CityBlockSurface.Concrete), midX - 1f, x1 + 0.2f, h - 0.15f, h + 0.25f, midZ - 0.5f, z1 + 0.2f);
+                Piece(n + "_RoofFallen", S(CityBlockSurface.Concrete), new Vector3(x1 - 2f, h * 0.55f, z1 + 1.2f),
+                    new Vector3(3.2f, 0.35f, 4.5f), new Vector3(18f, 12f, -28f));
+                Piece(n + "_RoofSlab", S(CityBlockSurface.ConcreteDark), new Vector3(midX + 2f, 0.35f, z0 - 1.5f),
+                    new Vector3(2.8f, 0.4f, 3.2f), new Vector3(8f, 35f, -12f));
+            }
+
+            /// <summary>East-west facade strip: wall piers between recessed windows (boarded / shattered).</summary>
+            private void FacadeWindowsX(string n, float x0, float x1, float zc, float wall, float y0, float y1, int seed, bool exteriorNegZ)
+            {
+                const float winW = 1.45f;
+                const float pier = 0.75f;
+                float yWin0 = y0 + 0.4f;
+                float yWin1 = Mathf.Min(y1 - 0.45f, y0 + 2.7f);
+                float zOut = exteriorNegZ ? zc - wall * 0.5f : zc + wall * 0.5f;
+                float zIn = exteriorNegZ ? zc + wall * 0.35f : zc - wall * 0.35f;
+                float zGlass0 = exteriorNegZ ? zc - wall * 0.05f : zc - wall * 0.35f;
+                float zGlass1 = exteriorNegZ ? zc + wall * 0.35f : zc + wall * 0.05f;
+                float x = x0;
+                int i = 0;
+                while (x + winW < x1)
+                {
+                    float xPierEnd = Mathf.Min(x + pier, x1);
+                    Box(n + "_Pier" + i, S(CityBlockSurface.Brick), x, xPierEnd, y0, y1, zc - wall * 0.5f, zc + wall * 0.5f);
+                    x = xPierEnd;
+                    if (x + winW > x1)
+                        break;
+
+                    float xW1 = x + winW;
+                    // Missing upper facade every 3rd bay — exposed floor plate.
+                    if (i % 3 == 2)
+                    {
+                        Box(n + "_Sill" + i, S(CityBlockSurface.ConcreteDark), x, xW1, yWin0 - 0.12f, yWin0, Mathf.Min(zOut, zIn), Mathf.Max(zOut, zIn));
+                        Box(n + "_ExposedFloor" + i, S(CityBlockSurface.Wood), x - 0.15f, xW1 + 0.15f, y0 - 0.05f, y0 + 0.14f,
+                            zc - 1.1f, zc + 1.1f);
+                        Piece(n + "_Joist" + i, S(CityBlockSurface.Wood), new Vector3((x + xW1) * 0.5f, y0 + 0.4f, zc),
+                            new Vector3(winW + 0.5f, 0.18f, 0.18f), new Vector3(0f, 0f, (Rand(seed + i) - 0.5f) * 28f));
+                        Piece(n + "_Joist2" + i, S(CityBlockSurface.Wood), new Vector3((x + xW1) * 0.5f, y0 + 0.85f, zc + (exteriorNegZ ? 0.35f : -0.35f)),
+                            new Vector3(winW * 0.7f, 0.14f, 0.14f), new Vector3(12f, 0f, (Rand(seed + i + 9) - 0.5f) * 40f));
+                    }
+                    else
+                    {
+                        Box(n + "_Head" + i, S(CityBlockSurface.Brick), x, xW1, yWin1, y1, zc - wall * 0.5f, zc + wall * 0.5f);
+                        Box(n + "_Sill" + i, S(CityBlockSurface.ConcreteDark), x, xW1, yWin0 - 0.14f, yWin0, Mathf.Min(zOut, zIn) - 0.05f, Mathf.Max(zOut, zIn) + 0.05f);
+                        Box(n + "_FrameL" + i, S(CityBlockSurface.Wood), x, x + 0.12f, yWin0, yWin1, Mathf.Min(zOut, zIn), Mathf.Max(zOut, zIn));
+                        Box(n + "_FrameR" + i, S(CityBlockSurface.Wood), xW1 - 0.12f, xW1, yWin0, yWin1, Mathf.Min(zOut, zIn), Mathf.Max(zOut, zIn));
+                        bool boarded = Rand(seed + i * 3) > 0.4f;
+                        if (boarded)
+                            Box(n + "_Board" + i, S(CityBlockSurface.Board), x + 0.14f, xW1 - 0.14f, yWin0 + 0.06f, yWin1 - 0.06f,
+                                zGlass0, zGlass1, false);
+                        else
+                            Box(n + "_Glass" + i, S(CityBlockSurface.GlassBroken), x + 0.14f, xW1 - 0.14f, yWin0 + 0.06f, yWin1 - 0.06f,
+                                zGlass0, zGlass1, false);
+                    }
+
+                    x = xW1;
+                    i++;
+                }
+
+                if (x < x1)
+                    Box(n + "_PierEnd", S(CityBlockSurface.Brick), x, x1, y0, y1, zc - wall * 0.5f, zc + wall * 0.5f);
+            }
+
+            private void FacadeWindowsZ(string n, float z0, float z1, float xc, float wall, float y0, float y1, int seed, bool exteriorNegX)
+            {
+                const float winW = 1.45f;
+                const float pier = 0.75f;
+                float yWin0 = y0 + 0.4f;
+                float yWin1 = Mathf.Min(y1 - 0.45f, y0 + 2.7f);
+                float xOut = exteriorNegX ? xc - wall * 0.5f : xc + wall * 0.5f;
+                float xIn = exteriorNegX ? xc + wall * 0.35f : xc - wall * 0.35f;
+                float xGlass0 = exteriorNegX ? xc - wall * 0.05f : xc - wall * 0.35f;
+                float xGlass1 = exteriorNegX ? xc + wall * 0.35f : xc + wall * 0.05f;
+                float z = z0;
+                int i = 0;
+                while (z + winW < z1)
+                {
+                    float zPierEnd = Mathf.Min(z + pier, z1);
+                    Box(n + "_Pier" + i, S(CityBlockSurface.BrickDark), xc - wall * 0.5f, xc + wall * 0.5f, y0, y1, z, zPierEnd);
+                    z = zPierEnd;
+                    if (z + winW > z1)
+                        break;
+
+                    float zW1 = z + winW;
+                    if (i % 3 == 2)
+                    {
+                        Box(n + "_Sill" + i, S(CityBlockSurface.ConcreteDark), Mathf.Min(xOut, xIn), Mathf.Max(xOut, xIn), yWin0 - 0.12f, yWin0, z, zW1);
+                        Box(n + "_ExposedFloor" + i, S(CityBlockSurface.Wood), xc - 1.1f, xc + 1.1f, y0 - 0.05f, y0 + 0.14f, z - 0.15f, zW1 + 0.15f);
+                        Piece(n + "_Joist" + i, S(CityBlockSurface.Wood), new Vector3(xc, y0 + 0.4f, (z + zW1) * 0.5f),
+                            new Vector3(0.18f, 0.18f, winW + 0.5f), new Vector3((Rand(seed + i) - 0.5f) * 28f, 0f, 0f));
+                    }
+                    else
+                    {
+                        Box(n + "_Head" + i, S(CityBlockSurface.BrickDark), xc - wall * 0.5f, xc + wall * 0.5f, yWin1, y1, z, zW1);
+                        Box(n + "_Sill" + i, S(CityBlockSurface.ConcreteDark), Mathf.Min(xOut, xIn) - 0.05f, Mathf.Max(xOut, xIn) + 0.05f, yWin0 - 0.14f, yWin0, z, zW1);
+                        Box(n + "_FrameB" + i, S(CityBlockSurface.Wood), Mathf.Min(xOut, xIn), Mathf.Max(xOut, xIn), yWin0, yWin1, z, z + 0.12f);
+                        Box(n + "_FrameT" + i, S(CityBlockSurface.Wood), Mathf.Min(xOut, xIn), Mathf.Max(xOut, xIn), yWin0, yWin1, zW1 - 0.12f, zW1);
+                        bool boarded = Rand(seed + i * 5) > 0.42f;
+                        if (boarded)
+                            Box(n + "_Board" + i, S(CityBlockSurface.Board), xGlass0, xGlass1, yWin0 + 0.06f, yWin1 - 0.06f,
+                                z + 0.14f, zW1 - 0.14f, false);
+                        else
+                            Box(n + "_Glass" + i, S(CityBlockSurface.GlassBroken), xGlass0, xGlass1, yWin0 + 0.06f, yWin1 - 0.06f,
+                                z + 0.14f, zW1 - 0.14f, false);
+                    }
+
+                    z = zW1;
+                    i++;
+                }
+
+                if (z < z1)
+                    Box(n + "_PierEnd", S(CityBlockSurface.BrickDark), xc - wall * 0.5f, xc + wall * 0.5f, y0, y1, z, z1);
+            }
+
+            private void Shopfront(string n, float x0, float x1, float zFront, float zBack, float h, bool faceNorth)
+            {
+                float zWall = faceNorth ? zFront : zBack;
+                float zDepth0 = Mathf.Min(zFront, zBack);
+                float zDepth1 = Mathf.Max(zFront, zBack);
+                Box(n + "_SideW", S(CityBlockSurface.Brick), x0, x0 + 0.55f, 0f, h, zDepth0, zDepth1);
+                Box(n + "_SideE", S(CityBlockSurface.BrickDark), x1 - 0.55f, x1, 0f, h, zDepth0, zDepth1);
+                Box(n + "_Roof", S(CityBlockSurface.ConcreteDark), x0, x1, h, h + 0.4f, zDepth0 - 0.2f, zDepth1 + 0.2f);
+                // Display window bay
+                float mid = (x0 + x1) * 0.5f;
+                Box(n + "_DoorPier", S(CityBlockSurface.Brick), mid - 0.35f, mid + 0.35f, 0f, 2.4f, zWall - 0.3f, zWall + 0.3f);
+                Box(n + "_Lintel", S(CityBlockSurface.Concrete), x0 + 0.55f, x1 - 0.55f, 2.35f, 2.7f, zWall - 0.35f, zWall + 0.35f);
+                Box(n + "_GlassL", S(CityBlockSurface.GlassBroken), x0 + 0.7f, mid - 0.45f, 0.4f, 2.3f, zWall - 0.12f, zWall + 0.12f, false);
+                Box(n + "_GlassR", S(CityBlockSurface.GlassBroken), mid + 0.45f, x1 - 0.7f, 0.4f, 2.3f, zWall - 0.12f, zWall + 0.12f, false);
+                Box(n + "_BoardPatch", S(CityBlockSurface.Board), mid + 0.6f, mid + 1.8f, 0.7f, 1.9f, zWall - 0.18f, zWall + 0.18f, false);
+                Box(n + "_Awning", S(CityBlockSurface.Awning), x0 + 0.4f, x1 - 0.4f, 2.55f, 2.85f,
+                    faceNorth ? zWall : zWall - 1.4f, faceNorth ? zWall + 1.4f : zWall);
+                Box(n + "_Sign", S(CityBlockSurface.Rust), mid - 1.6f, mid + 1.6f, 3.0f, 3.7f, zWall - 0.2f, zWall + 0.2f);
+                Box(n + "_Counter", S(CityBlockSurface.Wood), x0 + 1.2f, x1 - 1.2f, 0f, 1.05f,
+                    faceNorth ? zWall + 0.8f : zWall - 1.6f, faceNorth ? zWall + 1.5f : zWall - 0.7f);
+                Box(n + "_Shelf", S(CityBlockSurface.Wood), x0 + 0.8f, x0 + 1.1f, 0.4f, 2.0f, zDepth0 + 0.4f, zDepth1 - 0.4f);
             }
 
             #endregion
@@ -159,11 +318,25 @@ namespace FpsMaps.CityBlock
             {
                 G("Ground");
                 Box("Ground", S(CityBlockSurface.Asphalt), -58f, 58f, -1.5f, 0f, -80f, 80f);
+                // Distant city apron so skyline ruins read as grounded, not floating.
+                Box("CityApron", S(CityBlockSurface.ConcreteDark), -200f, 200f, -2.4f, -0.05f, -200f, 200f);
+
                 Paint("Plaza_Slab", S(CityBlockSurface.Cobble), -18f, 18f, -14f, 18f, 0.012f);
-                Paint("WestStreet", S(CityBlockSurface.Asphalt), -48f, -20f, -52f, 52f, 0.01f);
-                Paint("EastStreet", S(CityBlockSurface.Asphalt), 20f, 48f, -52f, 52f, 0.01f);
+                Paint("WestStreet", S(CityBlockSurface.Asphalt), -46f, -22f, -52f, 52f, 0.01f);
+                Paint("EastStreet", S(CityBlockSurface.Asphalt), 22f, 46f, -52f, 52f, 0.01f);
                 Paint("MidAvenue", S(CityBlockSurface.Asphalt), -8f, 8f, -52f, -14f, 0.01f);
                 Paint("MidAvenueN", S(CityBlockSurface.Asphalt), -8f, 8f, 18f, 52f, 0.01f);
+                // Sidewalks + kerbs along the avenues (varied road edge).
+                Paint("Walk_W", S(CityBlockSurface.Sidewalk), -48f, -46f, -52f, 52f, 0.03f);
+                Paint("Walk_WE", S(CityBlockSurface.Sidewalk), -22f, -20f, -52f, 52f, 0.03f);
+                Paint("Walk_E", S(CityBlockSurface.Sidewalk), 20f, 22f, -52f, 52f, 0.03f);
+                Paint("Walk_EE", S(CityBlockSurface.Sidewalk), 46f, 48f, -52f, 52f, 0.03f);
+                Paint("Walk_PlazaW", S(CityBlockSurface.Sidewalk), -20f, -18f, -14f, 18f, 0.028f);
+                Paint("Walk_PlazaE", S(CityBlockSurface.Sidewalk), 18f, 20f, -14f, 18f, 0.028f);
+                Box("Kerb_W1", S(CityBlockSurface.Kerb), -46.15f, -45.85f, 0f, 0.14f, -52f, 52f);
+                Box("Kerb_W2", S(CityBlockSurface.Kerb), -22.15f, -21.85f, 0f, 0.14f, -52f, 52f);
+                Box("Kerb_E1", S(CityBlockSurface.Kerb), 21.85f, 22.15f, 0f, 0.14f, -52f, 52f);
+                Box("Kerb_E2", S(CityBlockSurface.Kerb), 45.85f, 46.15f, 0f, 0.14f, -52f, 52f);
                 Paint("Yard_Slab_S", S(CityBlockSurface.ConcreteDark), -48f, 48f, -70f, -55.2f, 0.01f);
                 Paint("Yard_Slab_N", S(CityBlockSurface.ConcreteDark), -48f, 48f, 55.2f, 70f, 0.01f);
                 for (float z = -48f; z < 48f; z += 9f)
@@ -171,6 +344,11 @@ namespace FpsMaps.CityBlock
                     Paint("WestDash" + z, S(CityBlockSurface.PaintWhite), -34.15f, -33.85f, z, z + 3.2f, 0.024f);
                     Paint("EastDash" + z, S(CityBlockSurface.PaintWhite), 33.85f, 34.15f, z, z + 3.2f, 0.024f);
                 }
+
+                Scorch("Scorch_Plaza", -6f, -6f, 9f);
+                Scorch("Scorch_West", -30f, -8f, 7f);
+                Scorch("Scorch_East", 28f, 6f, 8f);
+                Scorch("Scorch_MidS", 4f, -32f, 6f);
             }
 
             private static float WallHeight(int i) => 9f + 5f * Rand(i * 3 + 1);
@@ -269,18 +447,28 @@ namespace FpsMaps.CityBlock
                 Box("Tenement_Crate1", S(CityBlockSurface.Crate), -44.5f, -43.1f, 0f, 1.2f, -6.5f, -5.1f);
                 Box("Tenement_Crate2", S(CityBlockSurface.Crate), -44.6f, -43.2f, 0f, 1.2f, 10.5f, 11.9f);
                 Box("Tenement_Bed", S(CityBlockSurface.Wood), -44.8f, -42.5f, 3.85f, 4.55f, -6f, -3.8f);
+                Box("Tenement_Mattress", S(CityBlockSurface.Board), -44.6f, -42.7f, 4.55f, 4.75f, -5.8f, -4.0f, false);
                 Box("Tenement_Table", S(CityBlockSurface.Wood), -33f, -31.2f, 0f, 0.9f, 8f, 9.6f);
+                Box("Tenement_Chair", S(CityBlockSurface.Wood), -31f, -30.3f, 0f, 0.95f, 8.2f, 9.0f);
+                Box("Tenement_Shelf", S(CityBlockSurface.Board), -45.0f, -44.6f, 0.3f, 2.4f, 7.5f, 11.5f);
+                Box("Tenement_Fridge", S(CityBlockSurface.Metal), -30.2f, -29.0f, 0f, 1.8f, -5.5f, -4.3f);
+                Box("Tenement_Sink", S(CityBlockSurface.Metal), -45.0f, -43.5f, 0f, 0.95f, -1.5f, -0.3f);
+                Box("Tenement_Cupboard", S(CityBlockSurface.Wood), -44.9f, -43.6f, 0f, 1.6f, 0.2f, 1.4f);
+                Box("Tenement_Stove", S(CityBlockSurface.Rust), -42.8f, -41.4f, 0f, 1.05f, -1.4f, -0.2f);
+                Box("Tenement_Couch", S(CityBlockSurface.Board), -36.5f, -33.5f, 0f, 0.75f, -5.8f, -4.2f);
+                Box("Tenement_TV", S(CityBlockSurface.Metal), -35.8f, -34.2f, 0.75f, 1.35f, -5.9f, -5.7f);
+                Box("Tenement_Poster", S(CityBlockSurface.Hazard), -37.55f, -37.45f, 1.2f, 2.4f, 7.2f, 8.6f, false);
+                Box("Tenement_Radiator", S(CityBlockSurface.Rust), -29.5f, -28.9f, 0.2f, 0.85f, 6.5f, 9.5f);
+                Rubble("Tenement_RubbleIn", -43.5f, 11.5f, 24, 3, 1.0f);
                 Light("Tenement_LampG", new Vector3(-37f, 2.8f, 2f), Amber, 1.3f, 9f);
                 Light("Tenement_LampU", new Vector3(-37f, 5.8f, 8f), Amber, 1.2f, 9f);
-                // Shopfront ruins south of tenement along west street
-                Box("Shop_W1", S(CityBlockSurface.Brick), -46f, -40f, 0f, 3.8f, -22f, -21.3f);
-                Box("Shop_W1_Side", S(CityBlockSurface.BrickDark), -46f, -45.3f, 0f, 3.8f, -28f, -21.3f);
-                Box("Shop_W1_Roof", S(CityBlockSurface.ConcreteDark), -46f, -40f, 3.8f, 4.3f, -28f, -21.3f);
-                Box("Shop_W2", S(CityBlockSurface.PlasterBurnt), -38f, -32f, 0f, 3.2f, -30f, -29.3f);
-                Box("Shop_W2_Side", S(CityBlockSurface.Brick), -32.7f, -32f, 0f, 3.2f, -36f, -29.3f);
+                // Distressed shopfronts on the west sidewalk only (carriageway stays clear at x ≈ -34).
+                Shopfront("Shop_W1", -48f, -42f, -18f, -24f, 3.8f, true);
+                Shopfront("Shop_W2", -48f, -42.5f, -30f, -36f, 3.4f, true);
                 Car("West_Car", -36f, -42f, 12f, CityBlockSurface.Rust);
-                Rubble("West_Rubble1", -42f, -16f, 21, 4, 1.8f);
-                Rubble("West_Rubble2", -30f, 18f, 22, 3, 1.5f);
+                Rubble("West_Rubble1", -42f, -16f, 21, 5, 2.0f);
+                Rubble("West_Rubble2", -30f, 18f, 22, 4, 1.7f);
+                Rubble("West_Rubble3", -44f, 6f, 23, 3, 1.4f);
             }
 
             #endregion
@@ -302,6 +490,9 @@ namespace FpsMaps.CityBlock
                 // Seat rows leave a centre aisle on z ≈ 0 so foyer ↔ screen stays walkable.
                 Box("Cinema_Seats1", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, -5.5f, -3.5f);
                 Box("Cinema_Seats2", S(CityBlockSurface.Wood), 39f, 44f, 0f, 0.7f, 3.5f, 5.5f);
+                Box("Cinema_TicketDesk", S(CityBlockSurface.Wood), 29.5f, 33.5f, 0f, 1.15f, -1.2f, -0.3f);
+                Box("Cinema_Popcorn", S(CityBlockSurface.Metal), 29.8f, 31.2f, 1.15f, 1.85f, -1.0f, -0.4f);
+                Box("Cinema_Poster", S(CityBlockSurface.Hazard), 36.55f, 36.65f, 1.0f, 2.6f, -1.5f, 0.2f, false);
                 Box("Cinema_Balcony", S(CityBlockSurface.Concrete), 29.5f, 35f, 3.75f, 4.05f, 0f, 6f);
                 for (int i = 0; i < 8; i++)
                 {
@@ -321,14 +512,18 @@ namespace FpsMaps.CityBlock
                     new[] { 20f, 24f }, new[] { 20f, 24f }, 2.5f);
                 Box("Flat_Partition", S(CityBlockSurface.Plaster), 36.7f, 37.3f, 0f, 3.2f, 16.7f, 27.3f);
                 Box("Flat_Table", S(CityBlockSurface.Wood), 31.5f, 33.5f, 0f, 0.9f, 18f, 20f);
+                Box("Flat_Chair", S(CityBlockSurface.Wood), 33.8f, 34.5f, 0f, 0.95f, 18.4f, 19.2f);
                 Box("Flat_Bed", S(CityBlockSurface.Wood), 40f, 42.5f, 0f, 0.75f, 24f, 26.5f);
+                Box("Flat_Wardrobe", S(CityBlockSurface.Wood), 42.8f, 43.7f, 0f, 2.4f, 17.2f, 19.5f);
                 Box("Flat_Crate", S(CityBlockSurface.Crate), 31.2f, 32.6f, 0f, 1.2f, 25.5f, 26.9f);
+                Box("Flat_TV", S(CityBlockSurface.Metal), 31.4f, 33.2f, 0.9f, 1.55f, 19.6f, 19.85f);
                 Light("Flat_Lamp", new Vector3(37f, 2.6f, 22f), Amber, 1.2f, 8f);
 
+                Shopfront("Shop_E1", 42f, 48f, -18f, -24f, 3.5f, false);
                 Car("East_Car", 24f, -28f, -18f, CityBlockSurface.Rust);
                 Car("East_Bus", 42f, -40f, 95f, CityBlockSurface.Metal);
-                Rubble("East_Rubble1", 24f, -16f, 31, 4, 1.7f);
-                Rubble("East_Rubble2", 46f, 8f, 32, 3, 1.5f);
+                Rubble("East_Rubble1", 24f, -16f, 31, 5, 1.9f);
+                Rubble("East_Rubble2", 46f, 8f, 32, 4, 1.6f);
             }
 
             #endregion
@@ -425,40 +620,78 @@ namespace FpsMaps.CityBlock
             private void Debris()
             {
                 G("Debris");
-                Rubble("Rubble_S1", -12f, -40f, 71, 5, 1.8f);
-                Rubble("Rubble_S2", 10f, -38f, 72, 4, 1.6f);
-                Rubble("Rubble_M1", -18f, 16f, 73, 3, 1.4f);
-                Rubble("Rubble_M2", 18f, 14f, 74, 3, 1.4f);
-                Rubble("Rubble_N1", -10f, 48f, 75, 4, 1.5f);
-                Rubble("Rubble_N2", 12f, 48f, 76, 4, 1.5f);
+                Rubble("Rubble_S1", -12f, -40f, 71, 6, 2.2f);
+                Rubble("Rubble_S2", 10f, -38f, 72, 5, 2.0f);
+                Rubble("Rubble_M1", -18f, 16f, 73, 4, 1.8f);
+                Rubble("Rubble_M2", 18f, 14f, 74, 4, 1.8f);
+                Rubble("Rubble_N1", -10f, 48f, 75, 5, 1.8f);
+                Rubble("Rubble_N2", 12f, 48f, 76, 5, 1.8f);
+                Rubble("Rubble_SiteA", -26f, 34f, 77, 4, 1.6f);
+                Rubble("Rubble_SiteB", 26f, 34f, 78, 4, 1.6f);
                 Piece("Fallen_Sign", S(CityBlockSurface.Metal), new Vector3(8f, 0.4f, -22f), new Vector3(0.2f, 3.5f, 2.2f), new Vector3(90f, 35f, 0f), false);
                 Piece("Fallen_Pole", S(CityBlockSurface.Metal), new Vector3(-8f, 0.35f, 20f), new Vector3(0.25f, 6f, 0.25f), new Vector3(90f, -40f, 0f), false, true);
+                Piece("Fallen_Beam", S(CityBlockSurface.Wood), new Vector3(-16f, 0.4f, 8f), new Vector3(0.35f, 5.5f, 0.35f), new Vector3(90f, 55f, 0f), false);
+                Box("Sandbag_Mid", S(CityBlockSurface.Rubble), -3f, 3f, 0f, 0.85f, -16.5f, -15.5f);
             }
 
             private void Skyline()
             {
                 G("Skyline");
-                for (int i = 0; i < 42; i++)
+                // Mid-ring ruins immediately outside the perimeter wall (never inside the yards).
+                for (int i = 0; i < 20; i++)
                 {
-                    float t = i / 42f * 4f;
+                    int side = i % 4;
+                    float u = (i / 4) / 5f;
+                    float along = Mathf.Lerp(-72f, 72f, u);
+                    float off = 78f + Rand(i * 11) * 10f;
+                    float x, z;
+                    switch (side)
+                    {
+                        case 0: x = -off; z = along; break;
+                        case 1: x = off; z = along; break;
+                        case 2: x = along; z = -off; break;
+                        default: x = along; z = off; break;
+                    }
+
+                    float w = 7f + Rand(i * 11 + 1) * 9f;
+                    float d = 7f + Rand(i * 11 + 2) * 9f;
+                    float h = 16f + Rand(i * 11 + 3) * 24f;
+                    // Base taller than the perimeter wall (~9–14 m) so aerials read continuous grounded mass.
+                    float baseH = 10f + Rand(i * 11 + 5) * 4f;
+                    Box("NearRuinPad_" + i, S(CityBlockSurface.Asphalt), x - w * 0.7f, x + w * 0.7f, -0.05f, 0.5f,
+                        z - d * 0.7f, z + d * 0.7f, false).Flat = true;
+                    Box("NearRuinBase_" + i, S(CityBlockSurface.ConcreteDark), x - w * 0.55f, x + w * 0.55f, 0.5f, baseH,
+                        z - d * 0.55f, z + d * 0.55f, false).Flat = true;
+                    Piece("NearRuin_" + i, S(CityBlockSurface.Skyline), new Vector3(x, baseH + h * 0.5f, z), new Vector3(w, h, d),
+                        new Vector3(0f, Rand(i) * 40f, (Rand(i * 11 + 4) - 0.5f) * 6f), false).Flat = true;
+                }
+
+                for (int i = 0; i < 36; i++)
+                {
+                    float t = i / 36f * 4f;
                     int side = Mathf.FloorToInt(t);
                     float u = t - side;
-                    float along = Mathf.Lerp(-150f, 150f, u);
-                    float off = 78f + Rand(i * 5) * 50f;
+                    float along = Mathf.Lerp(-140f, 140f, u);
+                    float off = 70f + Rand(i * 5) * 40f;
                     float x, z;
                     switch (side)
                     {
                         case 0: x = -off - 8f; z = along; break;
                         case 1: x = off + 8f; z = along; break;
-                        case 2: x = along; z = -off - 20f; break;
-                        default: x = along; z = off + 20f; break;
+                        case 2: x = along; z = -off - 16f; break;
+                        default: x = along; z = off + 16f; break;
                     }
 
                     float w = 8f + Rand(i * 5 + 1) * 14f;
                     float d = 8f + Rand(i * 5 + 2) * 12f;
                     float h = 18f + Rand(i * 5 + 3) * 55f;
-                    float lean = (Rand(i * 5 + 4) - 0.5f) * 12f;
-                    Piece("Ruin_" + i, S(CityBlockSurface.Skyline), new Vector3(x, h * 0.5f, z), new Vector3(w, h, d),
+                    float lean = (Rand(i * 5 + 4) - 0.5f) * 8f;
+                    float baseH = 3.5f + Rand(i * 5 + 8) * 4f;
+                    Box("RuinPodium_" + i, S(CityBlockSurface.Asphalt), x - w * 0.75f, x + w * 0.75f, -0.05f, 0.55f,
+                        z - d * 0.75f, z + d * 0.75f, false).Flat = true;
+                    Box("RuinBase_" + i, S(CityBlockSurface.ConcreteDark), x - w * 0.58f, x + w * 0.58f, 0.55f, baseH,
+                        z - d * 0.58f, z + d * 0.58f, false).Flat = true;
+                    Piece("Ruin_" + i, S(CityBlockSurface.Skyline), new Vector3(x, baseH + h * 0.5f, z), new Vector3(w, h, d),
                         new Vector3(0f, Rand(i) * 35f, lean), false).Flat = true;
                 }
             }

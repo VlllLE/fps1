@@ -67,7 +67,8 @@ namespace FpsMaps.CityBlock.EditorTools
                 CastsShadow = b => (CityBlockSurface)b.Surface != CityBlockSurface.Skyline
                     && (CityBlockSurface)b.Surface != CityBlockSurface.Lamp
                     && (CityBlockSurface)b.Surface != CityBlockSurface.Beacon
-                    && (CityBlockSurface)b.Surface != CityBlockSurface.Glass,
+                    && (CityBlockSurface)b.Surface != CityBlockSurface.Glass
+                    && (CityBlockSurface)b.Surface != CityBlockSurface.GlassBroken,
                 Lighting = BuildLighting
             };
             return TacticalSceneBuilder.Build(cfg);
@@ -84,7 +85,7 @@ namespace FpsMaps.CityBlock.EditorTools
             RenderSettings.reflectionIntensity = 0.4f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0065f;
+            RenderSettings.fogDensity = 0.0048f;
             RenderSettings.fogColor = new Color(0.55f, 0.54f, 0.52f);
 
             Light sun = TacticalSceneBuilder.AddSun(g, "Overcast Sun", new Vector3(38f, 200f, 0f), new Color(1f, 0.92f, 0.82f), 0.95f, true);
