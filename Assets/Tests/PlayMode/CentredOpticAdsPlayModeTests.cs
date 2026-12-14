@@ -52,6 +52,21 @@ public class CentredOpticAdsPlayModeTests
         Assert.Greater(weapon.ADSProgress, 0.95f);
     }
 
+    private static Transform FindNamed(Transform root, string name)
+    {
+        if (root == null)
+            return null;
+        if (root.name == name)
+            return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            Transform found = FindNamed(root.GetChild(i), name);
+            if (found != null)
+                return found;
+        }
+        return null;
+    }
+
     [UnityTest]
     public IEnumerator RedDotOnM4A1_CentresGlassOnCameraAxis()
     {
@@ -64,6 +79,7 @@ public class CentredOpticAdsPlayModeTests
         Assert.IsNotNull(glass);
         Camera cam = weapon.PlayerCamera;
         Assert.IsNotNull(cam);
+        var arms = Object.FindAnyObjectByType<ProceduralFirstPersonArms>();
 
         Vector3 hipLocal = weapon.transform.localPosition;
         Quaternion hipRot = weapon.transform.localRotation;
@@ -73,6 +89,13 @@ public class CentredOpticAdsPlayModeTests
         Assert.That(offset.magnitude, Is.LessThan(0.025f), "red-dot glass at screen centre");
         Assert.That(Vector3.Angle(weapon.transform.forward, cam.transform.forward), Is.LessThan(2f));
         Assert.That((weapon.transform.localPosition - hipLocal).sqrMagnitude, Is.GreaterThan(0.001f));
+        if (arms != null)
+        {
+            Assert.That(arms.GetFingerCurl(false), Is.GreaterThan(0.8f), "support glove closes so fingers stay out of the optic");
+            Assert.That(arms.GetFingerCurl(true), Is.GreaterThan(0.8f));
+        }
+
+        Assert.IsFalse(glass.GetComponent<Renderer>().enabled, "red-dot aperture is open air under camo");
 
         weapon.StopAiming();
         float timeout = Time.time + 3f;
@@ -89,9 +112,13 @@ public class CentredOpticAdsPlayModeTests
         yield return Equip("SCAR", WeaponAttachment.Holographic);
         WeaponController scar = service.GetEquippedWeapon(SlotType.Primary);
         Transform glass = CentredOpticAds.FindAimGlass(scar.transform, WeaponAttachment.Holographic);
+        Assert.IsNull(AttachmentVisuals.FindPart(scar.transform, "Frame"), "hollow holo window, not a solid camo plate");
         Camera cam = scar.PlayerCamera;
         yield return AimFully(scar);
         Assert.That(CentredOpticAds.CameraAxisOffset(cam.transform, glass.position).magnitude, Is.LessThan(0.03f));
+        Assert.IsFalse(glass.GetComponent<Renderer>().enabled, "holo aperture is open air under camo");
+        Assert.IsFalse(FindNamed(scar.transform, "Rail")?.gameObject.activeInHierarchy ?? false,
+            "built-in rail hides so it cannot fill the optic");
         scar.StopAiming();
         yield return new WaitForSeconds(0.5f);
 

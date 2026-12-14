@@ -111,6 +111,40 @@ public class CentredOpticAdsTests
     }
 
     [Test]
+    public void Holographic_BuildsOpenWindow_AndClearGlass()
+    {
+        var gun = MakeGunBody(root.transform);
+        var carry = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        carry.name = "CarryHandle";
+        carry.transform.SetParent(gun.transform, false);
+        var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rail.name = "Rail";
+        rail.transform.SetParent(gun.transform, false);
+
+        WeaponConfig rifle = ScriptableObject.CreateInstance<WeaponConfig>();
+        rifle.weaponType = WeaponType.AssaultRifle;
+        AttachmentVisuals.Build(gun.transform, null, rifle, WeaponAttachment.Holographic);
+
+        Assert.IsNull(AttachmentVisuals.FindPart(gun.transform, "Frame"),
+            "solid Frame cube would fill the aperture with camo when ADS is head-on");
+        Assert.IsNotNull(AttachmentVisuals.FindPart(gun.transform, "FrameLeft"));
+        Assert.IsNotNull(AttachmentVisuals.FindPart(gun.transform, "FrameRight"));
+        Assert.IsFalse(carry.activeSelf, "carry handle hides so it cannot fill the optic with camo");
+        Assert.IsFalse(rail.activeSelf, "top rail hides so the aperture stays clear");
+        Transform glass = CentredOpticAds.FindAimGlass(gun.transform, WeaponAttachment.Holographic);
+        Assert.IsNotNull(glass);
+        Assert.IsFalse(glass.GetComponent<Renderer>().enabled,
+            "glass mesh stays off so the open window never reads as a filled camo plate");
+        Material mat = glass.GetComponent<Renderer>().sharedMaterial;
+        Assert.That(mat.color.a, Is.LessThan(0.5f), "lens material stays see-through if re-enabled");
+
+        AttachmentVisuals.Build(gun.transform, null, rifle, WeaponAttachment.None);
+        Assert.IsTrue(carry.activeSelf, "iron sights return when the optic is removed");
+        Assert.IsTrue(rail.activeSelf);
+        Object.DestroyImmediate(rifle);
+    }
+
+    [Test]
     public void AimedPose_WorksForHoloAndKeepsHipAtZeroProgress()
     {
         var camGo = new GameObject("Cam");

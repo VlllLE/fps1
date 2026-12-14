@@ -534,10 +534,22 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             // bones but swings the FP glove mesh off the rail/grip.
         }
 
+        float opticAds = CentredOpticAdsBlend();
+        if (opticAds > 0.01f && !HoldsMelee)
+            rightTarget += CentredOpticAds.FiringWristAdsBias * opticAds;
         SolveArm(rightArm, rightShoulder + new Vector3(0f, breathe, 0f), rightTarget, rightHandRotation);
-        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), GetGripTargetLocal(false), null, ShouldSwingSupportElbowClear());
+        Vector3 leftTarget = GetGripTargetLocal(false);
+        if (opticAds > 0.01f)
+            leftTarget += CentredOpticAds.SupportWristAdsBias * opticAds;
+        SolveArm(leftArm, leftShoulder + new Vector3(0f, breathe, 0f), leftTarget, null, ShouldSwingSupportElbowClear());
         ApplyFist(HoldsMelee ? 1f : 0f);
         ApplyWeaponFingerCurl();
+    }
+
+    /// <summary>Centred red-dot/holo ADS amount for the held gun (0 at hip or when ineligible).</summary>
+    private float CentredOpticAdsBlend()
+    {
+        return ResolveHeldWeapon() ? CentredOpticAds.AdsBlend(heldWeapon) : 0f;
     }
 
     /// <summary>Current weight (0-1) of the closed-fist blend shape on the right hand.</summary>
@@ -607,6 +619,14 @@ public sealed class ProceduralFirstPersonArms : MonoBehaviour
             leftTarget = heldWeapon != null && heldWeapon.IsReloading
                 ? 0.5f
                 : (inspecting ? HumanoidAnimator.RelaxedFingerCurl : FpGripCurl(false, heldProfile.category));
+
+            // Open FP curl fans into the optic window once the gun is head-on; close both gloves while ADS.
+            float opticAds = CentredOpticAds.AdsBlend(heldWeapon);
+            if (opticAds > 0.01f && !inspecting && (heldWeapon == null || !heldWeapon.IsReloading))
+            {
+                leftTarget = Mathf.Lerp(leftTarget, CentredOpticAds.AdsFingerCurl, opticAds);
+                rightTarget = Mathf.Lerp(rightTarget, CentredOpticAds.AdsFingerCurl, opticAds);
+            }
         }
 
         float speed = Application.isPlaying ? Time.deltaTime * 14f : 1f;

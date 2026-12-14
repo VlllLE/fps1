@@ -19,6 +19,15 @@ public static class CentredOpticAds
     /// <summary>Editor/capture harness may flip this off to shoot a pre-centred reference frame.</summary>
     public static bool Enabled = true;
 
+    /// <summary>How closed FP fingers sit while centred optic ADS is up (open curl fans into the sight).</summary>
+    public const float AdsFingerCurl = 0.96f;
+
+    /// <summary>Camera-space bias for the support wrist so the glove stays below/left of the optic window.</summary>
+    public static readonly Vector3 SupportWristAdsBias = new Vector3(-0.07f, -0.12f, 0.05f);
+
+    /// <summary>Camera-space bias for the firing-hand wrist — grip fingers otherwise rise beside the optic.</summary>
+    public static readonly Vector3 FiringWristAdsBias = new Vector3(0.07f, -0.12f, 0.04f);
+
     /// <summary>True when the fitted optic should use the centred whole-gun ADS pose.</summary>
     public static bool AppliesTo(WeaponAttachment fitted)
     {
@@ -28,6 +37,14 @@ public static class CentredOpticAds
     public static bool AppliesTo(WeaponConfig config)
     {
         return config != null && AppliesTo(WeaponAttachments.Fitted(config));
+    }
+
+    /// <summary>0..1 blend of centred optic ADS for a live weapon (0 when not eligible or hip).</summary>
+    public static float AdsBlend(WeaponController weapon)
+    {
+        if (weapon == null || !AppliesTo(weapon.Config))
+            return 0f;
+        return Mathf.Clamp01(weapon.ADSProgress);
     }
 
     /// <summary>The glass transform used to align the optic to screen centre, or null when none is present.</summary>
