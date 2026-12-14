@@ -172,6 +172,9 @@ public class MovementConfig : ScriptableObject
     
     [Tooltip("Required approach angle for bounce (degrees from wall normal)")]
     public float wallBounceAngleThreshold = 45f;
+
+    [Tooltip("Horizontal speed lost per second from the second landing after a wall bounce")]
+    [Min(0.1f)] public float wallBounceCarryDeceleration = 8f;
     
     #endregion
 
