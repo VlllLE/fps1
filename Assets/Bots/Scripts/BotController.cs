@@ -111,6 +111,8 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
     /// <summary>Side the bot fights on; <see cref="CombatTeam.None"/> keeps the classic practice behaviour.</summary>
     public CombatTeam Team { get; set; }
 
+    public int HuntSlot { get; set; } = -1;
+
     /// <summary>Name shown on team markers; falls back to the object name when empty.</summary>
     public string DisplayName { get; set; }
 
@@ -445,6 +447,9 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
 
     private IBotTarget SelectTarget(float dt)
     {
+        if (HuntCombat.IsFreeForAll)
+            return SelectFreeForAllTarget(dt);
+
         if (Team == CombatTeam.None)
         {
             PlayerHealth local = PlayerHealth.Local;
@@ -469,6 +474,33 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         {
             BotController other = Registry[i];
             if (other == null || other == this || other.brain == null || other.IsDead || !CombatTeams.AreEnemies(Team, other.Team))
+                continue;
+            ConsiderTarget(other, eyePosition, ref best, ref bestVisible, ref bestDistance);
+        }
+
+        return best;
+    }
+
+    private IBotTarget SelectFreeForAllTarget(float dt)
+    {
+        targetScanTimer -= dt;
+        if (currentTarget != null && !currentTarget.IsDead && HuntCombat.AreEnemies(this, currentTarget) && targetScanTimer > 0f)
+            return currentTarget;
+
+        targetScanTimer = 0.25f;
+        IBotTarget best = null;
+        bool bestVisible = false;
+        float bestDistance = float.MaxValue;
+        Vector3 eyePosition = EyePosition;
+
+        PlayerHealth player = PlayerHealth.Local;
+        if (player != null && !player.IsDead && HuntCombat.AreEnemies(this, player))
+            ConsiderTarget(player, eyePosition, ref best, ref bestVisible, ref bestDistance);
+
+        for (int i = 0; i < Registry.Count; i++)
+        {
+            BotController other = Registry[i];
+            if (other == null || other == this || other.brain == null || other.IsDead || !HuntCombat.AreEnemies(this, other))
                 continue;
             ConsiderTarget(other, eyePosition, ref best, ref bestVisible, ref bestDistance);
         }
@@ -1183,7 +1215,13 @@ public sealed class BotController : MonoBehaviour, IHitDamageReceiver, IDamageab
         if (IsDead)
             return;
 
-        if (TryGetBot(damage.SourceId, out BotController shooter))
+        if (HuntCombat.InMatch)
+        {
+            IBotTarget attacker = HuntCombat.ResolveAttacker(damage.SourceId);
+            if (attacker == null || attacker == this || !HuntCombat.CanDamage(attacker, this))
+                return;
+        }
+        else if (TryGetBot(damage.SourceId, out BotController shooter))
         {
             if (shooter == this || (Team == CombatTeam.None && shooter.Team == CombatTeam.None))
                 return;

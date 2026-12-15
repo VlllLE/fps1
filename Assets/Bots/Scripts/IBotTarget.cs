@@ -17,4 +17,7 @@ public interface IBotTarget
     bool IsDead { get; }
 
     CombatTeam Team { get; }
+
+    /// <summary>Hunt roster index when <see cref="HuntMatch"/> is running; otherwise -1.</summary>
+    int HuntSlot { get; }
 }

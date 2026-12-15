@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Escape / hotkey menu: a desktop main-menu hub (maps + loadout), a focused loadout page, and a full map picker.
@@ -53,8 +55,46 @@ public class LoadoutPauseMenu : MonoBehaviour
 
     public static string ReadyLabel { get; set; }
 
-    /// <summary>True while an Escape menu is open (other overlays keep out of its way).</summary>
+    /// <summary>True while an Escape menu is open (other overlays keep out of their way).</summary>
     public static bool AnyMenuOpen { get; private set; }
+
+    /// <summary>Scene name of the desktop lobby hub (build index 0 when the lobby branch is merged).</summary>
+    public const string LobbyScene = "Lobby";
+
+    /// <summary>Active modes register teardown here so returning to the lobby does not require menu code to reference them.</summary>
+    public static Action BeforeReturnToLobby;
+
+    /// <summary>Leaves the match map, resets time scale and cursor, and loads <see cref="LobbyScene"/>.</summary>
+    public static bool ReturnToLobby()
+    {
+        Time.timeScale = 1f;
+        KeepCursorFree = false;
+        AnyMenuOpen = false;
+
+        var menu = FindAnyObjectByType<LoadoutPauseMenu>();
+        if (menu != null && menu.open)
+            menu.SetOpen(false);
+
+        var camera = FindAnyObjectByType<FirstPersonCamera>();
+        if (camera != null)
+            camera.SetCursorLock(false);
+        else
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        BeforeReturnToLobby?.Invoke();
+
+        if (!MapCatalog.IsInBuild(LobbyScene))
+        {
+            Debug.LogWarning("[LoadoutPauseMenu] " + LobbyScene + " is not in Build Settings.");
+            return false;
+        }
+
+        SceneManager.LoadSceneAsync(LobbyScene, LoadSceneMode.Single);
+        return true;
+    }
 
     /// <summary>The panel rectangle in virtual (scaled) GUI units for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>.</summary>
     public static Rect PanelRect(float vw, float vh, bool wide)
