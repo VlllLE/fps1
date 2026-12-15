@@ -429,7 +429,7 @@ public static class SoldierModelBinder
                 skin[i] = Matrix4x4.identity;
                 if (smrBones[i] == null)
                     continue;
-                if (Enum.TryParse(smrBones[i].name, out HumanoidBone parsed) && Enum.IsDefined(typeof(HumanoidBone), parsed))
+                if (HumanoidBoneNaming.TryParse(smrBones[i].name, out HumanoidBone parsed))
                     boneIds[i] = (int)parsed;
                 skin[i] = toRoot * smrBones[i].localToWorldMatrix * bindposes[i];
             }

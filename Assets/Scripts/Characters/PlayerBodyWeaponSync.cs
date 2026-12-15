@@ -69,7 +69,7 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
             return;
 
         WeaponController primary = switcher.GetWeaponOfType(SlotType.Primary);
-        string wanted = primary != null && primary.Config != null ? CharacterLooks.ForWeapon(primary.Config) : CharacterLooks.Soldier;
+        string wanted = PlayerSkins.ResolveGameplayLook(primary != null ? primary.Config : null);
         if (wanted == body.LookId)
             return;
 
@@ -77,7 +77,7 @@ public sealed class PlayerBodyWeaponSync : MonoBehaviour
         if (arms == null)
             arms = GetComponentInChildren<ProceduralFirstPersonArms>(true);
         if (arms != null && arms.IsBuilt)
-            arms.SetPalette(CharacterLooks.GetArmsPalette(wanted));
+            arms.SetPalette(PlayerSkins.GetArmsPalette(wanted));
         current = null;
     }
 

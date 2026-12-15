@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "activeVariant": "high",
+  "reservedLowPoly": true,
+  "uploadInspection": {
+    "format": "Kaydara FBX 7400",
+    "unitScaleFactor": 100,
+    "upAxis": "Y",
+    "frontAxis": "Z",
+    "feetNearOriginY": 0.006,
+    "rigNotes": "Blender names (Shoulder.R, LowerArm.R, Hand.R); extras mapped at runtime via HumanoidBoneNaming (Wing/Train->Chest, Plume->Head)."
+  },
+  "skins": [
+    {
+      "id": "Luma",
+      "displayName": "Luma",
+      "high": { "source": "Luma-High.fbx", "heightM": 1.872, "vertices": 60224, "triangles": 119692, "materials": 9, "embeddedTextures": false, "extraBones": ["Wing.R", "Wing.L", "Train.R", "Train.L"] },
+      "low": { "source": "Luma.fbx", "vertices": 2815, "triangles": 5130, "status": "reserved_unused" }
+    },
+    {
+      "id": "Khepri",
+      "displayName": "Khepri",
+      "high": { "source": "Khepri-High.fbx", "heightM": 1.854, "vertices": 54084, "triangles": 107388, "materials": 9, "embeddedTextures": false, "extraBones": ["Wing.R", "Wing.L"] },
+      "low": { "source": "Khepri.fbx", "vertices": 3893, "triangles": 7222, "status": "reserved_unused" }
+    },
+    {
+      "id": "Vesper",
+      "displayName": "Vesper",
+      "high": { "source": "Vesper-High.fbx", "heightM": 1.785, "vertices": 81272, "triangles": 161264, "materials": 16, "embeddedTextures": true, "textureNote": "PNG in Vesper-High.fbm/" },
+      "low": { "source": "Vesper.fbx", "vertices": 45106, "triangles": 89204, "status": "reserved_unused" }
+    },
+    {
+      "id": "Vesper-Fox",
+      "displayName": "Vesper-Fox",
+      "high": { "source": "Vesper-Fox-High.fbx", "heightM": 1.851, "vertices": 50174, "triangles": 99692, "materials": 9, "embeddedTextures": false, "extraBones": ["Plume1", "Plume2", "Plume3"] },
+      "low": { "source": "Vesper-Fox.fbx", "vertices": 2482, "triangles": 4576, "status": "reserved_unused" }
+    }
+  ]
+}
