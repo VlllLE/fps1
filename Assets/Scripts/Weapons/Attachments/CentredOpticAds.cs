@@ -123,6 +123,8 @@ public static class CentredOpticAds
         out Vector3 localPosition,
         out Quaternion localRotation)
     {
+        localPosition = Vector3.zero;
+        localRotation = Quaternion.identity;
         if (aimTransform == null)
             return false;
         Vector3 aimLocal = weapon.InverseTransformPoint(aimTransform.position);
