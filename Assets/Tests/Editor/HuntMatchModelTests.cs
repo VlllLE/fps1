@@ -40,7 +40,7 @@ public class HuntMatchModelTests
     {
         var model = new HuntMatchModel(HuntMode.Squad);
         for (int i = 0; i < 10; i++)
-            model.RecordDeath(6, 2);
+            model.RecordDeath(i % HuntMatchModel.SquadSize, 6);
         model.Step(HuntMatchModel.Duration);
         Assert.IsTrue(model.Finished);
         Assert.AreEqual(1, model.Winner);
