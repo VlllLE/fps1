@@ -5,21 +5,42 @@ using UnityEngine;
 
 /// <summary>
 /// Captures lobby + skin verify shots into the parent agent store.
-/// CLI: -batchmode -executeMethod AgentHuntLobbyCapture.CaptureBatch
-/// Optional: -outDir &lt;path&gt;
+/// Real IMGUI UI: run WITHOUT -batchmode:
+///   Unity -projectPath . -executeMethod AgentHuntLobbyCapture.CaptureUiBatch
+/// Offline stage composites (batchmode-safe):
+///   Unity -batchmode -projectPath . -executeMethod AgentHuntLobbyCapture.CaptureBatch -quit
 /// </summary>
 public static class AgentHuntLobbyCapture
 {
-    private const string DefaultOut =
-        @"C:\Users\Oldst\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-01a1fe41-b815-7474-ade5-6e56d6e6663b\files\media\verify\hunt-lobby";
+    /// <summary>Enter playmode and ScreenCapture the real OPERATIONS IMGUI (no -batchmode).</summary>
+    public static void CaptureUiBatch()
+    {
+        string outDir = ParseOutDir();
+        Directory.CreateDirectory(outDir);
+        // Survives playmode domain reload; runner boots via RuntimeInitializeOnLoadMethod.
+        SessionState.SetBool(HuntLobbyUiCaptureRunner.PendingKey, true);
+        SessionState.SetString(HuntLobbyUiCaptureRunner.OutDirKey, outDir);
 
+        LobbySceneBuilder.CreateOrUpdate();
+        var scene = EditorSceneManager.OpenScene(LobbySceneBuilder.ScenePath, OpenSceneMode.Single);
+        if (!scene.IsValid())
+        {
+            Debug.LogError("[AgentHuntLobbyCapture] Lobby scene failed to open");
+            EditorApplication.Exit(1);
+            return;
+        }
+
+        Debug.Log("[AgentHuntLobbyCapture] entering playmode for UI capture -> " + outDir);
+        EditorApplication.isPlaying = true;
+    }
+
+    /// <summary>Offline composites (batchmode-safe). Prefer CaptureUiBatch for real menu chrome.</summary>
     public static void CaptureBatch()
     {
         try
         {
             string outDir = ParseOutDir();
             Directory.CreateDirectory(outDir);
-
             CaptureLobbyResolutions(outDir);
             CaptureSkinPreviews(outDir);
             CapturePlayerInGame(outDir);
@@ -43,12 +64,11 @@ public static class AgentHuntLobbyCapture
                 return args[i + 1];
         }
 
-        return DefaultOut;
+        return HuntLobbyUiCaptureRunner.DefaultOut;
     }
 
     private static void CaptureLobbyResolutions(string outDir)
     {
-        // Ensure the tiny Lobby scene is registered/imported, then open it.
         LobbySceneBuilder.CreateOrUpdate();
         var scene = EditorSceneManager.OpenScene(LobbySceneBuilder.ScenePath, OpenSceneMode.Single);
         if (!scene.IsValid())
@@ -62,8 +82,9 @@ public static class AgentHuntLobbyCapture
         if (stage == null)
             throw new System.InvalidOperationException("LobbyPlayerStage missing");
 
-        // Drive Awake/Update once so the stage camera + preview exist.
+        stage.FaceCameraFullBody();
         stage.RefreshPreview(PlayerSkins.SelectedId);
+        stage.FaceCameraFullBody();
 
         CaptureLobbySection(menu, stage, DesktopLobbyMenu.LobbySection.Home, "lobby", outDir);
         CaptureLobbySection(menu, stage, DesktopLobbyMenu.LobbySection.PlayerSkins, "skins", outDir);
@@ -90,14 +111,13 @@ public static class AgentHuntLobbyCapture
             stage.RefreshPreview(PlayerSkins.SelectedId);
         }
 
-        Camera stageCam = stage.GetComponentInChildren<Camera>(true);
+        stage.FaceCameraFullBody();
+        Camera stageCam = stage.StageCamera != null ? stage.StageCamera : stage.GetComponentInChildren<Camera>(true);
         if (stageCam == null)
             throw new System.InvalidOperationException("Lobby stage camera missing");
 
-        // Previews inherit the stage root layer; force the preview hierarchy onto the stage culling mask.
         ForceLayer(stage.transform, LobbyPlayerStage.PreviewLayer);
 
-        // 1920x1080 primary filenames, plus explicit 1280x720 proofs.
         WriteFramedLobbyShot(stageCam, Path.Combine(outDir, fileStem + ".png"), 1920, 1080, section.ToString());
         WriteFramedLobbyShot(stageCam, Path.Combine(outDir, fileStem + "-720.png"), 1280, 720, section.ToString());
         Debug.Log("[AgentHuntLobbyCapture] " + section + " captured");
@@ -133,7 +153,6 @@ public static class AgentHuntLobbyCapture
         stageCam.cullingMask = prevMask;
         RenderTexture.active = null;
 
-        // Place the lit operator preview in the center panel.
         int destH = Mathf.RoundToInt(h * 0.82f);
         int destW = Mathf.RoundToInt(destH * (960f / 1200f));
         int ox = (w - destW) / 2;
@@ -148,7 +167,6 @@ public static class AgentHuntLobbyCapture
             }
         }
 
-        // Top label strip so section identity is visible in the PNG.
         for (int y = h - 48; y < h; y++)
         for (int x = 0; x < w; x++)
             plate.SetPixel(x, y, new Color(0.08f, 0.1f, 0.16f));
@@ -170,8 +188,9 @@ public static class AgentHuntLobbyCapture
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.08f, 0.09f, 0.12f, 1f);
         cam.cullingMask = ~0;
-        cam.transform.localPosition = new Vector3(0f, 1.1f, -4.2f);
-        cam.transform.LookAt(new Vector3(0f, 0.95f, 0f));
+        cam.transform.localPosition = new Vector3(0f, 1.2f, -7.2f);
+        cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
+        cam.fieldOfView = 32f;
 
         string[] ids = { "Luma", "Khepri", "Vesper", "Vesper-Fox" };
         for (int i = 0; i < ids.Length; i++)
@@ -184,7 +203,8 @@ public static class AgentHuntLobbyCapture
 
             var slot = new GameObject("Slot_" + ids[i]);
             slot.transform.SetParent(host.transform, false);
-            slot.transform.localPosition = new Vector3((i - 1.5f) * 1.7f, 0f, 0f);
+            slot.transform.localPosition = new Vector3((i - 1.5f) * 2.35f, 0f, 0f);
+            slot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             PlayerSkins.CreatePreview(ids[i], slot.transform);
         }
 
@@ -202,15 +222,20 @@ public static class AgentHuntLobbyCapture
         camGo.transform.SetParent(host.transform, false);
         Camera cam = camGo.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.Skybox;
-        cam.transform.position = new Vector3(2f, 2.2f, -10f);
-        cam.transform.LookAt(new Vector3(2f, 1.2f, 0f));
 
         var bodyHost = new GameObject("SelectedPlayerBody");
         bodyHost.transform.position = new Vector3(2f, 0f, 0f);
+        bodyHost.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
         GameObject preview = PlayerSkins.CreatePreview(PlayerSkins.SelectedId, bodyHost.transform);
         if (preview == null)
             Debug.LogWarning("[AgentHuntLobbyCapture] in-game preview missing for " + PlayerSkins.SelectedId);
 
+        Vector3 focus = bodyHost.transform.position + Vector3.up * 1.15f;
+        cam.transform.position = focus + new Vector3(0.55f, 0.55f, -3.4f);
+        cam.transform.LookAt(focus);
+        cam.fieldOfView = 40f;
+
+        Shot(cam, Path.Combine(outDir, "player-third-person.png"), 1920, 1080);
         Shot(cam, Path.Combine(outDir, "player-in-game.png"), 1920, 1080);
         Object.DestroyImmediate(host);
         Object.DestroyImmediate(bodyHost);

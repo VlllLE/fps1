@@ -18,9 +18,11 @@ public sealed class LobbyPlayerStage : MonoBehaviour
     private string shownSkinId;
     private Light keyLight;
     private Light rimLight;
+    private bool turntableEnabled = true;
 
     public RenderTexture Texture => renderTexture;
     public int PreviewLayerIndex => PreviewLayer;
+    public Camera StageCamera => stageCamera;
 
     private void Awake()
     {
@@ -50,8 +52,31 @@ public sealed class LobbyPlayerStage : MonoBehaviour
 
     private void Update()
     {
-        if (pivot != null)
+        if (turntableEnabled && pivot != null && rotationSpeed != 0f)
             pivot.localRotation = Quaternion.Euler(0f, pivot.localEulerAngles.y + rotationSpeed * Time.unscaledDeltaTime, 0f);
+    }
+
+    /// <summary>
+    /// Stops the turntable and faces the preview at the stage camera. CreatePreview uses +Z forward; the stage
+    /// camera sits on -Z looking +Z, so Y=180 puts the face toward the lens. Pulls the camera back for a full-body frame.
+    /// </summary>
+    public void FaceCameraFullBody()
+    {
+        turntableEnabled = false;
+        if (pivot != null)
+            pivot.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        if (stageCamera != null)
+        {
+            // Full-body frame including head/wings; CreatePreview faces +Z so Y=180 above faces the lens.
+            stageCamera.transform.localPosition = new Vector3(0f, 1.15f, -4.25f);
+            stageCamera.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
+            stageCamera.fieldOfView = 30f;
+        }
+    }
+
+    public void ResumeTurntable()
+    {
+        turntableEnabled = true;
     }
 
     public void RefreshPreview(string skinId)
@@ -78,6 +103,8 @@ public sealed class LobbyPlayerStage : MonoBehaviour
         }
 
         SetLayerRecursive(previewInstance.transform, PreviewLayer);
+        if (!turntableEnabled)
+            FaceCameraFullBody();
     }
 
     private void DestroyPreview()
