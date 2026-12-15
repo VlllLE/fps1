@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Escape / hotkey menu: a desktop main-menu hub (maps + loadout), a focused loadout page, and a full map picker.
@@ -56,6 +57,42 @@ public class LoadoutPauseMenu : MonoBehaviour
     /// <summary>True while an Escape menu is open (other overlays keep out of its way).</summary>
     public static bool AnyMenuOpen { get; private set; }
 
+    public const string LobbySceneName = "Lobby";
+
+    private static bool suppressOpenOnSpawn;
+
+    /// <summary>Scene file name of the desktop lobby (<see cref="LobbySceneName"/>).</summary>
+    public static string LobbyScene => LobbySceneName;
+
+    /// <summary>Called by the lobby or hunt launcher so the in-match menu does not open when the map finishes loading.</summary>
+    public static void NotifyMatchLaunchFromLobby()
+    {
+        suppressOpenOnSpawn = true;
+    }
+
+    /// <summary>True when a launch from the lobby asked menus to stay closed after the next scene load.</summary>
+    public static bool ShouldSuppressOpenOnSpawn => suppressOpenOnSpawn;
+
+    /// <summary>Clears one-shot suppress flag (tests and spawn hooks).</summary>
+    public static void ClearSuppressOpenOnSpawn()
+    {
+        suppressOpenOnSpawn = false;
+    }
+
+    /// <summary>Loads the desktop lobby scene when it is in Build Settings.</summary>
+    public static bool ReturnToLobby()
+    {
+        if (!Application.CanStreamedLevelBeLoaded(LobbySceneName))
+            return false;
+
+        suppressOpenOnSpawn = false;
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        SceneManager.LoadScene(LobbySceneName, LoadSceneMode.Single);
+        return true;
+    }
+
     /// <summary>The panel rectangle in virtual (scaled) GUI units for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>.</summary>
     public static Rect PanelRect(float vw, float vh, bool wide)
     {
@@ -69,8 +106,18 @@ public class LoadoutPauseMenu : MonoBehaviour
     public MenuTab CurrentTab => tab;
     public KeyCode LoadoutHotkey => loadoutHotkey;
 
+    private void Start()
+    {
+        if (suppressOpenOnSpawn && open)
+            SetOpen(false);
+        suppressOpenOnSpawn = false;
+    }
+
     private void Awake()
     {
+        if (suppressOpenOnSpawn)
+            open = false;
+
         if (loadoutApplier == null)
             loadoutApplier = GetComponent<ClassLoadoutApplier>() ?? FindAnyObjectByType<ClassLoadoutApplier>();
         if (classSelector == null)
