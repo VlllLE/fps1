@@ -124,7 +124,7 @@ public class MapSelector : MonoBehaviour
         return TryLoadMap(sceneName, false);
     }
 
-  public bool TryLoadMap(string sceneName, bool allowReload)
+    public bool TryLoadMap(string sceneName, bool allowReload)
     {
         if (loading)
             return false;
