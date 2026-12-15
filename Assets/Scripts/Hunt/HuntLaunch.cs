@@ -4,6 +4,8 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Lobby contract: queues a Hunt mode, loads the map, and tracks <see cref="Current"/> until a non-Hunt scene load clears it.
+/// Desktop lobby uses <see cref="TryLaunch"/> / <see cref="NotifyOrdinaryMapLoadStarted"/>; Hunt runtime binds teardown via
+/// <see cref="PrepareForLobbyExit"/> registered on <see cref="LoadoutPauseMenu.BeforeReturnToLobby"/>.
 /// </summary>
 public static class HuntLaunch
 {
@@ -14,7 +16,7 @@ public static class HuntLaunch
     private static Action shutdownActive;
     private static Func<bool> restartActive;
 
-    public static HuntMode Current { get; private set; }
+    public static HuntMode Current { get; internal set; }
 
     public static bool IsLoading => loading;
 
@@ -59,6 +61,14 @@ public static class HuntLaunch
         shutdownActive?.Invoke();
     }
 
+    /// <summary>Marks an ordinary map load from the lobby (non-hunt) so hunt state is cleared and spawn menus stay closed.</summary>
+    public static void NotifyOrdinaryMapLoadStarted()
+    {
+        ClearForOrdinaryLoad();
+        loading = true;
+        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
+    }
+
     internal static HuntMode TakePendingMode()
     {
         HuntMode mode = pendingMode;
@@ -89,6 +99,7 @@ public static class HuntLaunch
         Current = mode;
         loading = true;
         Time.timeScale = 1f;
+        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
         SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
         return true;
     }

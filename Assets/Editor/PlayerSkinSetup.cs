@@ -9,7 +9,8 @@ using UnityEngine;
 public static class PlayerSkinSetup
 {
     public const string CatalogPath = "Assets/Resources/Characters/PlayerSkinCatalog.asset";
-    public const string ImportedRoot = "Assets/Characters/PlayerSkins/Imported~";
+    // No trailing '~' — Unity ignores folders ending in '~', which left catalog model refs null.
+    public const string ImportedRoot = "Assets/Characters/PlayerSkins/Imported";
     public const string ManifestPath = "Assets/Characters/PlayerSkins/player-skins.manifest.json";
 
     private const string EnvUploads = "PLAYER_SKIN_UPLOADS_DIR";

@@ -58,18 +58,38 @@ public class LoadoutPauseMenu : MonoBehaviour
     /// <summary>True while an Escape menu is open (other overlays keep out of their way).</summary>
     public static bool AnyMenuOpen { get; private set; }
 
-    /// <summary>Scene name of the desktop lobby hub (build index 0 when the lobby branch is merged).</summary>
-    public const string LobbyScene = "Lobby";
+    public const string LobbySceneName = "Lobby";
+
+    private static bool suppressOpenOnSpawn;
+
+    /// <summary>Scene file name of the desktop lobby (<see cref="LobbySceneName"/>).</summary>
+    public static string LobbyScene => LobbySceneName;
 
     /// <summary>Active modes register teardown here so returning to the lobby does not require menu code to reference them.</summary>
     public static Action BeforeReturnToLobby;
 
-    /// <summary>Leaves the match map, resets time scale and cursor, and loads <see cref="LobbyScene"/>.</summary>
+    /// <summary>Called by the lobby or hunt launcher so the in-match menu does not open when the map finishes loading.</summary>
+    public static void NotifyMatchLaunchFromLobby()
+    {
+        suppressOpenOnSpawn = true;
+    }
+
+    /// <summary>True when a launch from the lobby asked menus to stay closed after the next scene load.</summary>
+    public static bool ShouldSuppressOpenOnSpawn => suppressOpenOnSpawn;
+
+    /// <summary>Clears one-shot suppress flag (tests and spawn hooks).</summary>
+    public static void ClearSuppressOpenOnSpawn()
+    {
+        suppressOpenOnSpawn = false;
+    }
+
+    /// <summary>Leaves the match map, runs <see cref="BeforeReturnToLobby"/> (Hunt teardown), and loads the lobby.</summary>
     public static bool ReturnToLobby()
     {
         Time.timeScale = 1f;
         KeepCursorFree = false;
         AnyMenuOpen = false;
+        suppressOpenOnSpawn = false;
 
         var menu = FindAnyObjectByType<LoadoutPauseMenu>();
         if (menu != null && menu.open)
@@ -86,13 +106,13 @@ public class LoadoutPauseMenu : MonoBehaviour
 
         BeforeReturnToLobby?.Invoke();
 
-        if (!MapCatalog.IsInBuild(LobbyScene))
+        if (!MapCatalog.IsInBuild(LobbySceneName) && !Application.CanStreamedLevelBeLoaded(LobbySceneName))
         {
-            Debug.LogWarning("[LoadoutPauseMenu] " + LobbyScene + " is not in Build Settings.");
+            Debug.LogWarning("[LoadoutPauseMenu] " + LobbySceneName + " is not in Build Settings.");
             return false;
         }
 
-        SceneManager.LoadSceneAsync(LobbyScene, LoadSceneMode.Single);
+        SceneManager.LoadSceneAsync(LobbySceneName, LoadSceneMode.Single);
         return true;
     }
 
@@ -109,8 +129,18 @@ public class LoadoutPauseMenu : MonoBehaviour
     public MenuTab CurrentTab => tab;
     public KeyCode LoadoutHotkey => loadoutHotkey;
 
+    private void Start()
+    {
+        if (suppressOpenOnSpawn && open)
+            SetOpen(false);
+        suppressOpenOnSpawn = false;
+    }
+
     private void Awake()
     {
+        if (suppressOpenOnSpawn)
+            open = false;
+
         if (loadoutApplier == null)
             loadoutApplier = GetComponent<ClassLoadoutApplier>() ?? FindAnyObjectByType<ClassLoadoutApplier>();
         if (classSelector == null)

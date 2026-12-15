@@ -1,4 +1,4 @@
-﻿# This .gitignore file should be placed at the root of your Unity project directory
+# This .gitignore file should be placed at the root of your Unity project directory
 #
 # Get latest from https://github.com/github/gitignore/blob/main/Unity.gitignore
 #
@@ -75,6 +75,6 @@ crashlytics-build.properties
 /WebGLBuild/
 
 # Player skin uploads and imported high-poly FBXs (import via Tools/Characters/Import Player Skins)
-/[Aa]ssets/[Cc]haracters/[Pp]layer[Ss]kins/[Ii]mported~/
+/[Aa]ssets/[Cc]haracters/[Pp]layer[Ss]kins/[Ii]mported/
 /[Aa]ssets/[Cc]haracters/[Pp]layer[Ss]kins/[Uu]ploads~/
 /[Aa]ssets/[Cc]haracters/[Pp]layer[Ss]kins/**/*.fbm/
