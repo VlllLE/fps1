@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Escape / hotkey menu: a desktop main-menu hub (maps + loadout), a focused loadout page, and a full map picker.
@@ -53,8 +55,66 @@ public class LoadoutPauseMenu : MonoBehaviour
 
     public static string ReadyLabel { get; set; }
 
-    /// <summary>True while an Escape menu is open (other overlays keep out of its way).</summary>
+    /// <summary>True while an Escape menu is open (other overlays keep out of their way).</summary>
     public static bool AnyMenuOpen { get; private set; }
+
+    public const string LobbySceneName = "Lobby";
+
+    private static bool suppressOpenOnSpawn;
+
+    /// <summary>Scene file name of the desktop lobby (<see cref="LobbySceneName"/>).</summary>
+    public static string LobbyScene => LobbySceneName;
+
+    /// <summary>Active modes register teardown here so returning to the lobby does not require menu code to reference them.</summary>
+    public static Action BeforeReturnToLobby;
+
+    /// <summary>Called by the lobby or hunt launcher so the in-match menu does not open when the map finishes loading.</summary>
+    public static void NotifyMatchLaunchFromLobby()
+    {
+        suppressOpenOnSpawn = true;
+    }
+
+    /// <summary>True when a launch from the lobby asked menus to stay closed after the next scene load.</summary>
+    public static bool ShouldSuppressOpenOnSpawn => suppressOpenOnSpawn;
+
+    /// <summary>Clears one-shot suppress flag (tests and spawn hooks).</summary>
+    public static void ClearSuppressOpenOnSpawn()
+    {
+        suppressOpenOnSpawn = false;
+    }
+
+    /// <summary>Leaves the match map, runs <see cref="BeforeReturnToLobby"/> (Hunt teardown), and loads the lobby.</summary>
+    public static bool ReturnToLobby()
+    {
+        Time.timeScale = 1f;
+        KeepCursorFree = false;
+        AnyMenuOpen = false;
+        suppressOpenOnSpawn = false;
+
+        var menu = FindAnyObjectByType<LoadoutPauseMenu>();
+        if (menu != null && menu.open)
+            menu.SetOpen(false);
+
+        var camera = FindAnyObjectByType<FirstPersonCamera>();
+        if (camera != null)
+            camera.SetCursorLock(false);
+        else
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        BeforeReturnToLobby?.Invoke();
+
+        if (!MapCatalog.IsInBuild(LobbySceneName) && !Application.CanStreamedLevelBeLoaded(LobbySceneName))
+        {
+            Debug.LogWarning("[LoadoutPauseMenu] " + LobbySceneName + " is not in Build Settings.");
+            return false;
+        }
+
+        SceneManager.LoadSceneAsync(LobbySceneName, LoadSceneMode.Single);
+        return true;
+    }
 
     /// <summary>The panel rectangle in virtual (scaled) GUI units for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>.</summary>
     public static Rect PanelRect(float vw, float vh, bool wide)
@@ -69,8 +129,18 @@ public class LoadoutPauseMenu : MonoBehaviour
     public MenuTab CurrentTab => tab;
     public KeyCode LoadoutHotkey => loadoutHotkey;
 
+    private void Start()
+    {
+        if (suppressOpenOnSpawn && open)
+            SetOpen(false);
+        suppressOpenOnSpawn = false;
+    }
+
     private void Awake()
     {
+        if (suppressOpenOnSpawn)
+            open = false;
+
         if (loadoutApplier == null)
             loadoutApplier = GetComponent<ClassLoadoutApplier>() ?? FindAnyObjectByType<ClassLoadoutApplier>();
         if (classSelector == null)
@@ -181,7 +251,7 @@ public class LoadoutPauseMenu : MonoBehaviour
     {
         if (page == null)
             return false;
-        return !(page is Object unityObject) || unityObject != null;
+        return !(page is UnityEngine.Object unityObject) || unityObject != null;
     }
 
     // Clicking menu buttons must not fire the weapon, and the scroll wheel must not cycle weapons.

@@ -33,6 +33,8 @@ public sealed class PlayerHealth : MonoBehaviour, IHitDamageReceiver, IDamageabl
     /// <summary>Side the player fights on. <see cref="CombatTeam.None"/> outside team modes.</summary>
     public CombatTeam Team { get; set; }
 
+    public int HuntSlot { get; set; } = -1;
+
     /// <summary>Source id of the shooter whose hit last damaged the player (valid while <see cref="HasLastAttacker"/>).</summary>
     public int LastAttackerId { get; private set; }
 
@@ -154,9 +156,18 @@ public sealed class PlayerHealth : MonoBehaviour, IHitDamageReceiver, IDamageabl
         Vector3 source;
         if (!BotManager.TryGetShooterPosition(damage.SourceId, out source))
             source = damage.Point - damage.Direction.normalized * 10f;
-        CombatTeam shooterTeam;
-        if (BotManager.TryGetShooterTeam(damage.SourceId, out shooterTeam) && !CombatTeams.CanDamage(shooterTeam, Team))
-            return;
+        if (HuntCombat.InMatch)
+        {
+            IBotTarget attacker = HuntCombat.ResolveAttacker(damage.SourceId);
+            if (attacker != null && !HuntCombat.CanDamage(attacker, this))
+                return;
+        }
+        else
+        {
+            CombatTeam shooterTeam;
+            if (BotManager.TryGetShooterTeam(damage.SourceId, out shooterTeam) && !CombatTeams.CanDamage(shooterTeam, Team))
+                return;
+        }
         applyingHit = true;
         LastAttackerId = damage.SourceId;
         HasLastAttacker = true;
@@ -278,4 +289,5 @@ public sealed class PlayerHealth : MonoBehaviour, IHitDamageReceiver, IDamageabl
             return transform.TransformPoint(controller.center);
         return transform.position + Vector3.up;
     }
+
 }

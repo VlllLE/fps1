@@ -28,6 +28,9 @@ public class WeaponLoadoutService : MonoBehaviour
     private bool subscribed;
     private bool startedApplying;
 
+    /// <summary>When false, choices are persisted but not spawned (desktop lobby).</summary>
+    public bool ApplyToPlayer { get; set; } = true;
+
     /// <summary>Raised after the selection changed and was applied to the player.</summary>
     public event Action Changed;
 
@@ -93,7 +96,7 @@ public class WeaponLoadoutService : MonoBehaviour
     private void Start()
     {
         EnsureReady();
-        if (applySavedOnStart && hasSavedSelection && !startedApplying)
+        if (applySavedOnStart && ApplyToPlayer && hasSavedSelection && !startedApplying)
         {
             startedApplying = true;
             ApplySelection();
@@ -124,6 +127,8 @@ public class WeaponLoadoutService : MonoBehaviour
         selection.ClassId = WeaponLoadoutCatalog.ClassIdOf(definition);
         selection.PrimaryId = IdOfPrefab(definition.GetPrimaryPrefab());
         selection.SecondaryId = IdOfPrefab(definition.GetSecondaryPrefab());
+        if (!ApplyToPlayer || loadoutApplier == null)
+            return PersistSelection();
         return ApplySelection();
     }
 
@@ -134,6 +139,8 @@ public class WeaponLoadoutService : MonoBehaviour
             return false;
 
         selection.PrimaryId = entry.Id;
+        if (!ApplyToPlayer || loadoutApplier == null)
+            return PersistSelection();
         return ApplySelection(0);
     }
 
@@ -217,7 +224,7 @@ public class WeaponLoadoutService : MonoBehaviour
         EnsureReady();
         selection = new LoadoutSelection();
         catalog.Normalize(selection);
-        bool applied = ApplySelection();
+        bool applied = ApplyToPlayer && loadoutApplier != null ? ApplySelection() : PersistSelection();
         store.Clear();
         hasSavedSelection = false;
         return applied;
@@ -280,6 +287,16 @@ public class WeaponLoadoutService : MonoBehaviour
     {
         ResolveReferences();
         return weaponSwitcher != null ? weaponSwitcher.GetWeaponOfType(slotType) : null;
+    }
+
+    private bool PersistSelection()
+    {
+        EnsureReady();
+        catalog.Normalize(selection);
+        selection.Save(store);
+        hasSavedSelection = true;
+        Changed?.Invoke();
+        return true;
     }
 
     // ---------------------------------------------------------------- Internals

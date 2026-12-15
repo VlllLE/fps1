@@ -274,6 +274,13 @@ public class WeaponController : MonoBehaviour
     public FireMode CurrentFireMode => config.availableFireModes[currentFireModeIndex];
     public float ADSProgress => adsProgress;
 
+    /// <summary>
+    /// Combatant id stamped on hits. Hunt / team rules key off the pawn root (CharacterController /
+    /// Rigidbody ignore root), not the weapon prefab's own GameObject hash.
+    /// </summary>
+    public int CombatantSourceId =>
+        cachedIgnoreRoot != null ? cachedIgnoreRoot.gameObject.GetHashCode() : gameObject.GetHashCode();
+
     /// <summary>True from the shot of a bolt-action rifle until its bolt is locked again; the next shot is refused meanwhile.</summary>
     public bool IsRechambering => Time.time < rechamberReadyTime;
 
@@ -753,7 +760,7 @@ public class WeaponController : MonoBehaviour
         return new HitRequest
         {
             ShotId = shotIdCounter,
-            SourceId = gameObject.GetHashCode(),
+            SourceId = CombatantSourceId,
             Origin = origin,
             Direction = direction,
             MaxDistance = config.range,
@@ -803,7 +810,7 @@ public class WeaponController : MonoBehaviour
         Projectile proj = projectile.GetComponent<Projectile>();
         if (proj != null)
         {
-            proj.Initialize(config, direction, gameObject.GetHashCode(), cachedIgnoreRoot, isAuthoritative, shotIdCounter);
+            proj.Initialize(config, direction, CombatantSourceId, cachedIgnoreRoot, isAuthoritative, shotIdCounter);
             proj.OnProjectileHit += OnHitResolved;
         }
         else
@@ -948,7 +955,7 @@ public class WeaponController : MonoBehaviour
             view.forward,
             view.up,
             cachedIgnoreRoot,
-            gameObject.GetHashCode(),
+            CombatantSourceId,
             shotIdCounter,
             isAuthoritative);
 
@@ -1339,9 +1346,9 @@ public class WeaponController : MonoBehaviour
         float targetProgress = isAiming ? 1f : 0f;
         adsProgress = Mathf.MoveTowards(adsProgress, targetProgress, Time.deltaTime / config.adsSpeed);
 
-        if (TryApplyCentredOpticAdsPose())
+        if (TryApplyCentredAdsPose())
         {
-            // Whole-gun red-dot / holo framing; hip locals restored as progress returns to 0.
+            // Whole-gun red-dot, holo, or iron-sight framing; hip locals restored as progress returns to 0.
         }
         else if (adsPosition != null && hipPosition != null)
         {
@@ -1368,21 +1375,21 @@ public class WeaponController : MonoBehaviour
     }
 
     /// <summary>
-    /// Red-dot / holographic ADS: smoothly pull the viewmodel onto the camera centreline so the optic
-    /// glass sits at screen centre. Returns false when this weapon should keep authored or hip ADS.
+    /// Red-dot, holographic, or iron-sight ADS: pull the viewmodel onto the camera centreline.
+    /// Returns false when this weapon should keep authored poses or magnified scope ADS.
     /// </summary>
-    private bool TryApplyCentredOpticAdsPose()
+    private bool TryApplyCentredAdsPose()
     {
-        if (!CentredOpticAds.AppliesTo(config) || playerCamera == null)
+        if (!CentredOpticAds.UsesCentredViewmodelAds(config) || playerCamera == null)
             return false;
 
-        Transform glass = CentredOpticAds.FindAimGlass(transform, WeaponAttachments.Fitted(config));
         Transform parent = transform.parent;
-        if (glass == null || parent == null)
+        if (parent == null || !CentredOpticAds.TryGetAimWorldPoint(transform, config, out Vector3 aimWorld))
             return false;
 
+        Vector3 aimLocal = transform.InverseTransformPoint(aimWorld);
         if (!CentredOpticAds.TryComputeLocalPose(
-                transform, parent, playerCamera.transform, glass,
+                transform, parent, playerCamera.transform, aimLocal,
                 initialLocalPosition, initialLocalRotation,
                 out Vector3 adsLocalPos, out Quaternion adsLocalRot))
             return false;

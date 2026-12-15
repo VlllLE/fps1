@@ -171,7 +171,7 @@ public class LocalBodyHiddenPlayModeTests
         Assert.That(switcher, Is.Not.Null);
 
         WeaponController primary = switcher.GetWeaponOfType(SlotType.Primary);
-        string expected = primary != null && primary.Config != null ? CharacterLooks.ForWeapon(primary.Config) : CharacterLooks.Soldier;
+        string expected = PlayerSkins.ResolveGameplayLook(primary != null ? primary.Config : null);
         Assert.That(body.ActiveLookId, Is.EqualTo(expected), body.LookFallbackReason);
         Assert.That(body.UsesImportedModel, Is.True);
     }

@@ -25,7 +25,10 @@ public class MapSelector : MonoBehaviour
 
     public static string CurrentSceneName => SceneManager.GetActiveScene().name;
     public static int CurrentMapIndex => MapCatalog.IndexOfScene(CurrentSceneName);
-    public static bool IsActiveInCurrentScene => CurrentMapIndex >= 0;
+    public static bool IsActiveInCurrentScene =>
+        CurrentMapIndex >= 0 && !HuntLaunch.IsLobbyScene(CurrentSceneName);
+
+    public static bool SuppressDebugLabel { get; set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -118,6 +121,11 @@ public class MapSelector : MonoBehaviour
 
     public bool TryLoadMap(string sceneName)
     {
+        return TryLoadMap(sceneName, false);
+    }
+
+    public bool TryLoadMap(string sceneName, bool allowReload)
+    {
         if (loading)
             return false;
 
@@ -130,12 +138,13 @@ public class MapSelector : MonoBehaviour
             return false;
         }
 
-        if (index >= 0 && index == CurrentMapIndex)
+        if (index >= 0 && index == CurrentMapIndex && !allowReload)
         {
             SetStatus($"Already in {display}.");
             return false;
         }
 
+        HuntLaunch.ClearForOrdinaryLoad();
         loading = true;
         RestorePlayState();
         SetStatus($"Loading {display}...");
@@ -184,7 +193,7 @@ public class MapSelector : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!IsActiveInCurrentScene)
+        if (!IsActiveInCurrentScene || SuppressDebugLabel)
             return;
 
         if (labelStyle == null)

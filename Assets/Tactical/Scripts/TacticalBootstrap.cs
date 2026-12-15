@@ -43,8 +43,8 @@ namespace FpsTactical
 
         private static void EnsureForScene()
         {
-            if (TacticalMatch.Instance != null || !BotManager.AutomaticBootstrap || IsDisabledExternally()
-                || BotManager.IsRunningUnderTestRunner())
+            if (TacticalMatch.Instance != null || HuntLaunch.Current != HuntMode.None || !BotManager.AutomaticBootstrap
+                || IsDisabledExternally() || BotManager.IsRunningUnderTestRunner())
                 return;
             if (UnityEngine.Object.FindFirstObjectByType<MovementController>() == null || !SceneHasTacticalLayout())
                 return;

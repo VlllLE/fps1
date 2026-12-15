@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 
-/// <summary>Red-dot / holo ADS framing: whole gun on the camera centreline, hip pose untouched at progress 0.</summary>
+/// <summary>Centred ADS framing: optic or iron sights on the camera centreline, hip pose untouched at progress 0.</summary>
 public class CentredOpticAdsTests
 {
     private GameObject root;
@@ -22,7 +22,7 @@ public class CentredOpticAdsTests
     }
 
     [Test]
-    public void AppliesOnlyToRedDotAndHolo()
+    public void AppliesOnlyToRedDotAndHoloAttachments()
     {
         Assert.IsTrue(CentredOpticAds.AppliesTo(WeaponAttachment.RedDot));
         Assert.IsTrue(CentredOpticAds.AppliesTo(WeaponAttachment.Holographic));
@@ -33,6 +33,86 @@ public class CentredOpticAdsTests
         Assert.IsFalse(CentredOpticAds.AppliesTo(WeaponAttachment.Suppressor));
         CentredOpticAds.Enabled = false;
         Assert.IsFalse(CentredOpticAds.AppliesTo(WeaponAttachment.RedDot));
+    }
+
+    [Test]
+    public void UsesCentredViewmodelAds_ForIronSightsAndOptics_NotScopesOrMelee()
+    {
+        WeaponConfig rifle = ScriptableObject.CreateInstance<WeaponConfig>();
+        rifle.weaponType = WeaponType.AssaultRifle;
+        rifle.attachments = WeaponAttachment.None;
+        Assert.IsTrue(CentredOpticAds.UsesCentredViewmodelAds(rifle));
+
+        rifle.attachments = WeaponAttachment.RedDot;
+        Assert.IsTrue(CentredOpticAds.UsesCentredViewmodelAds(rifle));
+
+        rifle.attachments = WeaponAttachment.Scope2x;
+        Assert.IsFalse(CentredOpticAds.UsesCentredViewmodelAds(rifle));
+
+        rifle.attachments = WeaponAttachment.Thermal;
+        Assert.IsFalse(CentredOpticAds.UsesCentredViewmodelAds(rifle));
+
+        WeaponConfig sniper = ScriptableObject.CreateInstance<WeaponConfig>();
+        sniper.weaponType = WeaponType.Sniper;
+        sniper.fireRate = 55f;
+        Assert.IsFalse(CentredOpticAds.UsesCentredViewmodelAds(sniper));
+
+        WeaponConfig knife = ScriptableObject.CreateInstance<WeaponConfig>();
+        knife.weaponType = WeaponType.Melee;
+        Assert.IsFalse(CentredOpticAds.UsesCentredViewmodelAds(knife));
+
+        rifle.attachments = WeaponAttachment.None;
+        CentredOpticAds.Enabled = false;
+        Assert.IsFalse(CentredOpticAds.UsesCentredViewmodelAds(rifle));
+        CentredOpticAds.Enabled = true;
+        Object.DestroyImmediate(rifle);
+        Object.DestroyImmediate(sniper);
+        Object.DestroyImmediate(knife);
+    }
+
+    [Test]
+    public void IronSight_AimedPose_PutsRearSightOnCameraCentreline()
+    {
+        var camGo = new GameObject("Cam");
+        camGo.transform.SetParent(root.transform, false);
+        camGo.transform.position = new Vector3(0f, 1.6f, 0f);
+        camGo.transform.rotation = Quaternion.Euler(8f, 22f, 0f);
+
+        var holder = new GameObject("WeaponHolder");
+        holder.transform.SetParent(camGo.transform, false);
+        holder.transform.localPosition = new Vector3(0.3f, -0.2f, 0.5f);
+
+        var gun = MakeGunBody(holder.transform);
+        gun.transform.localPosition = new Vector3(0.08f, -0.05f, 0.02f);
+        gun.transform.localRotation = Quaternion.Euler(4f, -12f, -3f);
+
+        var rear = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rear.name = "RearSight";
+        rear.transform.SetParent(gun.transform, false);
+        rear.transform.localPosition = new Vector3(0f, 0.12f, -0.04f);
+        rear.transform.localScale = Vector3.one * 0.03f;
+
+        WeaponConfig rifle = ScriptableObject.CreateInstance<WeaponConfig>();
+        rifle.weaponType = WeaponType.AssaultRifle;
+        Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(gun.transform, rifle, out Vector3 aimWorld));
+
+        Vector3 hipPos = gun.transform.localPosition;
+        Quaternion hipRot = gun.transform.localRotation;
+        Vector3 aimLocal = gun.transform.InverseTransformPoint(aimWorld);
+        Assert.IsTrue(CentredOpticAds.TryComputeLocalPose(
+            gun.transform, holder.transform, camGo.transform, aimLocal, hipPos, hipRot,
+            out Vector3 adsPos, out Quaternion adsRot));
+
+        gun.transform.localPosition = adsPos;
+        gun.transform.localRotation = adsRot;
+        Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(gun.transform, rifle, out aimWorld));
+        Vector2 offset = CentredOpticAds.CameraAxisOffset(camGo.transform, aimWorld);
+        Assert.That(offset.magnitude, Is.LessThan(0.015f));
+        Assert.That(Vector3.Angle(gun.transform.forward, camGo.transform.forward), Is.LessThan(0.6f));
+
+        CentredOpticAds.LerpLocalPose(0f, hipPos, hipRot, adsPos, adsRot, out Vector3 backPos, out Quaternion backRot);
+        Assert.That((backPos - hipPos).sqrMagnitude, Is.LessThan(1e-10f));
+        Object.DestroyImmediate(rifle);
     }
 
     private static GameObject MakeGunBody(Transform parent)

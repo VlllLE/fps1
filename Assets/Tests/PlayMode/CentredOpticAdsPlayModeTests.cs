@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
-/// <summary>Live red-dot / holo ADS: viewmodel centres on the optic glass; hip returns on release.</summary>
+/// <summary>Live centred ADS: optic glass or iron sights on the camera axis; hip returns on release.</summary>
 public class CentredOpticAdsPlayModeTests
 {
     private WeaponLoadoutService service;
@@ -133,16 +133,52 @@ public class CentredOpticAdsPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator IronSightAds_WithoutOptic_LeavesHipLocals()
+    public IEnumerator IronSightAds_WithoutOptic_CentresAndRestoresHip()
     {
         yield return LoadRange();
         yield return Equip("M4A1", WeaponAttachment.None);
         WeaponController weapon = service.GetEquippedWeapon(SlotType.Primary);
+        Assert.IsTrue(CentredOpticAds.UsesCentredViewmodelAds(weapon.Config));
         Assert.AreEqual(WeaponAttachment.None, weapon.Config.attachments & WeaponAttachments.SlotMask(AttachmentSlot.Optic));
+        Camera cam = weapon.PlayerCamera;
         Vector3 hipLocal = weapon.transform.localPosition;
+        Quaternion hipRot = weapon.transform.localRotation;
         yield return AimFully(weapon);
-        Assert.That((weapon.transform.localPosition - hipLocal).magnitude, Is.LessThan(0.05f),
-            "no optic: ADS still uses hip locals (FOV-only), not the centred pull");
+        Assert.That((weapon.transform.localPosition - hipLocal).sqrMagnitude, Is.GreaterThan(0.001f));
+        Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aim));
+        Assert.That(CentredOpticAds.CameraAxisOffset(cam.transform, aim).magnitude, Is.LessThan(0.035f));
+        Assert.That(Vector3.Angle(weapon.transform.forward, cam.transform.forward), Is.LessThan(2.5f));
+
+        weapon.StopAiming();
+        float timeout = Time.time + 3f;
+        while (weapon.ADSProgress > 0.02f && Time.time < timeout)
+            yield return null;
+        Assert.That((weapon.transform.localPosition - hipLocal).magnitude, Is.LessThan(0.04f));
+        Assert.That(Quaternion.Angle(weapon.transform.localRotation, hipRot), Is.LessThan(4f));
+    }
+
+    [UnityTest]
+    public IEnumerator IronSightAds_OnUmpAndShotgun_CentreAimPoint()
+    {
+        yield return LoadRange();
+        yield return Equip("UMP", WeaponAttachment.None);
+        WeaponController weapon = service.GetEquippedWeapon(SlotType.Primary);
+        Camera cam = weapon.PlayerCamera;
+        Vector3 hip = weapon.transform.localPosition;
+        yield return AimFully(weapon);
+        Assert.That((weapon.transform.localPosition - hip).sqrMagnitude, Is.GreaterThan(0.001f));
+        Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aim));
+        Assert.That(CentredOpticAds.CameraAxisOffset(cam.transform, aim).magnitude, Is.LessThan(0.04f));
+        weapon.StopAiming();
+        yield return new WaitForSeconds(0.6f);
+
+        yield return Equip("Shotgun", WeaponAttachment.None);
+        weapon = service.GetEquippedWeapon(SlotType.Primary);
+        cam = weapon.PlayerCamera;
+        hip = weapon.transform.localPosition;
+        yield return AimFully(weapon);
+        Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out aim));
+        Assert.That(CentredOpticAds.CameraAxisOffset(cam.transform, aim).magnitude, Is.LessThan(0.045f));
         weapon.StopAiming();
     }
 }

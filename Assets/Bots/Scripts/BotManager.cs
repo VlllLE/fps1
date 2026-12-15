@@ -92,6 +92,8 @@ public sealed class BotManager : MonoBehaviour
             return;
         if (UnityEngine.Object.FindFirstObjectByType<MovementController>() == null)
             return;
+        if (HuntLaunch.IsLobbyScene(SceneManager.GetActiveScene().name))
+            return;
 
         Create();
     }
@@ -183,6 +185,13 @@ public sealed class BotManager : MonoBehaviour
     /// <summary>Gangway (Practice1v1) is a true 1v1: one bot only. Other free-bot maps keep the default trio.</summary>
     public void ApplyMapBotLimits()
     {
+        if (HuntLaunch.Current != HuntMode.None)
+        {
+            AutoSpawnCount = 0;
+            MaxConcurrentBots = HuntMatchModel.BotCount;
+            return;
+        }
+
         int index = MapCatalog.IndexOfScene(SceneManager.GetActiveScene().name);
         if (index < 0)
             return;

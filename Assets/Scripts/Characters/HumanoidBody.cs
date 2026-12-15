@@ -719,7 +719,7 @@ public sealed class HumanoidBody : MonoBehaviour
 
     private bool TryAttachLook(SoldierModelSet set)
     {
-        CharacterLookEntry entry = set != null ? set.GetLook(lookId) : null;
+        CharacterLookEntry entry = PlayerSkinCatalog.ResolveLook(lookId);
         if (entry == null || entry.model == null)
         {
             lookFallbackReason = "look '" + lookId + "' is not configured";
