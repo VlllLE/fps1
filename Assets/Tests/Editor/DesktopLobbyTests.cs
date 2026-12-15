@@ -30,4 +30,20 @@ public class DesktopLobbyTests
     {
         Assert.IsFalse(string.IsNullOrEmpty(LoadoutPauseMenu.LobbySceneName));
     }
+
+    [Test]
+    public void IsInLobbyScene_MatchesActiveSceneName()
+    {
+        Assert.AreEqual(
+            string.Equals(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, "Lobby", System.StringComparison.OrdinalIgnoreCase),
+            LoadoutPauseMenu.IsInLobbyScene());
+    }
+
+    [Test]
+    public void CanReturnToLobby_IsFalse_WhileAlreadyInLobby()
+    {
+        if (!LoadoutPauseMenu.IsInLobbyScene())
+            Assert.Ignore("Editor default scene is not Lobby");
+        Assert.IsFalse(LoadoutPauseMenu.CanReturnToLobby());
+    }
 }

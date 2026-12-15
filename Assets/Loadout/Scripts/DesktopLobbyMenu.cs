@@ -110,10 +110,14 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         ReleasePage();
         section = value;
         AcquirePage();
+        if (loadoutPage == null)
+            return;
         if (section == LobbySection.ClassEdit)
-            loadoutPage.SetTab(WeaponSelectionPage.PageTab.Weapon);
+            loadoutPage.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.ClassAttachments);
         else if (section == LobbySection.CamoEdit)
-            loadoutPage.SetTab(WeaponSelectionPage.PageTab.CamoAttachments);
+            loadoutPage.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.CamoOnly);
+        else
+            loadoutPage.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.None);
     }
 
     public void SetHuntMode(HuntMode mode)
@@ -317,7 +321,7 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         GUILayout.Label("Current map: " + MapLabel(mapIndex), subtitleStyle);
         GUILayout.Label("Mode: " + HuntModeLabel(huntMode), labelStyle);
         GUILayout.Space(8f);
-        GUILayout.Label("Class edit covers primary weapons and class. Camo edit includes attachments and karambit skins.", labelStyle);
+        GUILayout.Label("Class edit: class, primary, and attachments. Camo edit: weapon and karambit skins only.", labelStyle);
         GUILayout.FlexibleSpace();
     }
 
@@ -369,8 +373,7 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         GUILayout.Space(16f);
         GUILayout.Label("Movement · Shift+W then C slide · hold Space bhop · hold C crouch", labelStyle);
         GUILayout.Space(8f);
-        if (GUILayout.Button("Return to this lobby after a match", navStyle, GUILayout.Height(34f)))
-            GUILayout.Label("Hunt results: LoadoutPauseMenu.ReturnToLobby()", labelStyle);
+        GUILayout.Label("In any match, Esc → Return to Lobby brings you back here.", labelStyle);
     }
 
     private void DrawFooter(float vw, float vh)
@@ -424,6 +427,9 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
             LoadoutMenuPages.ReleaseView(activePage);
             activePage = null;
         }
+
+        if (loadoutPage != null && section != LobbySection.ClassEdit && section != LobbySection.CamoEdit)
+            loadoutPage.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.None);
     }
 
     private void EnsureMapIndex()
@@ -482,8 +488,8 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         switch (value)
         {
             case LobbySection.PlayerSkins: return "PLAYER SKINS";
-            case LobbySection.ClassEdit: return "CLASS & PRIMARY";
-            case LobbySection.CamoEdit: return "CAMO & ATTACHMENTS";
+            case LobbySection.ClassEdit: return "CLASS & ATTACHMENTS";
+            case LobbySection.CamoEdit: return "CAMO";
             case LobbySection.Maps: return "THEATER SELECT";
             case LobbySection.Settings: return "SETTINGS";
             default: return "COMMAND";
