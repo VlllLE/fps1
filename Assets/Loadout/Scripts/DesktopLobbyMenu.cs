@@ -165,7 +165,7 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         return true;
     }
 
-    private const float HeaderHeight = 92f;
+    private const float HeaderHeight = 100f;
 
     private void DrawLobby(float vw, float vh)
     {
@@ -212,8 +212,8 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         float textW = full.width - 48f;
         float titleH = brandTitleStyle.CalcHeight(new GUIContent(brand), textW);
         float subH = subtitleStyle.CalcHeight(new GUIContent(tagline), textW);
-        float titleY = full.y + 16f;
-        float subY = titleY + titleH + 4f;
+        float titleY = full.y + 14f;
+        float subY = titleY + titleH + 10f;
 
         GUI.Label(new Rect(full.x + 24f, titleY, textW, titleH), brand, brandTitleStyle);
         GUI.Label(new Rect(full.x + 24f, subY, textW, subH), tagline, subtitleStyle);
