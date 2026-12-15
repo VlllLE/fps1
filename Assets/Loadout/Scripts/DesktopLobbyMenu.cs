@@ -36,6 +36,7 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
     private float statusUntil;
 
     private GUIStyle titleStyle;
+    private GUIStyle brandTitleStyle;
     private GUIStyle subtitleStyle;
     private GUIStyle navStyle;
     private GUIStyle navActiveStyle;
@@ -164,6 +165,8 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         return true;
     }
 
+    private const float HeaderHeight = 92f;
+
     private void DrawLobby(float vw, float vh)
     {
         EnsureStyles();
@@ -176,8 +179,9 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         const float navW = 196f;
         float heroW = Mathf.Min(380f, vw * 0.34f);
         float contentW = Mathf.Max(320f, vw - navW - heroW - pad * 4f);
-        float top = pad;
-        float rowH = vh - pad * 2f;
+        // Columns sit below the brand header so nav/hero/content cannot cover title + subtitle.
+        float top = HeaderHeight + 8f;
+        float rowH = Mathf.Max(120f, vh - top - pad - 56f);
 
         GUILayout.BeginArea(new Rect(pad, top, navW, rowH));
         DrawNavigation(navW);
@@ -198,12 +202,21 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        Rect band = new Rect(full.x, full.y, full.width, 120f);
+
+        Rect band = new Rect(full.x, full.y, full.width, HeaderHeight);
         GUI.DrawTexture(band, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f,
             new Color(0.06f, 0.08f, 0.14f, 0.95f), 0f, 0f);
-        GUI.Label(new Rect(full.x + 24f, full.y + 22f, full.width - 48f, 40f), "OPERATIONS", titleStyle);
-        GUI.Label(new Rect(full.x + 24f, full.y + 58f, full.width - 48f, 24f),
-            "Configure your operator · Select a theater · Deploy", subtitleStyle);
+
+        const string brand = "OPERATIONS";
+        const string tagline = "Configure your operator · Select a theater · Deploy";
+        float textW = full.width - 48f;
+        float titleH = brandTitleStyle.CalcHeight(new GUIContent(brand), textW);
+        float subH = subtitleStyle.CalcHeight(new GUIContent(tagline), textW);
+        float titleY = full.y + 16f;
+        float subY = titleY + titleH + 4f;
+
+        GUI.Label(new Rect(full.x + 24f, titleY, textW, titleH), brand, brandTitleStyle);
+        GUI.Label(new Rect(full.x + 24f, subY, textW, subH), tagline, subtitleStyle);
     }
 
     private void DrawNavigation(float width)
@@ -501,7 +514,21 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
 
         titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold };
         titleStyle.normal.textColor = Color.white;
-        subtitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold };
+        brandTitleStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 28,
+            fontStyle = FontStyle.Bold,
+            clipping = TextClipping.Overflow,
+            wordWrap = false
+        };
+        brandTitleStyle.normal.textColor = Color.white;
+        subtitleStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 14,
+            fontStyle = FontStyle.Bold,
+            clipping = TextClipping.Overflow,
+            wordWrap = false
+        };
         subtitleStyle.normal.textColor = new Color(0.55f, 0.75f, 1f);
         labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         labelStyle.normal.textColor = new Color(0.82f, 0.86f, 0.92f);
