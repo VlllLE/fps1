@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class HuntLaunch
 {
-    public const string LobbySceneName = "Lobby";
+    public static string LobbySceneName => LoadoutPauseMenu.LobbyScene;
 
     private static HuntMode pendingMode = HuntMode.None;
     private static bool loading;
@@ -26,7 +26,16 @@ public static class HuntLaunch
 
     public static bool IsLobbyScene(string sceneName)
     {
-        return string.Equals(sceneName, LobbySceneName, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(sceneName, LoadoutPauseMenu.LobbyScene, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Tears down Hunt state before <see cref="LoadoutPauseMenu.ReturnToLobby"/> loads the lobby.</summary>
+    public static void PrepareForLobbyExit()
+    {
+        shutdownActive?.Invoke();
+        pendingMode = HuntMode.None;
+        Current = HuntMode.None;
+        loading = true;
     }
 
     public static bool Supports(string sceneName)
@@ -86,21 +95,7 @@ public static class HuntLaunch
 
     public static void ReturnToLobby()
     {
-        if (!MapCatalog.IsInBuild(LobbySceneName))
-        {
-            Debug.LogWarning("[HuntLaunch] Lobby is not in Build Settings.");
-            return;
-        }
-
-        shutdownActive?.Invoke();
-        pendingMode = HuntMode.None;
-        Current = HuntMode.None;
-        loading = true;
-        Time.timeScale = 1f;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-        LoadoutPauseMenu.KeepCursorFree = false;
-        SceneManager.LoadSceneAsync(LobbySceneName, LoadSceneMode.Single);
+        LoadoutPauseMenu.ReturnToLobby();
     }
 
     internal static void NotifySceneLoaded(Scene scene)

@@ -82,7 +82,8 @@ public sealed class HuntHud : MonoBehaviour
         float y = panel.yMax - buttonH * 2f - 28f;
         if (GUI.Button(new Rect(panel.x + 24f, y, buttonW, buttonH), "Rematch", buttonStyle))
             match.Restart();
-        if (GUI.Button(new Rect(panel.x + 24f, y + buttonH + 10f, buttonW, buttonH), "Return to Lobby", buttonStyle))
+        if (GUI.Button(new Rect(panel.x + 24f, y + buttonH + 10f, buttonW, buttonH), "Return to Lobby", buttonStyle)
+            && !LoadoutPauseMenu.ReturnToLobby())
             HuntLaunch.ReturnToLobby();
     }
 

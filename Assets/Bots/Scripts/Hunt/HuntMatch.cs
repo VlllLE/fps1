@@ -59,10 +59,13 @@ public sealed class HuntMatch : MonoBehaviour
         Instance = this;
         rng = new System.Random(Environment.TickCount);
         HuntLaunch.BindRuntime(ShutdownActive, TryRestartInPlace);
+        LoadoutPauseMenu.BeforeReturnToLobby -= HuntLaunch.PrepareForLobbyExit;
+        LoadoutPauseMenu.BeforeReturnToLobby += HuntLaunch.PrepareForLobbyExit;
     }
 
     private void OnDestroy()
     {
+        LoadoutPauseMenu.BeforeReturnToLobby -= HuntLaunch.PrepareForLobbyExit;
         HuntLaunch.BindRuntime(null, null);
         if (Instance == this)
             Instance = null;

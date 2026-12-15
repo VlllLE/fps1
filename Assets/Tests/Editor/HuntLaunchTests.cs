@@ -5,9 +5,9 @@ public class HuntLaunchTests
     [Test]
     public void Supports_ExcludesLobbyTestRangeAndTrainingMaps()
     {
-        Assert.IsFalse(HuntLaunch.Supports(HuntLaunch.LobbySceneName));
+        Assert.IsFalse(HuntLaunch.Supports(LoadoutPauseMenu.LobbyScene));
         Assert.IsFalse(HuntLaunch.Supports("TestRange"));
-        Assert.IsFalse(HuntLaunch.Supports("Lobby"));
+        Assert.IsFalse(HuntLaunch.Supports(LoadoutPauseMenu.LobbyScene));
         Assert.IsTrue(HuntLaunch.Supports("Shipment"));
         Assert.IsTrue(HuntLaunch.Supports("Dome"));
         Assert.IsTrue(HuntLaunch.Supports("CityBlock"));
