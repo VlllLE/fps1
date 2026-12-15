@@ -1339,9 +1339,9 @@ public class WeaponController : MonoBehaviour
         float targetProgress = isAiming ? 1f : 0f;
         adsProgress = Mathf.MoveTowards(adsProgress, targetProgress, Time.deltaTime / config.adsSpeed);
 
-        if (TryApplyCentredOpticAdsPose())
+        if (TryApplyCentredAdsPose())
         {
-            // Whole-gun red-dot / holo framing; hip locals restored as progress returns to 0.
+            // Whole-gun red-dot, holo, or iron-sight framing; hip locals restored as progress returns to 0.
         }
         else if (adsPosition != null && hipPosition != null)
         {
@@ -1368,21 +1368,21 @@ public class WeaponController : MonoBehaviour
     }
 
     /// <summary>
-    /// Red-dot / holographic ADS: smoothly pull the viewmodel onto the camera centreline so the optic
-    /// glass sits at screen centre. Returns false when this weapon should keep authored or hip ADS.
+    /// Red-dot, holographic, or iron-sight ADS: pull the viewmodel onto the camera centreline.
+    /// Returns false when this weapon should keep authored poses or magnified scope ADS.
     /// </summary>
-    private bool TryApplyCentredOpticAdsPose()
+    private bool TryApplyCentredAdsPose()
     {
-        if (!CentredOpticAds.AppliesTo(config) || playerCamera == null)
+        if (!CentredOpticAds.UsesCentredViewmodelAds(config) || playerCamera == null)
             return false;
 
-        Transform glass = CentredOpticAds.FindAimGlass(transform, WeaponAttachments.Fitted(config));
         Transform parent = transform.parent;
-        if (glass == null || parent == null)
+        if (parent == null || !CentredOpticAds.TryGetAimWorldPoint(transform, config, out Vector3 aimWorld))
             return false;
 
+        Vector3 aimLocal = transform.InverseTransformPoint(aimWorld);
         if (!CentredOpticAds.TryComputeLocalPose(
-                transform, parent, playerCamera.transform, glass,
+                transform, parent, playerCamera.transform, aimLocal,
                 initialLocalPosition, initialLocalRotation,
                 out Vector3 adsLocalPos, out Quaternion adsLocalRot))
             return false;

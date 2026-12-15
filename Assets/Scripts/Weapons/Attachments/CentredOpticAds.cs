@@ -1,14 +1,23 @@
 using UnityEngine;
 
 /// <summary>
-/// First-person ADS framing for red-dot and holographic sights: pull the whole viewmodel onto the
-/// camera centreline so the optic glass sits at screen centre and the gun rises symmetrically from
-/// the bottom of the frame. Hip pose is the caller's base local transform; this only supplies the
-/// fully-aimed local pose. Magnified scopes and iron sights are out of scope.
+/// First-person ADS framing for red-dot, holographic, and plain iron sights: pull the whole viewmodel onto the
+/// camera centreline so the sight picture sits at screen centre and the gun rises symmetrically from the bottom
+/// of the frame. Hip pose is the caller's base local transform; this only supplies the fully-aimed local pose.
+/// Magnified scopes (fitted or built-in), thermal, and melee are out of scope.
 /// </summary>
 public static class CentredOpticAds
 {
-    private const WeaponAttachment Eligible = WeaponAttachment.RedDot | WeaponAttachment.Holographic;
+    private const WeaponAttachment CentredOptic =
+        WeaponAttachment.RedDot | WeaponAttachment.Holographic;
+
+    private const WeaponAttachment MagnifiedOptic =
+        WeaponAttachment.Scope2x | WeaponAttachment.Scope4x | WeaponAttachment.Thermal;
+
+    private static readonly string[] IronSightPartNames =
+    {
+        "RearSight", "IronSight", "SightLeaf", "sights", "CarryHandle", "FrontSight"
+    };
 
     /// <summary>Comfortable eye relief (metres) along the camera forward axis when hip distance is unknown.</summary>
     public const float DefaultEyeRelief = 0.42f;
@@ -19,7 +28,7 @@ public static class CentredOpticAds
     /// <summary>Editor/capture harness may flip this off to shoot a pre-centred reference frame.</summary>
     public static bool Enabled = true;
 
-    /// <summary>How closed FP fingers sit while centred optic ADS is up (open curl fans into the sight).</summary>
+    /// <summary>How closed FP fingers sit while centred ADS is up (open curl fans into the sight).</summary>
     public const float AdsFingerCurl = 0.96f;
 
     /// <summary>Camera-space bias for the support wrist so the glove stays below/left of the optic window.</summary>
@@ -28,26 +37,46 @@ public static class CentredOpticAds
     /// <summary>Camera-space bias for the firing-hand wrist — grip fingers otherwise rise beside the optic.</summary>
     public static readonly Vector3 FiringWristAdsBias = new Vector3(0.07f, -0.12f, 0.04f);
 
-    /// <summary>True when the fitted optic should use the centred whole-gun ADS pose.</summary>
+    /// <summary>True when a fitted red-dot or holo should use the centred whole-gun ADS pose.</summary>
     public static bool AppliesTo(WeaponAttachment fitted)
     {
-        return Enabled && (fitted & Eligible) != 0;
+        return Enabled && (fitted & CentredOptic) != 0;
     }
 
+    /// <summary>True when the weapon should use centred viewmodel ADS (optic glass or iron sights).</summary>
     public static bool AppliesTo(WeaponConfig config)
     {
-        return config != null && AppliesTo(WeaponAttachments.Fitted(config));
+        return UsesCentredViewmodelAds(config);
     }
 
-    /// <summary>0..1 blend of centred optic ADS for a live weapon (0 when not eligible or hip).</summary>
+    /// <summary>
+    /// Centred pull for iron sights (no optic), red-dot, or holo — not magnified scopes, built-in sniper optics, or melee.
+    /// </summary>
+    public static bool UsesCentredViewmodelAds(WeaponConfig config)
+    {
+        if (!Enabled || config == null || config.IsMelee)
+            return false;
+
+        if (ScopeProfile.BuiltIn(config) != null)
+            return false;
+
+        WeaponAttachment optic = WeaponAttachments.InSlot(WeaponAttachments.Fitted(config), AttachmentSlot.Optic);
+        if ((optic & MagnifiedOptic) != 0)
+            return false;
+        if ((optic & CentredOptic) != 0)
+            return true;
+        return optic == WeaponAttachment.None;
+    }
+
+    /// <summary>0..1 blend of centred ADS for a live weapon (0 when not eligible or hip).</summary>
     public static float AdsBlend(WeaponController weapon)
     {
-        if (weapon == null || !AppliesTo(weapon.Config))
+        if (weapon == null || !UsesCentredViewmodelAds(weapon.Config))
             return 0f;
         return Mathf.Clamp01(weapon.ADSProgress);
     }
 
-    /// <summary>The glass transform used to align the optic to screen centre, or null when none is present.</summary>
+    /// <summary>The glass transform used to align a fitted optic to screen centre, or null when none is present.</summary>
     public static Transform FindAimGlass(Transform gunRoot, WeaponAttachment fitted)
     {
         if (gunRoot == null)
@@ -61,8 +90,26 @@ public static class CentredOpticAds
         return null;
     }
 
+    /// <summary>World position of the centred ADS anchor (optic glass or iron sight line).</summary>
+    public static bool TryGetAimWorldPoint(Transform gunRoot, WeaponConfig config, out Vector3 worldPoint)
+    {
+        worldPoint = Vector3.zero;
+        if (gunRoot == null || config == null)
+            return false;
+
+        WeaponAttachment fitted = WeaponAttachments.Fitted(config);
+        Transform glass = FindAimGlass(gunRoot, fitted);
+        if (glass != null)
+        {
+            worldPoint = glass.position;
+            return true;
+        }
+
+        return TryGetIronSightWorldPoint(gunRoot, out worldPoint);
+    }
+
     /// <summary>
-    /// Local pose under <paramref name="parent"/> that puts the optic glass on the camera centreline
+    /// Local pose under <paramref name="parent"/> that puts the aim point on the camera centreline
     /// with the barrel facing straight down the screen (no sideways yaw/pitch), gun body below centre.
     /// Eye relief is taken from the hip pose when provided so depth stays stable while ADS lerps.
     /// </summary>
@@ -70,7 +117,25 @@ public static class CentredOpticAds
         Transform weapon,
         Transform parent,
         Transform camera,
-        Transform glass,
+        Transform aimTransform,
+        Vector3 hipLocalPosition,
+        Quaternion hipLocalRotation,
+        out Vector3 localPosition,
+        out Quaternion localRotation)
+    {
+        if (aimTransform == null)
+            return false;
+        Vector3 aimLocal = weapon.InverseTransformPoint(aimTransform.position);
+        return TryComputeLocalPose(
+            weapon, parent, camera, aimLocal, hipLocalPosition, hipLocalRotation,
+            out localPosition, out localRotation);
+    }
+
+    public static bool TryComputeLocalPose(
+        Transform weapon,
+        Transform parent,
+        Transform camera,
+        Vector3 aimLocalInWeapon,
         Vector3 hipLocalPosition,
         Quaternion hipLocalRotation,
         out Vector3 localPosition,
@@ -78,30 +143,26 @@ public static class CentredOpticAds
     {
         localPosition = Vector3.zero;
         localRotation = Quaternion.identity;
-        if (weapon == null || parent == null || camera == null || glass == null)
+        if (weapon == null || parent == null || camera == null)
             return false;
 
-        Vector3 glassLocal = weapon.InverseTransformPoint(glass.position);
-        Vector3 hipGlassWorld = parent.TransformPoint(hipLocalPosition + hipLocalRotation * glassLocal);
-        float eyeRelief = Vector3.Dot(hipGlassWorld - camera.position, camera.forward);
+        Vector3 hipAimWorld = parent.TransformPoint(hipLocalPosition + hipLocalRotation * aimLocalInWeapon);
+        float eyeRelief = Vector3.Dot(hipAimWorld - camera.position, camera.forward);
         if (eyeRelief < MinEyeRelief || eyeRelief > MaxEyeRelief)
             eyeRelief = DefaultEyeRelief;
 
-        // Head-on: weapon axes match the camera (gun FBX barrel is +Z, up is +Y).
         Quaternion worldRotation = Quaternion.LookRotation(camera.forward, camera.up);
         localRotation = Quaternion.Inverse(parent.rotation) * worldRotation;
 
-        Vector3 desiredGlassWorld = camera.position + camera.forward * eyeRelief;
-        // glassLocal comes from InverseTransformPoint, so world offset must use the full TRS
-        // (rotation * local is wrong under non-uniform scale).
-        Matrix4x4 glassFromWeapon = Matrix4x4.TRS(Vector3.zero, worldRotation, weapon.localScale);
-        Vector3 glassOffsetWorld = glassFromWeapon.MultiplyPoint3x4(glassLocal);
-        Vector3 weaponWorld = desiredGlassWorld - glassOffsetWorld;
+        Vector3 desiredAimWorld = camera.position + camera.forward * eyeRelief;
+        Matrix4x4 aimFromWeapon = Matrix4x4.TRS(Vector3.zero, worldRotation, weapon.localScale);
+        Vector3 aimOffsetWorld = aimFromWeapon.MultiplyPoint3x4(aimLocalInWeapon);
+        Vector3 weaponWorld = desiredAimWorld - aimOffsetWorld;
         localPosition = parent.InverseTransformPoint(weaponWorld);
         return true;
     }
 
-    /// <summary>Blends hip → centred optic ADS. Progress 0 keeps hip; 1 is fully centred.</summary>
+    /// <summary>Blends hip → centred ADS. Progress 0 keeps hip; 1 is fully centred.</summary>
     public static void LerpLocalPose(
         float progress,
         Vector3 hipPosition,
@@ -128,5 +189,51 @@ public static class CentredOpticAds
         if (local.z <= 0.01f)
             return Vector2.positiveInfinity;
         return new Vector2(local.x, local.y);
+    }
+
+    private static bool TryGetIronSightWorldPoint(Transform gunRoot, out Vector3 worldPoint)
+    {
+        worldPoint = Vector3.zero;
+        Transform rear = FindFirstNamedPart(gunRoot, IronSightPartNames);
+        Transform front = AttachmentVisuals.FindPart(gunRoot, "FrontSight");
+        if (rear != null && front != null && rear != front)
+        {
+            worldPoint = Vector3.Lerp(front.position, rear.position, 0.62f);
+            return true;
+        }
+
+        if (rear != null)
+        {
+            worldPoint = rear.position;
+            return true;
+        }
+
+        if (front != null)
+        {
+            worldPoint = front.position;
+            return true;
+        }
+
+        if (!AttachmentVisuals.TryGetBounds(gunRoot, gunRoot, out Bounds bounds))
+            return false;
+
+        Vector3 aimLocal = new Vector3(
+            bounds.center.x,
+            bounds.max.y - bounds.extents.y * 0.15f,
+            Mathf.Lerp(bounds.min.z, bounds.max.z, 0.32f));
+        worldPoint = gunRoot.TransformPoint(aimLocal);
+        return true;
+    }
+
+    private static Transform FindFirstNamedPart(Transform gunRoot, string[] names)
+    {
+        for (int i = 0; i < names.Length; i++)
+        {
+            Transform part = AttachmentVisuals.FindPart(gunRoot, names[i]);
+            if (part != null)
+                return part;
+        }
+
+        return null;
     }
 }
