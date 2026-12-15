@@ -117,8 +117,11 @@ public sealed class HuntMatch : MonoBehaviour
             return false;
         }
 
-        if (!HuntSpawns.TryCollect(spawns, out StartFailure))
+        if (!HuntSpawns.TryCollect(spawns, out string spawnFailure))
+        {
+            StartFailure = spawnFailure;
             return false;
+        }
 
         botManager = BotManager.Instance != null ? BotManager.Instance : BotManager.Create();
         botManager.KeysEnabled = false;
