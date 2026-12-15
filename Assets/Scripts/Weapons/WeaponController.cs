@@ -274,6 +274,13 @@ public class WeaponController : MonoBehaviour
     public FireMode CurrentFireMode => config.availableFireModes[currentFireModeIndex];
     public float ADSProgress => adsProgress;
 
+    /// <summary>
+    /// Combatant id stamped on hits. Hunt / team rules key off the pawn root (CharacterController /
+    /// Rigidbody ignore root), not the weapon prefab's own GameObject hash.
+    /// </summary>
+    public int CombatantSourceId =>
+        cachedIgnoreRoot != null ? cachedIgnoreRoot.gameObject.GetHashCode() : gameObject.GetHashCode();
+
     /// <summary>True from the shot of a bolt-action rifle until its bolt is locked again; the next shot is refused meanwhile.</summary>
     public bool IsRechambering => Time.time < rechamberReadyTime;
 
@@ -753,7 +760,7 @@ public class WeaponController : MonoBehaviour
         return new HitRequest
         {
             ShotId = shotIdCounter,
-            SourceId = gameObject.GetHashCode(),
+            SourceId = CombatantSourceId,
             Origin = origin,
             Direction = direction,
             MaxDistance = config.range,
@@ -803,7 +810,7 @@ public class WeaponController : MonoBehaviour
         Projectile proj = projectile.GetComponent<Projectile>();
         if (proj != null)
         {
-            proj.Initialize(config, direction, gameObject.GetHashCode(), cachedIgnoreRoot, isAuthoritative, shotIdCounter);
+            proj.Initialize(config, direction, CombatantSourceId, cachedIgnoreRoot, isAuthoritative, shotIdCounter);
             proj.OnProjectileHit += OnHitResolved;
         }
         else
@@ -948,7 +955,7 @@ public class WeaponController : MonoBehaviour
             view.forward,
             view.up,
             cachedIgnoreRoot,
-            gameObject.GetHashCode(),
+            CombatantSourceId,
             shotIdCounter,
             isAuthoritative);
 

@@ -31,6 +31,18 @@ public sealed class HuntMatch : MonoBehaviour
     public PlayerHealth Player => player;
     public string StartFailure { get; private set; }
 
+    /// <summary>Bot occupying Hunt slot <paramref name="slot"/> (1..PlayerCount-1), or null.</summary>
+    public BotController GetBotInSlot(int slot)
+    {
+        for (int i = 0; i < bots.Length; i++)
+        {
+            if (bots[i] != null && slotOfBot[i] == slot)
+                return bots[i];
+        }
+
+        return null;
+    }
+
     public bool AutoStart { get; set; } = true;
     public bool ManualClock { get; set; }
 

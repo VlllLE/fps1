@@ -31,9 +31,22 @@ public static class HuntCombat
     {
         if (BotController.TryGetBot(sourceId, out BotController bot))
             return bot;
+
         PlayerHealth local = PlayerHealth.Local;
-        if (local != null && local.gameObject.GetHashCode() == sourceId)
+        if (local == null)
+            return null;
+
+        if (local.gameObject.GetHashCode() == sourceId)
             return local;
+
+        // Legacy / stray shots: weapon prefabs used to stamp their own GO hash.
+        WeaponController[] weapons = local.GetComponentsInChildren<WeaponController>(true);
+        for (int i = 0; i < weapons.Length; i++)
+        {
+            if (weapons[i] != null && weapons[i].gameObject.GetHashCode() == sourceId)
+                return local;
+        }
+
         return null;
     }
 }
