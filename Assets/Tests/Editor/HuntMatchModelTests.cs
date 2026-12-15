@@ -7,7 +7,14 @@ public class HuntMatchModelTests
     {
         var model = new HuntMatchModel(HuntMode.Solo);
         for (int i = 0; i < HuntMatchModel.SoloLimit; i++)
-            model.RecordDeath(2, 0);
+        {
+            int victim = 1 + (i % (HuntMatchModel.PlayerCount - 1));
+            model.RecordDeath(victim, 0);
+            // Victims stay dead until respawn; advance the clock so the next kill counts.
+            model.Step(HuntMatchModel.RespawnDelay);
+            model.TakeRespawn(victim);
+        }
+
         Assert.IsTrue(model.Finished);
         Assert.AreEqual(0, model.Winner);
         Assert.AreEqual(HuntMatchModel.SoloLimit, model.Score(0));
@@ -18,7 +25,13 @@ public class HuntMatchModelTests
     {
         var model = new HuntMatchModel(HuntMode.Squad);
         for (int i = 0; i < HuntMatchModel.SquadLimit; i++)
-            model.RecordDeath(5 + (i % HuntMatchModel.SquadSize), 1);
+        {
+            int victim = HuntMatchModel.SquadSize + (i % HuntMatchModel.SquadSize);
+            model.RecordDeath(victim, 1);
+            model.Step(HuntMatchModel.RespawnDelay);
+            model.TakeRespawn(victim);
+        }
+
         Assert.IsTrue(model.Finished);
         Assert.AreEqual(0, model.Winner);
         Assert.AreEqual(HuntMatchModel.SquadLimit, model.Score(0));

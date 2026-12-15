@@ -56,15 +56,22 @@ public class PlayerSkinsTests
     }
 
     [Test]
-    public void ResolveGameplayLook_UsesWeaponLookUntilSkinImported()
+    public void ResolveGameplayLook_UsesSelectedSkinWhenImported()
     {
         WeaponConfig smg = ScriptableObject.CreateInstance<WeaponConfig>();
         smg.weaponType = WeaponType.SMG;
         try
         {
-            Assert.That(PlayerSkins.IsAvailable("Luma"), Is.False, "models are imported locally, not in repo");
-            Assert.That(PlayerSkins.ResolveGameplayLook(smg), Is.EqualTo(CharacterLooks.Operator));
-            Assert.That(PlayerSkins.ResolveGameplayLook(null), Is.EqualTo(CharacterLooks.Soldier));
+            if (!PlayerSkins.IsAvailable("Luma"))
+            {
+                Assert.That(PlayerSkins.ResolveGameplayLook(smg), Is.EqualTo(CharacterLooks.Operator));
+                Assert.That(PlayerSkins.ResolveGameplayLook(null), Is.EqualTo(CharacterLooks.Soldier));
+                return;
+            }
+
+            PlayerSkins.Select("Khepri");
+            Assert.That(PlayerSkins.ResolveGameplayLook(smg), Is.EqualTo("Khepri"));
+            Assert.That(PlayerSkins.ResolveGameplayLook(null), Is.EqualTo("Khepri"));
         }
         finally
         {
@@ -78,7 +85,13 @@ public class PlayerSkinsTests
         var parent = new GameObject("PreviewParent");
         try
         {
-            Assert.That(PlayerSkins.CreatePreview("Luma", parent.transform), Is.Null);
+            Assert.That(PlayerSkins.CreatePreview("NotASkin", parent.transform), Is.Null);
+            if (PlayerSkins.IsAvailable("Luma"))
+            {
+                GameObject preview = PlayerSkins.CreatePreview("Luma", parent.transform);
+                Assert.That(preview, Is.Not.Null);
+                Object.DestroyImmediate(preview);
+            }
         }
         finally
         {

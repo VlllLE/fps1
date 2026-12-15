@@ -72,7 +72,12 @@ public sealed class LobbyPlayerStage : MonoBehaviour
 
         previewInstance = PlayerSkins.CreatePreview(skinId, previewRoot);
         if (previewInstance == null)
+        {
             shownSkinId = null;
+            return;
+        }
+
+        SetLayerRecursive(previewInstance.transform, PreviewLayer);
     }
 
     private void DestroyPreview()

@@ -228,7 +228,7 @@ public static class SoldierModelBinder
             if (meshes.Count == 0)
                 throw new InvalidOperationException("model has no skinned meshes");
 
-            Normalise(meshes, expectedHeight, upright, isArms, build);
+            Normalise(meshes, expectedHeight, upright, isArms, look, build);
 
             int[] skeletonIndex = new int[HumanoidParts.BoneCount];
             for (int i = 0; i < skeletonIndex.Length; i++)
@@ -512,7 +512,13 @@ public static class SoldierModelBinder
         return list;
     }
 
-    private static void Normalise(List<RestMesh> meshes, float expectedHeight, bool upright, bool isArms, SoldierBuildResult build)
+    private static void Normalise(
+        List<RestMesh> meshes,
+        float expectedHeight,
+        bool upright,
+        bool isArms,
+        CharacterLookEntry look,
+        SoldierBuildResult build)
     {
         Bounds bounds = ComputeBounds(meshes);
         float height = bounds.size.y;
@@ -531,7 +537,9 @@ public static class SoldierModelBinder
         bounds = ComputeBounds(meshes);
         if (upright)
         {
-            if (bounds.size.y < bounds.size.x * 2f || bounds.size.y < bounds.size.z * 2f)
+            // High-poly lobby skins (wings / plume) are wider than classic soldier meshes.
+            float widthFactor = (look != null && PlayerSkins.IsKnownId(look.id)) ? 1.15f : 2f;
+            if (bounds.size.y < bounds.size.x * widthFactor || bounds.size.y < bounds.size.z * widthFactor)
                 throw new InvalidOperationException("model is not upright (size " + bounds.size + ")");
             if (Mathf.Abs(bounds.min.y) > 0.15f)
                 throw new InvalidOperationException("model does not stand on the origin (min y " + bounds.min.y + ")");

@@ -251,7 +251,7 @@ public class LoadoutPauseMenu : MonoBehaviour
     {
         if (page == null)
             return false;
-        return !(page is Object unityObject) || unityObject != null;
+        return !(page is UnityEngine.Object unityObject) || unityObject != null;
     }
 
     // Clicking menu buttons must not fire the weapon, and the scroll wheel must not cycle weapons.

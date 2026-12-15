@@ -126,7 +126,7 @@ public static class PlayerSkins
         return CharacterLooks.GetArmsPalette(lookId);
     }
 
-    internal static bool IsKnownId(string id)
+    public static bool IsKnownId(string id)
     {
         for (int i = 0; i < OrderedIds.Length; i++)
         {

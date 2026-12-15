@@ -10,7 +10,7 @@ public class DesktopLobbyPlayModeTests
     public IEnumerator SetUp()
     {
         PlayerPrefs.DeleteKey(PlayerPrefsLoadoutStore.DefaultKey);
-        PlayerPrefs.DeleteKey("FPS.PlayerSkin.v1");
+        PlayerPrefs.DeleteKey("cod.player_skin_id");
         if (!Application.CanStreamedLevelBeLoaded(LoadoutPauseMenu.LobbySceneName))
             Assert.Ignore("Lobby scene is not in Build Settings (Tools > Lobby > Create Or Update Lobby Scene).");
 
@@ -52,6 +52,13 @@ public class DesktopLobbyPlayModeTests
     public IEnumerator Lobby_FreePlay_CanLoadTestRange()
     {
         DesktopLobbyMenu menu = Object.FindAnyObjectByType<DesktopLobbyMenu>();
+        if (menu == null)
+        {
+            DesktopLobbyBootstrap.EnsureComponents();
+            yield return null;
+            menu = Object.FindAnyObjectByType<DesktopLobbyMenu>();
+        }
+
         Assert.IsNotNull(menu);
         int testRange = MapCatalog.IndexOfScene("TestRange");
         Assume.That(testRange >= 0);

@@ -16,11 +16,12 @@ public static class HuntLaunch
     private static Action shutdownActive;
     private static Func<bool> restartActive;
 
-    public static HuntMode Current { get; internal set; }
+    // Public for Bots.asmdef consumers (HuntBootstrap / HuntMatch).
+    public static HuntMode Current { get; set; }
 
     public static bool IsLoading => loading;
 
-    internal static void BindRuntime(Action shutdown, Func<bool> restart)
+    public static void BindRuntime(Action shutdown, Func<bool> restart)
     {
         shutdownActive = shutdown;
         restartActive = restart;
@@ -69,7 +70,7 @@ public static class HuntLaunch
         LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
     }
 
-    internal static HuntMode TakePendingMode()
+    public static HuntMode TakePendingMode()
     {
         HuntMode mode = pendingMode;
         pendingMode = HuntMode.None;
@@ -109,7 +110,7 @@ public static class HuntLaunch
         LoadoutPauseMenu.ReturnToLobby();
     }
 
-    internal static void NotifySceneLoaded(Scene scene)
+    public static void NotifySceneLoaded(Scene scene)
     {
         loading = false;
         if (IsLobbyScene(scene.name) || !Supports(scene.name))

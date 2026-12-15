@@ -372,7 +372,7 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         Color prev = GUI.backgroundColor;
         GUI.backgroundColor = new Color(0.25f, 0.82f, 0.42f);
         if (GUI.Button(playRect, "PLAY", playStyle))
-            pending.Enqueue(TryPlay);
+            pending.Enqueue(() => { TryPlay(); });
         GUI.backgroundColor = prev;
 
         string status = Time.unscaledTime < statusUntil ? statusMessage : string.Empty;
