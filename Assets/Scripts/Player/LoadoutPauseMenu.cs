@@ -83,9 +83,26 @@ public class LoadoutPauseMenu : MonoBehaviour
         suppressOpenOnSpawn = false;
     }
 
+    /// <summary>True when the active scene is already the desktop lobby.</summary>
+    public static bool IsInLobbyScene()
+    {
+        return string.Equals(SceneManager.GetActiveScene().name, LobbySceneName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True when leaving the current map for the lobby is available (not already there, lobby in build).</summary>
+    public static bool CanReturnToLobby()
+    {
+        if (IsInLobbyScene())
+            return false;
+        return MapCatalog.IsInBuild(LobbySceneName) || Application.CanStreamedLevelBeLoaded(LobbySceneName);
+    }
+
     /// <summary>Leaves the match map, runs <see cref="BeforeReturnToLobby"/> (Hunt teardown), and loads the lobby.</summary>
     public static bool ReturnToLobby()
     {
+        if (IsInLobbyScene())
+            return false;
+
         Time.timeScale = 1f;
         KeepCursorFree = false;
         AnyMenuOpen = false;
@@ -320,7 +337,8 @@ public class LoadoutPauseMenu : MonoBehaviour
             pendingTab = picked;
         GUILayout.Space(8f);
 
-        float footerH = (ReadyAction != null ? 120f : 74f) + VolumeRowHeight;
+        bool showLobbyReturn = CanReturnToLobby();
+        float footerH = (ReadyAction != null ? 120f : 74f) + VolumeRowHeight + (showLobbyReturn ? 40f : 0f);
         float contentH = Mathf.Max(120f, innerH - footerH - 60f);
         if (tab == MenuTab.Hub)
         {
@@ -328,7 +346,7 @@ public class LoadoutPauseMenu : MonoBehaviour
         }
         else if (tab == MenuTab.Map)
         {
-            DrawMapSection(MapViewSize(vw, vh, ReadyAction != null), ref mapScroll);
+            DrawMapSection(MapViewSize(vw, vh, ReadyAction != null, showLobbyReturn), ref mapScroll);
         }
         else if (page != null)
         {
@@ -353,6 +371,9 @@ public class LoadoutPauseMenu : MonoBehaviour
 
             GUI.backgroundColor = previousBackground;
         }
+
+        if (showLobbyReturn && GUILayout.Button("Return to Lobby", buttonStyle, GUILayout.Height(34f)))
+            ReturnToLobby();
 
         if (GUILayout.Button(tab == MenuTab.Hub ? "Play / Resume (Esc)" : "Resume (Esc)", buttonStyle, GUILayout.Height(34f)))
             SetOpen(false);
@@ -435,12 +456,12 @@ public class LoadoutPauseMenu : MonoBehaviour
     /// Size (virtual GUI units) of the map card scroll view for a virtual screen of <paramref name="vw"/> by <paramref name="vh"/>:
     /// the panel's inner area minus the toolbar, the heading and status lines and the footer buttons.
     /// </summary>
-    public static Vector2 MapViewSize(float vw, float vh, bool readyButton)
+    public static Vector2 MapViewSize(float vw, float vh, bool readyButton, bool lobbyReturnButton = false)
     {
         Rect panel = PanelRect(vw, vh, true);
         float innerW = panel.width - 40f;
         float innerH = panel.height - 32f;
-        float footerH = (readyButton ? 120f : 74f) + VolumeRowHeight;
+        float footerH = (readyButton ? 120f : 74f) + VolumeRowHeight + (lobbyReturnButton ? 40f : 0f);
         if (innerW < 600f)
             footerH += 40f;
         return new Vector2(innerW, Mathf.Max(120f, innerH - footerH - 60f - 46f));

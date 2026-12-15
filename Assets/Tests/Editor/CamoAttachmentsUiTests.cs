@@ -35,4 +35,35 @@ public class CamoAttachmentsUiTests
             Object.DestroyImmediate(go);
         }
     }
+
+    [Test]
+    public void LobbyFocus_ClassLocksAttachments_CamoLocksSkins()
+    {
+        var go = new GameObject("LobbyFocusPage");
+        try
+        {
+            var page = go.AddComponent<WeaponSelectionPage>();
+            page.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.ClassAttachments);
+            Assert.AreEqual(WeaponSelectionPage.LobbyFocus.ClassAttachments, page.Focus);
+            Assert.AreEqual(WeaponSelectionPage.CamoSection.Attachments, page.Section);
+            page.SetSection(WeaponSelectionPage.CamoSection.Camo);
+            Assert.AreEqual(WeaponSelectionPage.CamoSection.Attachments, page.Section, "class edit ignores camo panel");
+            page.SetTarget(WeaponSelectionPage.CamoTarget.Karambit);
+            Assert.AreEqual(WeaponSelectionPage.CamoTarget.Primary, page.Target, "class edit stays on primary attachments");
+
+            page.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.CamoOnly);
+            Assert.AreEqual(WeaponSelectionPage.CamoSection.Camo, page.Section);
+            page.SetSection(WeaponSelectionPage.CamoSection.Attachments);
+            Assert.AreEqual(WeaponSelectionPage.CamoSection.Camo, page.Section, "camo edit ignores attachments panel");
+            page.SetTarget(WeaponSelectionPage.CamoTarget.Karambit);
+            Assert.AreEqual(WeaponSelectionPage.CamoTarget.Karambit, page.Target);
+
+            page.SetLobbyFocus(WeaponSelectionPage.LobbyFocus.None);
+            Assert.AreEqual(WeaponSelectionPage.LobbyFocus.None, page.Focus);
+        }
+        finally
+        {
+            Object.DestroyImmediate(go);
+        }
+    }
 }

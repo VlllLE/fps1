@@ -4,10 +4,9 @@ using UnityEngine;
 
 /// <summary>
 /// The weapon selection screen inside <see cref="LoadoutPauseMenu"/>: class and primary on the left; on the right a live
-/// preview plus two tabs — weapon summary, and "Camo &amp; Attachments". That tab splits camo and attachment slots into
-/// their own panels (a Camo / Attachments switch) so the lists are not one cramped stack. A Primary / Karambit switch
-/// chooses the weapon; the karambit shows only the camo panel (no attachment clutter). The secondary is always the
-/// karambit and is not selectable.
+/// preview plus weapon summary or a focused editor. In the pause hub, "Camo &amp; Attachments" still offers both panels.
+/// In the desktop lobby, CLASS EDIT locks to attachments only and CAMO EDIT locks to camo only so the lists are not
+/// duplicated across pages. A Primary / Karambit switch chooses the weapon for camo; the karambit never shows attachments.
 /// Every click is queued and executed in Update, never inside OnGUI, so the IMGUI layout stays stable.
 /// </summary>
 [DisallowMultipleComponent]
@@ -33,6 +32,16 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         Attachments = 1
     }
 
+    /// <summary>Lobby lock so CLASS EDIT and CAMO EDIT each show one list, not both.</summary>
+    public enum LobbyFocus
+    {
+        None = 0,
+        /// <summary>Class / primary on the left; attachments only on the right.</summary>
+        ClassAttachments = 1,
+        /// <summary>Camo skins only (Primary / Karambit); no attachment list.</summary>
+        CamoOnly = 2
+    }
+
     public const string CamoTabLabel = "Camo & Attachments";
     public const string CamoSectionLabel = "Camo";
     public const string AttachmentsSectionLabel = "Attachments";
@@ -49,6 +58,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     private PageTab tab = PageTab.Weapon;
     private CamoTarget camoTarget = CamoTarget.Primary;
     private CamoSection camoSection = CamoSection.Camo;
+    private LobbyFocus lobbyFocus = LobbyFocus.None;
     private Vector2 leftScroll;
     private Vector2 skinScroll;
     private Vector2 attachmentScroll;
@@ -73,6 +83,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     public PageTab Tab => tab;
     public CamoTarget Target => camoTarget;
     public CamoSection Section => EffectiveSection;
+    public LobbyFocus Focus => lobbyFocus;
     public WeaponPreviewRig PreviewRig => rig;
 
     public WeaponLoadoutService Service
@@ -132,26 +143,78 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
     public void SetTab(PageTab value)
     {
+        if (lobbyFocus != LobbyFocus.None)
+            return;
         tab = value;
+    }
+
+    /// <summary>
+    /// Locks the page for a desktop-lobby section: CLASS EDIT → attachments only, CAMO EDIT → camo only.
+    /// Pass <see cref="LobbyFocus.None"/> to restore the free pause-menu tab switcher.
+    /// </summary>
+    public void SetLobbyFocus(LobbyFocus focus)
+    {
+        lobbyFocus = focus;
+        switch (focus)
+        {
+            case LobbyFocus.ClassAttachments:
+                tab = PageTab.CamoAttachments;
+                camoTarget = CamoTarget.Primary;
+                camoSection = CamoSection.Attachments;
+                break;
+            case LobbyFocus.CamoOnly:
+                tab = PageTab.CamoAttachments;
+                camoSection = CamoSection.Camo;
+                break;
+            default:
+                break;
+        }
     }
 
     /// <summary>Chooses whether the camo list applies to the primary or the karambit.</summary>
     public void SetTarget(CamoTarget value)
     {
+        if (lobbyFocus == LobbyFocus.ClassAttachments)
+            value = CamoTarget.Primary;
         camoTarget = value;
         if (!ShowsAttachmentsFor(camoTarget))
             camoSection = CamoSection.Camo;
+        else if (lobbyFocus == LobbyFocus.ClassAttachments)
+            camoSection = CamoSection.Attachments;
+        else if (lobbyFocus == LobbyFocus.CamoOnly)
+            camoSection = CamoSection.Camo;
     }
 
-    /// <summary>Opens the Camo or Attachments panel. Attachments are ignored while the karambit is targeted.</summary>
+    /// <summary>Opens the Camo or Attachments panel. Lobby focus and karambit targeting may ignore the request.</summary>
     public void SetSection(CamoSection value)
     {
+        if (lobbyFocus == LobbyFocus.ClassAttachments)
+        {
+            camoSection = CamoSection.Attachments;
+            return;
+        }
+
+        if (lobbyFocus == LobbyFocus.CamoOnly)
+        {
+            camoSection = CamoSection.Camo;
+            return;
+        }
+
         camoSection = ShowsAttachmentsFor(camoTarget) ? value : CamoSection.Camo;
     }
 
-    /// <summary>The panel currently shown (attachments collapse to camo for the karambit).</summary>
-    private CamoSection EffectiveSection =>
-        ShowsAttachmentsFor(camoTarget) ? camoSection : CamoSection.Camo;
+    /// <summary>The panel currently shown (attachments collapse to camo for the karambit; lobby focus wins).</summary>
+    private CamoSection EffectiveSection
+    {
+        get
+        {
+            if (lobbyFocus == LobbyFocus.ClassAttachments)
+                return CamoSection.Attachments;
+            if (lobbyFocus == LobbyFocus.CamoOnly)
+                return CamoSection.Camo;
+            return ShowsAttachmentsFor(camoTarget) ? camoSection : CamoSection.Camo;
+        }
+    }
 
     /// <summary>The weapon the camo list currently edits: the karambit when it is switched to, else the primary.</summary>
     public LoadoutWeaponEntry TargetWeapon
@@ -327,19 +390,30 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     {
         LoadoutWeaponEntry primary = catalog.FindWeapon(selection.PrimaryId);
 
-        string[] tabs =
+        if (lobbyFocus == LobbyFocus.None)
         {
-            "Primary: " + (primary != null ? primary.DisplayName : "-"),
-            CamoTabLabel
-        };
-        int pickedTab = GUILayout.Toolbar((int)tab, tabs, tabStyle, GUILayout.Height(28f));
-        if (pickedTab != (int)tab)
+            string[] tabs =
+            {
+                "Primary: " + (primary != null ? primary.DisplayName : "-"),
+                CamoTabLabel
+            };
+            int pickedTab = GUILayout.Toolbar((int)tab, tabs, tabStyle, GUILayout.Height(28f));
+            if (pickedTab != (int)tab)
+            {
+                PageTab newTab = (PageTab)pickedTab;
+                pending.Enqueue(() => tab = newTab);
+            }
+        }
+        else if (lobbyFocus == LobbyFocus.ClassAttachments)
         {
-            PageTab newTab = (PageTab)pickedTab;
-            pending.Enqueue(() => tab = newTab);
+            GUILayout.Label("ATTACHMENTS — class and primary stay on the left", captionSmallStyle);
+        }
+        else
+        {
+            GUILayout.Label("CAMO — skins only (no attachments on this page)", captionSmallStyle);
         }
 
-        bool camoTab = tab == PageTab.CamoAttachments;
+        bool camoTab = tab == PageTab.CamoAttachments || lobbyFocus != LobbyFocus.None;
         float previewHeight = camoTab ? Mathf.Clamp(height * 0.22f, 64f, 200f) : Mathf.Clamp(height * 0.34f, 90f, 280f);
         Rect previewRect = GUILayoutUtility.GetRect(rightWidth, previewHeight, GUILayout.ExpandWidth(true));
         GUI.Box(previewRect, GUIContent.none);
@@ -389,13 +463,20 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         if (sidearm == null && camoTarget == CamoTarget.Karambit)
             camoTarget = CamoTarget.Primary;
 
-        if (sidearm != null)
+        if (lobbyFocus != LobbyFocus.ClassAttachments && sidearm != null)
             DrawTargetSwitch(primary, sidearm);
 
-        if (ShowsAttachmentsFor(camoTarget))
-            DrawSectionSwitch();
-        else
+        if (lobbyFocus == LobbyFocus.None)
+        {
+            if (ShowsAttachmentsFor(camoTarget))
+                DrawSectionSwitch();
+            else
+                GUILayout.Label("Karambit camo — no attachments on the sidearm.", captionSmallStyle);
+        }
+        else if (lobbyFocus == LobbyFocus.CamoOnly && camoTarget == CamoTarget.Karambit)
+        {
             GUILayout.Label("Karambit camo — no attachments on the sidearm.", captionSmallStyle);
+        }
 
         LoadoutWeaponEntry weapon = camoTarget == CamoTarget.Karambit && sidearm != null ? sidearm : primary;
         CamoSection section = EffectiveSection;
