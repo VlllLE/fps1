@@ -295,6 +295,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         DrawClassSection(svc, catalog, selection);
         DrawPrimarySection(svc, catalog, selection);
         DrawSidearmSection(svc, catalog, selection);
+        DrawLethalSection(svc);
         GUILayout.EndScrollView();
         GUILayout.EndVertical();
 
@@ -381,8 +382,34 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         GUILayout.Label("SIDEARM", headerStyle);
         LoadoutWeaponEntry sidearm = catalog.FindWeapon(selection.SecondaryId);
         GUILayout.Label((sidearm != null ? sidearm.DisplayName : "Karambit") + "  (always equipped)", labelStyle);
-        if (sidearm != null)
+        if (sidearm != null && lobbyFocus != LobbyFocus.ClassAttachments)
             GUILayout.Label("Camo: " + WeaponLoadoutCatalog.SkinDisplayName(svc.GetSelectedSkin(sidearm.Id)), captionSmallStyle);
+        GUILayout.Space(8f);
+    }
+
+    private void DrawLethalSection(WeaponLoadoutService svc)
+    {
+        GUILayout.Label("LETHAL", headerStyle);
+        LethalKind current = svc.GetLethal();
+        LethalKind[] kinds =
+        {
+            LethalKind.FragGrenade,
+            LethalKind.Semtex,
+            LethalKind.ThrowingKnife,
+            LethalKind.Claymore
+        };
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            LethalKind kind = kinds[i];
+            bool selected = current == kind;
+            if (SelectButton(LethalCatalog.DisplayName(kind), selected, 28f))
+            {
+                LethalKind captured = kind;
+                pending.Enqueue(() => svc.SelectLethal(captured));
+            }
+        }
+
+        GUILayout.Label(current == LethalKind.Claymore ? "G places mine" : "G throws", captionSmallStyle);
         GUILayout.Space(8f);
     }
 
@@ -406,19 +433,26 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         }
         else if (lobbyFocus == LobbyFocus.ClassAttachments)
         {
-            GUILayout.Label("ATTACHMENTS — class and primary stay on the left", captionSmallStyle);
+            GUILayout.Label("ATTACHMENTS", headerStyle);
         }
-        else
+        else if (lobbyFocus == LobbyFocus.CamoOnly)
         {
-            GUILayout.Label("CAMO — skins only (no attachments on this page)", captionSmallStyle);
+            GUILayout.Label("CAMO", headerStyle);
         }
 
         bool camoTab = tab == PageTab.CamoAttachments || lobbyFocus != LobbyFocus.None;
-        float previewHeight = camoTab ? Mathf.Clamp(height * 0.22f, 64f, 200f) : Mathf.Clamp(height * 0.34f, 90f, 280f);
+        bool bigGun = lobbyFocus == LobbyFocus.ClassAttachments;
+        float previewHeight = bigGun
+            ? Mathf.Clamp(height * 0.52f, 180f, 420f)
+            : camoTab
+                ? Mathf.Clamp(height * 0.22f, 64f, 200f)
+                : Mathf.Clamp(height * 0.34f, 90f, 280f);
         Rect previewRect = GUILayoutUtility.GetRect(rightWidth, previewHeight, GUILayout.ExpandWidth(true));
         GUI.Box(previewRect, GUIContent.none);
         if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
             GUI.DrawTexture(previewRect, rig.Texture, ScaleMode.ScaleToFit, false);
+        if (bigGun)
+            GUILayout.Label("Green = fitted · Red ghost = empty slot", captionSmallStyle);
 
         if (primary == null)
         {
@@ -535,18 +569,17 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     private void DrawAttachmentSection(WeaponLoadoutService svc, LoadoutWeaponEntry weapon, bool compact)
     {
         WeaponConfig config = weapon.EffectiveConfig;
-        GUILayout.Label($"ATTACHMENTS — {weapon.DisplayName}", headerStyle);
+        if (lobbyFocus != LobbyFocus.ClassAttachments)
+            GUILayout.Label(weapon.DisplayName, captionSmallStyle);
         if (config == null || config.IsMelee || WeaponAttachments.AllowedFor(config).Count == 0)
         {
-            GUILayout.Label("This weapon takes no attachments.", labelStyle);
+            GUILayout.Label("No attachments.", labelStyle);
             return;
         }
 
         attachmentScroll = GUILayout.BeginScrollView(attachmentScroll, false, false, GUILayout.ExpandHeight(true));
 
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
-        string hovered = null;
-        string fittedText = string.Empty;
         IReadOnlyList<AttachmentRow> rows = WeaponAttachments.Rows;
         int columns = 1;
         for (int s = 0; s < rows.Count; s++)
@@ -558,23 +591,21 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 continue;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(compact ? 54f : 64f), GUILayout.Height(28f));
+            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(compact ? 48f : 56f), GUILayout.Height(26f));
             for (int i = 0; i < kinds.Count; i++)
             {
                 WeaponAttachment kind = kinds[i];
                 bool allowed = WeaponAttachments.IsAllowed(config, kind);
                 bool on = (fitted & kind) != 0;
-                string detail = allowed ? WeaponAttachments.Describe(kind, config) : UnavailableReason(config, kind);
-                if (on)
-                    fittedText += (fittedText.Length > 0 ? ", " : string.Empty) + WeaponAttachments.ShortName(kind);
 
                 GUI.enabled = allowed;
-                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(28f), GUILayout.ExpandWidth(true));
-                bool useShort = compact || rect.width < 150f;
-                bool toggled = GUI.Toggle(rect, on, (on ? "[x] " : "[  ] ") + (useShort ? WeaponAttachments.ShortName(kind) : WeaponAttachments.DisplayName(kind)), attachStyle);
+                Color prev = GUI.backgroundColor;
+                if (allowed)
+                    GUI.backgroundColor = on ? new Color(0.35f, 0.9f, 0.55f) : new Color(0.55f, 0.28f, 0.22f);
+                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
+                bool toggled = GUI.Toggle(rect, on, WeaponAttachments.ShortName(kind), attachStyle);
+                GUI.backgroundColor = prev;
                 GUI.enabled = true;
-                if (rect.Contains(Event.current.mousePosition))
-                    hovered = WeaponAttachments.DisplayName(kind) + ": " + detail;
                 if (allowed && toggled != on)
                 {
                     string weaponId = weapon.Id;
@@ -584,19 +615,13 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             }
 
             for (int i = kinds.Count; i < columns; i++)
-                GUILayout.Label(GUIContent.none, GUILayout.Height(28f), GUILayout.ExpandWidth(true));
+                GUILayout.Label(GUIContent.none, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
 
             GUILayout.EndHorizontal();
         }
 
         GUILayout.EndScrollView();
-
-        if (Event.current.type == EventType.Repaint)
-        {
-            attachmentCaption = hovered ?? (fittedText.Length > 0 ? "Fitted: " + fittedText + ". Hover an attachment for its stats." : "Hover an attachment for details.");
-        }
-
-        GUILayout.Label(attachmentCaption, captionSmallStyle, GUILayout.Height(compact ? 44f : 32f));
+        attachmentCaption = string.Empty;
     }
 
     private static string FittedNames(WeaponAttachment fitted)

@@ -18,18 +18,24 @@ public sealed class HuntMatch : MonoBehaviour
     private WeaponLoadoutService playerLoadout;
     private CharacterController playerController;
     private HuntHud hud;
+    private HuntStim stim;
+    private readonly HuntKillFeed killFeed = new HuntKillFeed();
     private System.Random rng;
     private bool started;
     private bool postgame;
+    private List<HuntSpawnSpread.Point> soloSpawns;
 
     public static HuntMatch Instance { get; private set; }
 
     public HuntMode Mode { get; private set; }
     public HuntMatchModel Model { get; private set; }
+    public HuntKillFeed KillFeed => killFeed;
+    public HuntStim Stim => stim;
     public bool MatchLive => started && Model != null && !Model.Finished && !postgame;
     public bool PostgameOpen => postgame;
     public PlayerHealth Player => player;
     public string StartFailure { get; private set; }
+    public IReadOnlyList<HuntSpawnSpread.Point> SoloSpawnPoints => soloSpawns;
 
     /// <summary>Bot occupying Hunt slot <paramref name="slot"/> (1..PlayerCount-1), or null.</summary>
     public BotController GetBotInSlot(int slot)
@@ -162,6 +168,10 @@ public sealed class HuntMatch : MonoBehaviour
         if (playerLoadout != null)
             playerLoadout.ApplySelection();
 
+        EnsureStim();
+        EnsureEquipment();
+        SetLastWeaponKeyEnabled(false);
+
         hud = gameObject.AddComponent<HuntHud>();
         hud.Bind(this);
         MapSelector.SuppressDebugLabel = true;
@@ -206,6 +216,10 @@ public sealed class HuntMatch : MonoBehaviour
         if (playerLoadout != null)
             playerLoadout.ApplySelection();
 
+        EnsureStim();
+        EnsureEquipment();
+        SetLastWeaponKeyEnabled(false);
+        killFeed.Clear();
         postgame = false;
         if (playerInput != null)
             playerInput.GameplayLocked = false;
@@ -268,6 +282,9 @@ public sealed class HuntMatch : MonoBehaviour
         for (int i = 0; i < bots.Length; i++)
             bots[i] = null;
 
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        usedNames.Add("You");
+
         for (int slot = 1; slot < HuntMatchModel.PlayerCount; slot++)
         {
             int botIndex = slot - 1;
@@ -278,11 +295,7 @@ public sealed class HuntMatch : MonoBehaviour
             BotController bot = botManager.SpawnTeamBot(team, Vector3.zero, 0f);
             bot.AutoRespawn = false;
             bot.HuntSlot = slot;
-            bot.DisplayName = Mode == HuntMode.Solo
-                ? "Hunter " + slot
-                : team == CombatTeam.Attackers
-                    ? "Alpha " + slot
-                    : "Bravo " + (slot - HuntMatchModel.SquadSize + 1);
+            bot.DisplayName = HuntGamertags.Pick(rng, usedNames);
             bot.Died += OnBotDied;
             bots[botIndex] = bot;
             slotOfBot[botIndex] = slot;
@@ -291,6 +304,31 @@ public sealed class HuntMatch : MonoBehaviour
 
     private void PlaceCombatantsAtStart()
     {
+        if (Mode == HuntMode.Solo)
+        {
+            soloSpawns = HuntSpawnSpread.BuildSoloPoints(spawns);
+            ShufflePoints(soloSpawns);
+            MaterializeSoloSpawnMarkers(soloSpawns);
+            HuntSpawnSpread.Point playerPoint = soloSpawns.Count > 0
+                ? soloSpawns[0]
+                : new HuntSpawnSpread.Point(spawns.PlayerSpawn.position, spawns.PlayerSpawn.eulerAngles.y);
+            TeleportPlayer(playerPoint.Position, playerPoint.Yaw);
+
+            var occupied = new List<Vector3> { playerPoint.Position };
+            for (int i = 0; i < bots.Length; i++)
+            {
+                BotController bot = bots[i];
+                if (bot == null)
+                    continue;
+                int index = HuntSpawnSpread.PickFarthest(soloSpawns, occupied, rng);
+                HuntSpawnSpread.Point point = index >= 0 ? soloSpawns[index] : playerPoint;
+                occupied.Add(point.Position);
+                bot.Respawn(point.Position, point.Yaw);
+            }
+
+            return;
+        }
+
         List<Transform> pool = BuildSpawnPool();
         Shuffle(pool);
 
@@ -369,11 +407,34 @@ public sealed class HuntMatch : MonoBehaviour
 
     private void RespawnSlot(int slot)
     {
+        if (Mode == HuntMode.Solo && soloSpawns != null && soloSpawns.Count > 0)
+        {
+            var occupied = CollectLivingPositions(slot);
+            int index = HuntSpawnSpread.PickFarthest(soloSpawns, occupied, rng);
+            HuntSpawnSpread.Point point = soloSpawns[Mathf.Clamp(index, 0, soloSpawns.Count - 1)];
+            if (slot == 0)
+            {
+                TeleportPlayer(point.Position, point.Yaw);
+                return;
+            }
+
+            for (int i = 0; i < bots.Length; i++)
+            {
+                if (bots[i] != null && slotOfBot[i] == slot)
+                {
+                    bots[i].Respawn(point.Position, point.Yaw);
+                    return;
+                }
+            }
+
+            return;
+        }
+
         List<Transform> pool = BuildSpawnPool();
-        Transform point = pool[rng.Next(pool.Count)];
+        Transform pointT = pool[rng.Next(pool.Count)];
         if (slot == 0)
         {
-            TeleportPlayer(point.position, point.eulerAngles.y);
+            TeleportPlayer(pointT.position, pointT.eulerAngles.y);
             return;
         }
 
@@ -381,16 +442,34 @@ public sealed class HuntMatch : MonoBehaviour
         {
             if (bots[i] != null && slotOfBot[i] == slot)
             {
-                bots[i].Respawn(point.position, point.eulerAngles.y);
+                bots[i].Respawn(pointT.position, pointT.eulerAngles.y);
                 return;
             }
         }
+    }
+
+    private List<Vector3> CollectLivingPositions(int excludeSlot)
+    {
+        var list = new List<Vector3>();
+        if (excludeSlot != 0 && player != null && !player.IsDead)
+            list.Add(player.transform.position);
+        for (int i = 0; i < bots.Length; i++)
+        {
+            BotController bot = bots[i];
+            if (bot == null || bot.IsDead || slotOfBot[i] == excludeSlot)
+                continue;
+            list.Add(bot.transform.position);
+        }
+
+        return list;
     }
 
     private void OnPlayerDied()
     {
         int killer = ResolveKiller(player.LastAttackerId);
         Model.RecordDeath(0, killer);
+        RefillPlayerCombatLoad();
+        PushKillFeed(killer, 0);
     }
 
     private void OnBotDied(BotController bot)
@@ -399,11 +478,86 @@ public sealed class HuntMatch : MonoBehaviour
             return;
         int killer = ResolveKiller(bot.LastAttackerId);
         Model.RecordDeath(slot, killer);
+        PushKillFeed(killer, slot);
+    }
+
+    private void RefillPlayerCombatLoad()
+    {
+        if (player == null)
+            return;
+
+        WeaponSwitcher switcher = player.GetComponentInChildren<WeaponSwitcher>(true);
+        if (switcher != null && switcher.Slots != null)
+        {
+            for (int i = 0; i < switcher.Slots.Length; i++)
+            {
+                WeaponController weapon = switcher.Slots[i] != null ? switcher.Slots[i].weapon : null;
+                if (weapon != null)
+                    weapon.ResetWeapon();
+            }
+        }
+
+        var equipment = player.GetComponent<PlayerEquipment>();
+        if (equipment != null)
+            equipment.Refill();
+    }
+
+    private void PushKillFeed(int killerSlot, int victimSlot)
+    {
+        string killerName = SlotDisplayName(killerSlot);
+        string victimName = SlotDisplayName(victimSlot);
+        bool friendlyKiller = Mode == HuntMode.Squad && killerSlot >= 0 && Model.Side(killerSlot) == 0;
+        bool friendlyVictim = Mode == HuntMode.Squad && victimSlot >= 0 && Model.Side(victimSlot) == 0;
+        killFeed.Record(killerName, victimName, Time.unscaledTime, friendlyKiller, friendlyVictim);
+    }
+
+    private string SlotDisplayName(int slot)
+    {
+        if (slot == 0)
+            return "You";
+        if (slot < 0)
+            return "World";
+        BotController bot = GetBotInSlot(slot);
+        return bot != null && !string.IsNullOrEmpty(bot.DisplayName) ? bot.DisplayName : ("Operative " + slot);
     }
 
     private int ResolveKiller(int attackerId)
     {
         return TryGetSlot(attackerId, out int slot) ? slot : -1;
+    }
+
+    private void EnsureStim()
+    {
+        if (player == null)
+            return;
+        stim = player.GetComponent<HuntStim>();
+        if (stim == null)
+            stim = player.gameObject.AddComponent<HuntStim>();
+        stim.Bind(player);
+        stim.SetActive(Mode == HuntMode.Solo || Mode == HuntMode.Squad);
+    }
+
+    private void EnsureEquipment()
+    {
+        if (player == null)
+            return;
+        var equipment = player.GetComponent<PlayerEquipment>();
+        if (equipment == null)
+            equipment = player.gameObject.AddComponent<PlayerEquipment>();
+        if (playerLoadout != null)
+            equipment.Configure(playerLoadout.GetLethal(), LethalCatalog.StartingCount);
+        else
+            equipment.Configure(LethalKind.FragGrenade, LethalCatalog.StartingCount);
+        equipment.Locked = false;
+    }
+
+    private void SetLastWeaponKeyEnabled(bool enabled)
+    {
+        if (player == null)
+            return;
+        WeaponSwitcher switcher = player.GetComponentInChildren<WeaponSwitcher>(true);
+        if (switcher != null)
+            switcher.LastWeaponKeyEnabled = enabled;
     }
 
     private void EnterPostgame()
@@ -453,6 +607,10 @@ public sealed class HuntMatch : MonoBehaviour
             ThermalOverlay.ViewerTeam = CombatTeam.None;
         }
 
+        if (stim != null)
+            stim.SetActive(false);
+        SetLastWeaponKeyEnabled(true);
+
         if (playerInput != null)
             playerInput.GameplayLocked = false;
         if (playerWeapons != null)
@@ -461,6 +619,8 @@ public sealed class HuntMatch : MonoBehaviour
             Destroy(hud);
         hud = null;
         Model = null;
+        soloSpawns = null;
+        killFeed.Clear();
         MapSelector.SuppressDebugLabel = false;
     }
 
@@ -470,6 +630,32 @@ public sealed class HuntMatch : MonoBehaviour
         {
             int j = rng.Next(i + 1);
             (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
+    private void ShufflePoints(List<HuntSpawnSpread.Point> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
+    private void MaterializeSoloSpawnMarkers(List<HuntSpawnSpread.Point> points)
+    {
+        Transform old = transform.Find("HuntSoloSpawns");
+        if (old != null)
+            Destroy(old.gameObject);
+
+        var holder = new GameObject("HuntSoloSpawns");
+        holder.transform.SetParent(transform, false);
+        for (int i = 0; i < points.Count; i++)
+        {
+            var marker = new GameObject("Spawn_FFA" + (i + 1).ToString("00"));
+            marker.transform.SetParent(holder.transform, false);
+            marker.transform.position = points[i].Position;
+            marker.transform.rotation = Quaternion.Euler(0f, points[i].Yaw, 0f);
         }
     }
 }

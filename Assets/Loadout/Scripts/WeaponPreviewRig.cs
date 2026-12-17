@@ -177,8 +177,8 @@ public sealed class WeaponPreviewRig : IDisposable
             return;
 
         shownAttachments = attachments;
-        AttachmentVisuals.Build(instance.transform, weapon != null ? weapon.MuzzleTransform : null, config, attachments);
-        if (skinApplier != null && attachments != WeaponAttachment.None)
+        AttachmentVisuals.BuildPreview(instance.transform, weapon != null ? weapon.MuzzleTransform : null, config, attachments);
+        if (skinApplier != null)
             skinApplier.RefreshRenderers();
         BuildParts();
     }

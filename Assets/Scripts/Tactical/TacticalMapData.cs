@@ -368,7 +368,7 @@ namespace FpsMaps
                 Paint("SpawnMark_" + t + i, paint, spawnXs[i] - 0.9f, spawnXs[i] + 0.9f, zSpawn - 0.9f * dir, zSpawn + 0.9f * dir);
         }
 
-        /// <summary>Spawn_A## / Spawn_D## rows plus the PlayerSpawn (first attacker slot at index <paramref name="playerIndex"/>).</summary>
+        /// <summary>Spawn_A## / Spawn_D## rows plus the PlayerSpawn (first attacker slot at index <paramref name="playerIndex"/>), and mid-map Spawn_FFA## pads for Solo Hunt spread.</summary>
         protected void SpawnRows(float[] xs, float attackerZ, float defenderZ, int playerIndex, float stagger = 2f)
         {
             for (int team = 0; team < 2; team++)
@@ -380,6 +380,19 @@ namespace FpsMaps
                     string name = team == 0 && i == playerIndex ? "PlayerSpawn" : "Spawn_" + (team == 0 ? "A" : "D") + (i + 1).ToString("00");
                     Data.Spawns.Add(new MapSpawn { Name = name, Team = team, Position = new Vector3(xs[i], 0.05f, z), Yaw = team == 0 ? 0f : 180f });
                 }
+            }
+
+            float midZ = (attackerZ + defenderZ) * 0.5f;
+            for (int i = 0; i < xs.Length; i++)
+            {
+                float z = midZ + ((i % 2 == 0) ? stagger : -stagger);
+                Data.Spawns.Add(new MapSpawn
+                {
+                    Name = "Spawn_FFA" + (i + 1).ToString("00"),
+                    Team = -1,
+                    Position = new Vector3(xs[i], 0.05f, z),
+                    Yaw = i % 2 == 0 ? 90f : 270f
+                });
             }
 
             int p = Data.Spawns.FindIndex(sp => sp.Name == "PlayerSpawn");

@@ -26,6 +26,7 @@ public sealed class LoadoutSelection
     [SerializeField] private string classId = string.Empty;
     [SerializeField] private string primaryId = string.Empty;
     [SerializeField] private string secondaryId = string.Empty;
+    [SerializeField] private string lethalId = "frag_grenade";
     [SerializeField] private List<SkinPick> skins = new List<SkinPick>();
     [SerializeField] private List<AttachmentPick> attachments = new List<AttachmentPick>();
 
@@ -45,6 +46,19 @@ public sealed class LoadoutSelection
     {
         get => secondaryId ?? string.Empty;
         set => secondaryId = value ?? string.Empty;
+    }
+
+    /// <summary>Lethal equipment id (<c>frag_grenade</c>, <c>semtex</c>, <c>throwing_knife</c>, <c>claymore</c>).</summary>
+    public string LethalId
+    {
+        get => string.IsNullOrEmpty(lethalId) ? LethalCatalog.Id(LethalKind.FragGrenade) : lethalId;
+        set => lethalId = string.IsNullOrEmpty(value) ? LethalCatalog.Id(LethalKind.FragGrenade) : value;
+    }
+
+    public LethalKind LethalKind
+    {
+        get => LethalCatalog.TryParseId(LethalId, out LethalKind kind) ? kind : LethalKind.FragGrenade;
+        set => lethalId = LethalCatalog.Id(value);
     }
 
     public int SkinCount => skins != null ? skins.Count : 0;
@@ -164,7 +178,8 @@ public sealed class LoadoutSelection
         {
             classId = classId,
             primaryId = primaryId,
-            secondaryId = secondaryId
+            secondaryId = secondaryId,
+            lethalId = lethalId
         };
         if (skins != null)
         {

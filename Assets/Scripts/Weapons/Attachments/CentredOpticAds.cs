@@ -196,46 +196,126 @@ public static class CentredOpticAds
     private static bool TryGetIronSightWorldPoint(Transform gunRoot, out Vector3 worldPoint)
     {
         worldPoint = Vector3.zero;
-        Transform rear = FindFirstNamedPart(gunRoot, IronSightPartNames);
-        Transform front = AttachmentVisuals.FindPart(gunRoot, "FrontSight");
-        if (rear != null && front != null && rear != front)
+
+        // Prefer an explicit rear notch / carry-handle aperture. Skip inactive procedural helpers —
+        // AssaultWeaponModel hides "Procedural" when the imported mesh is live, but FindPart still
+        // walks inactive children and would otherwise lock onto the wrong (hidden) CarryHandle.
+        Transform aperture = FindFirstActiveNamedPart(gunRoot, IronSightPartNames);
+        if (aperture != null)
         {
-            worldPoint = Vector3.Lerp(front.position, rear.position, 0.62f);
+            worldPoint = ApertureWorldPoint(aperture);
             return true;
         }
 
-        if (rear != null)
-        {
-            worldPoint = rear.position;
-            return true;
-        }
-
+        Transform front = FindFirstActiveNamedPart(gunRoot, new[] { "FrontSight" });
         if (front != null)
         {
-            worldPoint = front.position;
+            worldPoint = ApertureWorldPoint(front);
             return true;
         }
 
-        if (!AttachmentVisuals.TryGetBounds(gunRoot, gunRoot, out Bounds bounds))
+        // Prefer the Body mesh (imported Blender rifles) so stock / magazine do not pull the AABB.
+        Transform body = FindFirstActiveNamedPart(gunRoot, new[] { "Body" });
+        if (body != null)
+        {
+            worldPoint = ApertureWorldPoint(body);
+            return true;
+        }
+
+        if (!TryGetActiveMeshBounds(gunRoot, out Bounds bounds))
             return false;
 
+        // Imported rifles without named sight empties: upper rear of the visible mesh
+        // (carry-handle / rear-sight height — not the absolute AABB top, which can be a stock tip).
         Vector3 aimLocal = new Vector3(
             bounds.center.x,
-            bounds.max.y - bounds.extents.y * 0.15f,
+            Mathf.Lerp(bounds.center.y, bounds.max.y, 0.77f),
             Mathf.Lerp(bounds.min.z, bounds.max.z, 0.32f));
         worldPoint = gunRoot.TransformPoint(aimLocal);
         return true;
     }
 
-    private static Transform FindFirstNamedPart(Transform gunRoot, string[] names)
+    /// <summary>
+    /// World point of the sight notch / peep. Uses the part's local mesh bounds so hip tilt does not
+    /// inflate a world AABB and pull the aim into the magazine well.
+    /// </summary>
+    public static Vector3 ApertureWorldPoint(Transform part)
+    {
+        if (part == null)
+            return Vector3.zero;
+
+        Renderer renderer = part.GetComponent<Renderer>();
+        if (renderer == null)
+            renderer = part.GetComponentInChildren<Renderer>();
+        if (renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy)
+        {
+            Bounds b = renderer.localBounds;
+            bool body = part.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || renderer.gameObject.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            // Named rear/front sights: peep sits near the top of that small mesh.
+            // Body (M4/SCAR/UMP import): local mesh crown is the carry-handle tip; the sight
+            // line (notch / peep) is a few millimetres below that, so bias down after the lerp.
+            // Body: peep sits just under the local mesh crown (carry-handle tip).
+            // yFrac picks the crown band; a small +up nudge then drops the peep onto the reticle
+            // (verify: M4A1 peep annulus — 0mm → peep −10px, +6mm → +9px, +3mm centres).
+            float yFrac = body ? 0.77f : 0.55f;
+            float zFrac = body ? 0.28f : 0.5f;
+            Vector3 local = new Vector3(
+                b.center.x,
+                Mathf.Lerp(b.center.y, b.max.y, yFrac),
+                Mathf.Lerp(b.min.z, b.max.z, zFrac));
+            Vector3 world = renderer.transform.TransformPoint(local);
+            if (body)
+                world += renderer.transform.up * 0.003f;
+            return world;
+        }
+
+        return part.position + part.up * 0.01f;
+    }
+
+    private static Transform FindFirstActiveNamedPart(Transform gunRoot, string[] names)
     {
         for (int i = 0; i < names.Length; i++)
         {
             Transform part = AttachmentVisuals.FindPart(gunRoot, names[i]);
-            if (part != null)
+            if (part != null && part.gameObject.activeInHierarchy)
                 return part;
         }
 
         return null;
+    }
+
+    private static bool TryGetActiveMeshBounds(Transform gunRoot, out Bounds bounds)
+    {
+        bounds = new Bounds();
+        if (gunRoot == null)
+            return false;
+
+        Renderer[] renderers = gunRoot.GetComponentsInChildren<Renderer>(false);
+        bool any = false;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy)
+                continue;
+            string n = r.gameObject.name;
+            if (n.StartsWith(AttachmentVisuals.PartPrefix, System.StringComparison.Ordinal)
+                || n.StartsWith(AttachmentVisuals.GhostPrefix, System.StringComparison.Ordinal)
+                || n == AttachmentVisuals.GhostRootName)
+                continue;
+
+            if (!any)
+            {
+                bounds = r.bounds;
+                any = true;
+            }
+            else
+                bounds.Encapsulate(r.bounds);
+        }
+
+        if (any)
+            return true;
+
+        return AttachmentVisuals.TryGetBounds(gunRoot, gunRoot, out bounds);
     }
 }

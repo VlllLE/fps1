@@ -10,7 +10,9 @@ using UnityEngine;
 public static class AttachmentVisuals
 {
     public const string RootName = "Attachments";
+    public const string GhostRootName = "AttachmentGhosts";
     public const string PartPrefix = "Attachment";
+    public const string GhostPrefix = "GhostAttachment";
     public const string MagExtensionName = "Attachment_MagExtension";
     public const string FastMagName = "Attachment_FastMag";
     public const string DrumMagName = "Attachment_DrumMag";
@@ -54,6 +56,8 @@ public static class AttachmentVisuals
     private static Material dot;
     private static Material tape;
     private static Material apBand;
+    private static Material fittedGlow;
+    private static Material ghostMat;
 
     /// <summary>
     /// Replaces the attachment models under <paramref name="gunRoot"/> with those of <paramref name="flags"/>. The barrel
@@ -175,6 +179,112 @@ public static class AttachmentVisuals
         return container;
     }
 
+    /// <summary>
+    /// Loadout preview: solid fitted parts (bright) plus translucent ghost markers for empty slots so equipped vs removed is obvious.
+    /// </summary>
+    public static GameObject BuildPreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
+    {
+        GameObject container = Build(gunRoot, muzzle, config, fitted);
+        HighlightFitted(gunRoot);
+        BuildGhostMarkers(gunRoot, muzzle, config, fitted);
+        SetLayer(gunRoot, gunRoot.gameObject.layer);
+        return container;
+    }
+
+    /// <summary>Brightens fitted attachment meshes so they read clearly against the gun body.</summary>
+    public static void HighlightFitted(Transform gunRoot)
+    {
+        if (gunRoot == null)
+            return;
+        Renderer[] renderers = gunRoot.GetComponentsInChildren<Renderer>(true);
+        Material glow = FittedGlow();
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || r.transform == gunRoot)
+                continue;
+            string n = r.gameObject.name;
+            if (!n.StartsWith(PartPrefix, System.StringComparison.Ordinal) && n != RootName)
+                continue;
+            if (n.StartsWith(GhostPrefix, System.StringComparison.Ordinal))
+                continue;
+            r.sharedMaterial = glow;
+        }
+    }
+
+    private static void BuildGhostMarkers(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
+    {
+        Transform existing = gunRoot.Find(GhostRootName);
+        if (existing != null)
+        {
+            if (Application.isPlaying)
+                Object.Destroy(existing.gameObject);
+            else
+                Object.DestroyImmediate(existing.gameObject);
+        }
+
+        List<WeaponAttachment> allowed = WeaponAttachments.AllowedFor(config);
+        if (allowed == null || allowed.Count == 0)
+            return;
+
+        bool hasBounds = TryGetBounds(gunRoot, gunRoot, out Bounds bounds);
+        Vector3 muzzlePos = muzzle != null && muzzle != gunRoot
+            ? gunRoot.InverseTransformPoint(muzzle.position)
+            : (hasBounds ? new Vector3(bounds.center.x, bounds.center.y, bounds.max.z) : Vector3.forward * 0.35f);
+
+        var ghosts = new GameObject(GhostRootName);
+        ghosts.transform.SetParent(gunRoot, false);
+        ghosts.transform.localPosition = Vector3.zero;
+        ghosts.transform.localRotation = Quaternion.identity;
+
+        Material ghost = Ghost();
+        for (int i = 0; i < allowed.Count; i++)
+        {
+            WeaponAttachment kind = allowed[i];
+            if ((fitted & kind) != 0)
+                continue;
+
+            Vector3 local;
+            Vector3 size;
+            if ((kind & MuzzleMask) != 0)
+            {
+                local = muzzlePos + Vector3.forward * 0.08f;
+                size = new Vector3(0.05f, 0.05f, 0.16f);
+            }
+            else if ((kind & OpticMask) != 0)
+            {
+                local = hasBounds
+                    ? new Vector3(bounds.center.x, bounds.max.y + 0.04f, bounds.center.z + bounds.extents.z * 0.15f)
+                    : muzzlePos + Vector3.up * 0.08f - Vector3.forward * 0.12f;
+                size = new Vector3(0.06f, 0.05f, 0.1f);
+            }
+            else if (kind == WeaponAttachment.VerticalGrip || kind == WeaponAttachment.AngledGrip)
+            {
+                local = hasBounds
+                    ? new Vector3(bounds.center.x, bounds.min.y - 0.03f, bounds.center.z)
+                    : muzzlePos + Vector3.up * -0.1f - Vector3.forward * 0.2f;
+                size = new Vector3(0.04f, 0.1f, 0.04f);
+            }
+            else if (kind == WeaponAttachment.Stock)
+            {
+                local = hasBounds
+                    ? new Vector3(bounds.center.x, bounds.center.y, bounds.min.z - 0.05f)
+                    : Vector3.back * 0.25f;
+                size = new Vector3(0.05f, 0.08f, 0.14f);
+            }
+            else
+            {
+                // Mag / ammo slot under the receiver.
+                local = hasBounds
+                    ? new Vector3(bounds.center.x, bounds.min.y - 0.02f, bounds.center.z - bounds.extents.z * 0.1f)
+                    : Vector3.up * -0.08f;
+                size = new Vector3(0.05f, 0.1f, 0.05f);
+            }
+
+            AddCube(ghosts.transform, GhostPrefix + "_" + kind, size, local, ghost);
+        }
+    }
+
     /// <summary>Shows or hides built-in parts that occlude a fitted optic when aiming head-on.</summary>
     public static void SetBuiltinOpticObstructionsVisible(Transform gunRoot, bool visible)
     {
@@ -197,6 +307,16 @@ public static class AttachmentVisuals
             return;
 
         SetBuiltinOpticObstructionsVisible(gunRoot, true);
+
+        Transform ghosts = gunRoot.Find(GhostRootName);
+        if (ghosts != null)
+        {
+            ghosts.SetParent(null, false);
+            if (Application.isPlaying)
+                Object.Destroy(ghosts.gameObject);
+            else
+                Object.DestroyImmediate(ghosts.gameObject);
+        }
 
         var found = new List<GameObject>(4);
         CollectParts(gunRoot, found);
@@ -578,6 +698,21 @@ public static class AttachmentVisuals
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         return go;
+    }
+
+    private static Material FittedGlow()
+    {
+        return fittedGlow != null
+            ? fittedGlow
+            : fittedGlow = MakeMaterial("AttachmentFitted", "Standard", new Color(0.25f, 0.95f, 0.55f), 0.2f, 0.65f);
+    }
+
+    private static Material Ghost()
+    {
+        if (ghostMat != null)
+            return ghostMat;
+        ghostMat = MakeMaterial("AttachmentGhost", "Sprites/Default", new Color(1f, 0.45f, 0.35f, 0.35f), 0f, 0f);
+        return ghostMat;
     }
 
     private static Material Metal()

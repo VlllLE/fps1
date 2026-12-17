@@ -108,10 +108,39 @@ public class CentredOpticAdsTests
         Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(gun.transform, rifle, out aimWorld));
         Vector2 offset = CentredOpticAds.CameraAxisOffset(camGo.transform, aimWorld);
         Assert.That(offset.magnitude, Is.LessThan(0.015f));
+        // Notch aperture (top of rear sight bounds) sits on the optical axis — not the transform pivot alone.
+        Vector3 aperture = CentredOpticAds.ApertureWorldPoint(rear.transform);
+        Assert.That(CentredOpticAds.CameraAxisOffset(camGo.transform, aperture).magnitude, Is.LessThan(0.02f));
         Assert.That(Vector3.Angle(gun.transform.forward, camGo.transform.forward), Is.LessThan(0.6f));
 
         CentredOpticAds.LerpLocalPose(0f, hipPos, hipRot, adsPos, adsRot, out Vector3 backPos, out Quaternion backRot);
         Assert.That((backPos - hipPos).sqrMagnitude, Is.LessThan(1e-10f));
+        Object.DestroyImmediate(rifle);
+    }
+
+    [Test]
+    public void IronSight_IgnoresInactiveProceduralCarryHandle()
+    {
+        var gun = MakeGunBody(root.transform);
+        var procedural = new GameObject("Procedural");
+        procedural.transform.SetParent(gun.transform, false);
+        var carry = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        carry.name = "CarryHandle";
+        carry.transform.SetParent(procedural.transform, false);
+        carry.transform.localPosition = new Vector3(0f, 0.4f, -0.1f);
+        procedural.SetActive(false);
+
+        var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        body.name = "Body";
+        body.transform.SetParent(gun.transform, false);
+        body.transform.localPosition = Vector3.zero;
+        body.transform.localScale = new Vector3(0.05f, 0.08f, 0.4f);
+
+        WeaponConfig rifle = ScriptableObject.CreateInstance<WeaponConfig>();
+        rifle.weaponType = WeaponType.AssaultRifle;
+        Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(gun.transform, rifle, out Vector3 aim));
+        // Must not lock onto the inactive CarryHandle 0.4m above the gun.
+        Assert.That(Mathf.Abs(gun.transform.InverseTransformPoint(aim).y - 0.4f), Is.GreaterThan(0.05f));
         Object.DestroyImmediate(rifle);
     }
 

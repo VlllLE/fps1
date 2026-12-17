@@ -1,12 +1,15 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Timer, scores, and the post-game return / rematch panel for Hunt.</summary>
+/// <summary>Timer, scores, stim recharge, killfeed, direction arrow, and post-game panel for Hunt.</summary>
 public sealed class HuntHud : MonoBehaviour
 {
     private HuntMatch match;
     private GUIStyle titleStyle;
     private GUIStyle labelStyle;
     private GUIStyle buttonStyle;
+    private GUIStyle feedStyle;
+    private Texture2D white;
 
     public void Bind(HuntMatch owner)
     {
@@ -15,7 +18,9 @@ public sealed class HuntHud : MonoBehaviour
 
     private void OnGUI()
     {
-        if (match == null || match.Model == null || Event.current.type != EventType.Repaint)
+        if (match == null || match.Model == null)
+            return;
+        if (Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout)
             return;
 
         float scale = GuiScale.Resolve(Screen.width, Screen.height);
@@ -28,6 +33,9 @@ public sealed class HuntHud : MonoBehaviour
             float vh = Screen.height / scale;
 
             DrawTopBar(vw);
+            DrawStim(vw, vh);
+            DrawKillFeed(vw);
+            DrawDirectionArrow(vw, vh);
             if (match.PostgameOpen)
                 DrawPostgame(vw, vh);
         }
@@ -54,9 +62,144 @@ public sealed class HuntHud : MonoBehaviour
 
         var rect = new Rect(vw * 0.5f - 260f, 8f, 520f, 28f);
         GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.8f);
-        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.DrawTexture(rect, white);
         GUI.color = Color.white;
         GUI.Label(rect, line, titleStyle);
+    }
+
+    private void DrawStim(float vw, float vh)
+    {
+        HuntStim stim = match.Stim;
+        if (stim == null || !stim.Active)
+            return;
+
+        float w = 160f;
+        float h = 18f;
+        var rect = new Rect(24f, vh - 54f, w, h);
+        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.85f);
+        GUI.DrawTexture(rect, white);
+
+        float fill = stim.IsReady ? 1f : stim.Recharge01;
+        GUI.color = stim.IsReady ? new Color(0.35f, 0.9f, 0.55f, 0.95f) : new Color(0.95f, 0.7f, 0.2f, 0.9f);
+        GUI.DrawTexture(new Rect(rect.x + 2f, rect.y + 2f, (rect.width - 4f) * fill, rect.height - 4f), white);
+        GUI.color = Color.white;
+        string label = stim.IsReady ? "STIM  [Q]" : "STIM  " + stim.Remaining.ToString("0.0") + "s";
+        GUI.Label(rect, label, labelStyle);
+    }
+
+    private void DrawKillFeed(float vw)
+    {
+        HuntKillFeed feed = match.KillFeed;
+        if (feed == null)
+            return;
+        feed.Prune(Time.unscaledTime);
+        IReadOnlyList<HuntKillFeed.Entry> entries = feed.Entries;
+        float y = 44f;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            HuntKillFeed.Entry entry = entries[i];
+            string killer = string.IsNullOrEmpty(entry.Killer) ? string.Empty : entry.Killer;
+            string middle = string.IsNullOrEmpty(killer) ? string.Empty : "  >  ";
+            string victim = entry.Victim;
+            string line = killer + middle + victim;
+            Vector2 size = feedStyle.CalcSize(new GUIContent(line));
+            float total = size.x + 16f;
+            var rect = new Rect(vw - 12f - total, y, total, 22f);
+            GUI.color = new Color(0.04f, 0.05f, 0.08f, 0.78f);
+            GUI.DrawTexture(rect, white);
+            GUI.color = Color.white;
+
+            float x = rect.x + 8f;
+            if (!string.IsNullOrEmpty(killer))
+            {
+                feedStyle.normal.textColor = entry.FriendlyKiller ? new Color(0.45f, 0.85f, 1f) : new Color(1f, 0.55f, 0.45f);
+                float kw = feedStyle.CalcSize(new GUIContent(killer)).x;
+                GUI.Label(new Rect(x, rect.y, kw, rect.height), killer, feedStyle);
+                x += kw;
+                feedStyle.normal.textColor = new Color(1f, 1f, 1f, 0.7f);
+                float mw = feedStyle.CalcSize(new GUIContent(middle)).x;
+                GUI.Label(new Rect(x, rect.y, mw, rect.height), middle, feedStyle);
+                x += mw;
+            }
+
+            feedStyle.normal.textColor = entry.FriendlyVictim ? new Color(0.45f, 0.85f, 1f) : new Color(1f, 0.55f, 0.45f);
+            GUI.Label(new Rect(x, rect.y, rect.xMax - x, rect.height), victim, feedStyle);
+            y += 24f;
+        }
+
+        feedStyle.normal.textColor = Color.white;
+    }
+
+    private void DrawDirectionArrow(float vw, float vh)
+    {
+        if (!match.MatchLive || match.Player == null || match.Player.IsDead)
+            return;
+
+        if (!TryNearestEnemy(out Vector3 enemyPos))
+            return;
+
+        Transform player = match.Player.transform;
+        Vector3 to = enemyPos - player.position;
+        to.y = 0f;
+        if (to.sqrMagnitude < 0.01f)
+            return;
+
+        float yaw = player.eulerAngles.y;
+        float bearing = Quaternion.LookRotation(to.normalized).eulerAngles.y;
+        float delta = Mathf.DeltaAngle(yaw, bearing);
+
+        float cx = vw * 0.5f;
+        float cy = 48f;
+        float radius = 28f;
+        float rad = delta * Mathf.Deg2Rad;
+        Vector2 tip = new Vector2(cx + Mathf.Sin(rad) * radius, cy - Mathf.Cos(rad) * radius);
+        Vector2 left = new Vector2(cx + Mathf.Sin(rad + 2.5f) * (radius * 0.55f), cy - Mathf.Cos(rad + 2.5f) * (radius * 0.55f));
+        Vector2 right = new Vector2(cx + Mathf.Sin(rad - 2.5f) * (radius * 0.55f), cy - Mathf.Cos(rad - 2.5f) * (radius * 0.55f));
+
+        GUI.color = new Color(1f, 0.85f, 0.35f, 0.95f);
+        DrawLine(tip, left, 3f);
+        DrawLine(tip, right, 3f);
+        DrawLine(left, right, 2f);
+        GUI.color = Color.white;
+    }
+
+    private bool TryNearestEnemy(out Vector3 position)
+    {
+        position = Vector3.zero;
+        PlayerHealth local = match.Player;
+        float best = float.MaxValue;
+        bool found = false;
+
+        for (int slot = 1; slot < HuntMatchModel.PlayerCount; slot++)
+        {
+            BotController bot = match.GetBotInSlot(slot);
+            if (bot == null || bot.IsDead)
+                continue;
+            if (!HuntCombat.AreEnemies(local, bot))
+                continue;
+            float d = (bot.transform.position - local.transform.position).sqrMagnitude;
+            if (d < best)
+            {
+                best = d;
+                position = bot.AimPoint;
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
+    private void DrawLine(Vector2 a, Vector2 b, float thickness)
+    {
+        Vector2 d = b - a;
+        float len = d.magnitude;
+        if (len < 0.01f)
+            return;
+        float angle = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+        Matrix4x4 prev = GUI.matrix;
+        GUIUtility.RotateAroundPivot(angle, a);
+        GUI.DrawTexture(new Rect(a.x, a.y - thickness * 0.5f, len, thickness), white);
+        GUI.matrix = prev;
     }
 
     private void DrawPostgame(float vw, float vh)
@@ -64,7 +207,7 @@ public sealed class HuntHud : MonoBehaviour
         HuntMatchModel model = match.Model;
         var panel = new Rect((vw - 420f) * 0.5f, (vh - 240f) * 0.5f, 420f, 240f);
         GUI.color = new Color(0.05f, 0.06f, 0.1f, 0.92f);
-        GUI.DrawTexture(panel, Texture2D.whiteTexture);
+        GUI.DrawTexture(panel, white);
         GUI.color = Color.white;
 
         bool won = model.Winner == 0 || (match.Mode == HuntMode.Squad && model.Winner == 0);
@@ -89,6 +232,11 @@ public sealed class HuntHud : MonoBehaviour
 
     private void EnsureStyles()
     {
+        if (white == null)
+        {
+            white = Texture2D.whiteTexture;
+        }
+
         if (titleStyle != null)
             return;
         titleStyle = new GUIStyle(GUI.skin.label)
@@ -98,8 +246,15 @@ public sealed class HuntHud : MonoBehaviour
             fontSize = 18
         };
         titleStyle.normal.textColor = Color.white;
-        labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14, wordWrap = true };
+        labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 13, wordWrap = true };
         labelStyle.normal.textColor = new Color(0.9f, 0.92f, 0.95f);
         buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 15, fontStyle = FontStyle.Bold };
+        feedStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontStyle = FontStyle.Bold,
+            fontSize = 12
+        };
+        feedStyle.normal.textColor = Color.white;
     }
 }

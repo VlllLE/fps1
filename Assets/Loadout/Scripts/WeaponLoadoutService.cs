@@ -144,6 +144,23 @@ public class WeaponLoadoutService : MonoBehaviour
         return ApplySelection(0);
     }
 
+    /// <summary>Picks the lethal equipment carried into matches (frag, Semtex, throwing knife, claymore).</summary>
+    public bool SelectLethal(LethalKind kind)
+    {
+        EnsureReady();
+        selection.LethalKind = kind;
+        if (!ApplyToPlayer)
+            return PersistSelection();
+        ApplyLethalToPlayer();
+        return PersistSelection();
+    }
+
+    public LethalKind GetLethal()
+    {
+        EnsureReady();
+        return selection.LethalKind;
+    }
+
     /// <summary>
     /// Picks <paramref name="skin"/> for <paramref name="weaponId"/> (null = the weapon's default skin) and applies it
     /// to the equipped copy of that weapon immediately.
@@ -276,10 +293,21 @@ public class WeaponLoadoutService : MonoBehaviour
             weaponBridge.RefreshWeaponBindings();
 
         ApplySkinsToLoadout();
+        ApplyLethalToPlayer();
         selection.Save(store);
         hasSavedSelection = true;
         Changed?.Invoke();
         return true;
+    }
+
+    private void ApplyLethalToPlayer()
+    {
+        if (!ApplyToPlayer)
+            return;
+        var equipment = GetComponent<PlayerEquipment>();
+        if (equipment == null)
+            equipment = gameObject.AddComponent<PlayerEquipment>();
+        equipment.Configure(selection.LethalKind, LethalCatalog.StartingCount);
     }
 
     /// <summary>The weapon currently spawned for a slot type, or null.</summary>

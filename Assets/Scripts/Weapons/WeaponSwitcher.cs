@@ -55,6 +55,9 @@ public class WeaponSwitcher : MonoBehaviour
     public int CurrentSlotIndex => currentSlotIndex;
     public bool IsSwitching => isSwitching;
     public WeaponSlot[] Slots => weaponSlots;
+
+    /// <summary>When false, the last-weapon key (default Q) is ignored so Hunt stim can own Q.</summary>
+    public bool LastWeaponKeyEnabled { get; set; } = true;
     
     private void Awake()
     {
@@ -175,7 +178,7 @@ public class WeaponSwitcher : MonoBehaviour
                 SwitchToSlotType(SlotType.Tactical);
         }
 
-        if (Input.GetKeyDown(lastWeaponKey))
+        if (LastWeaponKeyEnabled && Input.GetKeyDown(lastWeaponKey))
             SwitchToLastWeapon();
         
         WeaponController held = GetCurrentWeapon();
