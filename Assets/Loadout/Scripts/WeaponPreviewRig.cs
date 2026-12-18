@@ -188,9 +188,12 @@ public sealed class WeaponPreviewRig : IDisposable
             return;
 
         shownAttachments = attachments;
-        AttachmentVisuals.BuildPreview(instance.transform, weapon != null ? weapon.MuzzleTransform : null, config, attachments);
+        Transform muzzle = weapon != null ? weapon.MuzzleTransform : null;
+        AttachmentVisuals.BuildPreview(instance.transform, muzzle, config, attachments);
         if (skinApplier != null)
             skinApplier.RefreshRenderers();
+        // Skin refresh stomps attachment materials — restore green fitted + red empty ghosts.
+        AttachmentVisuals.RestylePreview(instance.transform, muzzle, config, attachments);
         BuildParts();
     }
 

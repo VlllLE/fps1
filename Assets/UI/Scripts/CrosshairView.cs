@@ -28,6 +28,7 @@ namespace CodMovementShooter.UI
         private float _fireExpand;
         private float _movementExpand;
         private float _currentExtra;
+        private bool _ironAdsCompact;
 
         public void BindArms(RectTransform topArm, RectTransform bottomArm, RectTransform leftArm, RectTransform rightArm)
         {
@@ -35,8 +36,25 @@ namespace CodMovementShooter.UI
             bottom = bottomArm;
             left = leftArm;
             right = rightArm;
-            ApplyGap(baseGap);
+            ApplyGap(ActiveBaseGap);
         }
+
+        /// <summary>
+        /// While aiming bare irons, shrink the four arms so the mark sits inside the peep as a plus —
+        /// not a thick white ring that reads as a debug overlay.
+        /// </summary>
+        public void SetIronAdsCompact(bool compact)
+        {
+            if (_ironAdsCompact == compact)
+                return;
+            _ironAdsCompact = compact;
+            ApplyGap(ActiveBaseGap + _currentExtra * ActiveMaxExtra);
+        }
+
+        private float ActiveBaseGap => _ironAdsCompact ? 3f : baseGap;
+        private float ActiveMaxExtra => _ironAdsCompact ? 6f : maxExtraGap;
+        private float ActiveArmLength => _ironAdsCompact ? 7f : armLength;
+        private float ActiveArmThickness => _ironAdsCompact ? 1.5f : armThickness;
 
         public void NotifyFired()
         {
@@ -56,33 +74,35 @@ namespace CodMovementShooter.UI
             _currentExtra = Mathf.MoveTowards(_currentExtra, target, lerp * Time.deltaTime);
             _fireExpand = Mathf.MoveTowards(_fireExpand, 0f, recoverLerp * Time.deltaTime);
 
-            ApplyGap(baseGap + _currentExtra * maxExtraGap);
+            ApplyGap(ActiveBaseGap + _currentExtra * ActiveMaxExtra);
         }
 
         private void ApplyGap(float gap)
         {
+            float length = ActiveArmLength;
+            float thickness = ActiveArmThickness;
             if (top != null)
             {
-                top.sizeDelta = new Vector2(armThickness, armLength);
-                top.anchoredPosition = new Vector2(0f, gap + armLength * 0.5f);
+                top.sizeDelta = new Vector2(thickness, length);
+                top.anchoredPosition = new Vector2(0f, gap + length * 0.5f);
             }
 
             if (bottom != null)
             {
-                bottom.sizeDelta = new Vector2(armThickness, armLength);
-                bottom.anchoredPosition = new Vector2(0f, -(gap + armLength * 0.5f));
+                bottom.sizeDelta = new Vector2(thickness, length);
+                bottom.anchoredPosition = new Vector2(0f, -(gap + length * 0.5f));
             }
 
             if (left != null)
             {
-                left.sizeDelta = new Vector2(armLength, armThickness);
-                left.anchoredPosition = new Vector2(-(gap + armLength * 0.5f), 0f);
+                left.sizeDelta = new Vector2(length, thickness);
+                left.anchoredPosition = new Vector2(-(gap + length * 0.5f), 0f);
             }
 
             if (right != null)
             {
-                right.sizeDelta = new Vector2(armLength, armThickness);
-                right.anchoredPosition = new Vector2(gap + armLength * 0.5f, 0f);
+                right.sizeDelta = new Vector2(length, thickness);
+                right.anchoredPosition = new Vector2(gap + length * 0.5f, 0f);
             }
         }
     }

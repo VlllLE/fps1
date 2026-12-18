@@ -93,5 +93,12 @@ namespace CodMovementShooter.UI
             if (crosshair != null)
                 crosshair.SetMovementSpeed(horizontalSpeed);
         }
+
+        /// <summary>Shrinks the crosshair into the iron peep while bare-iron ADS is up.</summary>
+        public void SetIronAdsCompact(bool compact)
+        {
+            if (crosshair != null)
+                crosshair.SetIronAdsCompact(compact);
+        }
     }
 }

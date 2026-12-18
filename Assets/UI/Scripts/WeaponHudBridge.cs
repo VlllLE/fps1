@@ -88,6 +88,30 @@ namespace CodMovementShooter.UI
             float speed = ReadHorizontalSpeed();
             if (speed >= 0f)
                 hud.SetMovementSpeed(speed);
+
+            hud.SetIronAdsCompact(ReadIronAdsCompact());
+        }
+
+        private bool ReadIronAdsCompact()
+        {
+            if (_boundWeapon == null)
+                return false;
+            Type weaponType = _boundWeapon.GetType();
+            float progress = ReadFloat(weaponType, _boundWeapon, "ADSProgress", 0f);
+            if (progress < 0.85f)
+                return false;
+            object config = weaponType.GetProperty("Config", BindingFlags.Instance | BindingFlags.Public)?.GetValue(_boundWeapon);
+            if (config == null)
+                return false;
+            object attachments = config.GetType().GetField("attachments", BindingFlags.Instance | BindingFlags.Public)?.GetValue(config);
+            if (attachments == null)
+                attachments = config.GetType().GetProperty("attachments", BindingFlags.Instance | BindingFlags.Public)?.GetValue(config);
+            if (attachments == null)
+                return false;
+            // Bare iron: no optic fitted (RedDot|Holo|2x|4x|Thermal).
+            long bits = Convert.ToInt64(attachments);
+            const long opticMask = 2L | 8192L | 16384L | 32768L | 65536L;
+            return (bits & opticMask) == 0;
         }
 
         /// <summary>

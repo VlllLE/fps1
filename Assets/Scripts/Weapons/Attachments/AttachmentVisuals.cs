@@ -185,10 +185,18 @@ public static class AttachmentVisuals
     public static GameObject BuildPreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
     {
         GameObject container = Build(gunRoot, muzzle, config, fitted);
-        HighlightFitted(gunRoot);
-        BuildGhostMarkers(gunRoot, muzzle, config, fitted);
+        RestylePreview(gunRoot, muzzle, config, fitted);
         SetLayer(gunRoot, gunRoot.gameObject.layer);
         return container;
+    }
+
+    /// <summary>
+    /// Re-applies green fitted glow and red empty ghosts after a skin refresh (skins otherwise paint over them).
+    /// </summary>
+    public static void RestylePreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
+    {
+        HighlightFitted(gunRoot);
+        BuildGhostMarkers(gunRoot, muzzle, config, fitted);
     }
 
     /// <summary>Brightens fitted attachment meshes so they read clearly against the gun body.</summary>

@@ -145,7 +145,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
         if (rig == null)
             rig = new WeaponPreviewRig(w, h);
-        rig.FramePadding = wantLarge ? 0.88f : 1.12f;
+        rig.FramePadding = wantLarge ? 0.74f : 1.12f;
     }
 
     public void OnPageHidden()
@@ -302,32 +302,77 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             skinRects.Clear();
         }
 
-        float leftWidth = width < NarrowPageWidth ? width * 0.36f : Mathf.Min(340f, width * 0.4f);
-        float rightWidth = Mathf.Max(200f, width - leftWidth - 16f);
+        // Class Edit is attachments-only: large gun + slot rows, no class/primary/lethal columns.
+        if (lobbyFocus == LobbyFocus.ClassAttachments)
+        {
+            DrawClassAttachmentsOnly(svc, catalog, selection, width, height);
+        }
+        else
+        {
+            float leftWidth = width < NarrowPageWidth ? width * 0.36f : Mathf.Min(340f, width * 0.4f);
+            float rightWidth = Mathf.Max(200f, width - leftWidth - 16f);
 
-        GUILayout.BeginHorizontal(GUILayout.Height(height));
+            GUILayout.BeginHorizontal(GUILayout.Height(height));
 
-        GUILayout.BeginVertical(GUILayout.Width(leftWidth), GUILayout.Height(height));
-        leftScroll = GUILayout.BeginScrollView(leftScroll, false, false, GUILayout.Width(leftWidth), GUILayout.Height(height));
-        DrawClassSection(svc, catalog, selection);
-        DrawPrimarySection(svc, catalog, selection);
-        DrawSidearmSection(svc, catalog, selection);
-        DrawLethalSection(svc);
-        GUILayout.EndScrollView();
-        GUILayout.EndVertical();
+            GUILayout.BeginVertical(GUILayout.Width(leftWidth), GUILayout.Height(height));
+            leftScroll = GUILayout.BeginScrollView(leftScroll, false, false, GUILayout.Width(leftWidth), GUILayout.Height(height));
+            DrawClassSection(svc, catalog, selection);
+            DrawPrimarySection(svc, catalog, selection);
+            DrawSidearmSection(svc, catalog, selection);
+            DrawLethalSection(svc);
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
 
-        GUILayout.Space(8f);
+            GUILayout.Space(8f);
 
-        GUILayout.BeginVertical(GUILayout.Width(rightWidth), GUILayout.Height(height));
-        DrawPreviewSection(svc, catalog, selection, rightWidth, height);
-        GUILayout.EndVertical();
+            GUILayout.BeginVertical(GUILayout.Width(rightWidth), GUILayout.Height(height));
+            DrawPreviewSection(svc, catalog, selection, rightWidth, height);
+            GUILayout.EndVertical();
 
-        GUILayout.EndHorizontal();
+            GUILayout.EndHorizontal();
+        }
 
         if (repaint)
         {
             hasHover = hoverFound;
             hoveredSkin = hoverCandidate;
+        }
+    }
+
+    private void DrawClassAttachmentsOnly(
+        WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutSelection selection, float width, float height)
+    {
+        LoadoutWeaponEntry primary = catalog.FindWeapon(selection.PrimaryId);
+        string title = primary != null ? primary.DisplayName + " — attachments" : "ATTACHMENTS";
+        GUILayout.Label(title, headerStyle);
+        float previewHeight = Mathf.Clamp(height * 0.68f, 320f, 620f);
+        Rect previewRect = GUILayoutUtility.GetRect(width, previewHeight, GUILayout.ExpandWidth(true));
+        GUI.Box(previewRect, GUIContent.none);
+        if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
+            GUI.DrawTexture(previewRect, rig.Texture, ScaleMode.ScaleAndCrop, false);
+        GUILayout.Label("Green = fitted · Red ghost = empty slot", captionSmallStyle);
+        GUILayout.Space(8f);
+        if (primary != null)
+        {
+            attachStyle.fontSize = 16;
+            captionSmallStyle.fontSize = 14;
+            DrawAttachmentSection(svc, primary, false);
+        }
+    }
+
+    /// <summary>Refresh the preview RT outside OnGUI (capture harness).</summary>
+    public void ForcePreviewRender()
+    {
+        EnsurePreviewRig();
+        if (rig == null)
+            return;
+        rig.SetActive(true);
+        UpdatePreview();
+        for (int i = 0; i < 4; i++)
+        {
+            rig.Tick(0.04f);
+            if (rig.PreviewCamera != null)
+                rig.PreviewCamera.Render();
         }
     }
 
@@ -460,7 +505,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         bool camoTab = tab == PageTab.CamoAttachments || lobbyFocus != LobbyFocus.None;
         bool bigGun = lobbyFocus == LobbyFocus.ClassAttachments;
         float previewHeight = bigGun
-            ? Mathf.Clamp(height * 0.58f, 240f, 520f)
+            ? Mathf.Clamp(height * 0.62f, 280f, 560f)
             : camoTab
                 ? Mathf.Clamp(height * 0.22f, 64f, 200f)
                 : Mathf.Clamp(height * 0.34f, 90f, 280f);
@@ -599,8 +644,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
         IReadOnlyList<AttachmentRow> rows = WeaponAttachments.Rows;
-        float labelW = classEdit ? 92f : (compact ? 72f : 84f);
-        float btnH = classEdit ? 28f : 26f;
+        float labelW = classEdit ? 128f : (compact ? 72f : 84f);
+        float btnH = classEdit ? 44f : 26f;
         for (int s = 0; s < rows.Count; s++)
         {
             List<WeaponAttachment> kinds = WeaponAttachments.KindsInRow(rows[s]);
@@ -614,7 +659,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 WeaponAttachment kind = kinds[i];
                 bool allowed = WeaponAttachments.IsAllowed(config, kind);
                 bool on = (fitted & kind) != 0;
-                string label = classEdit ? WeaponAttachments.ShortName(kind) : WeaponAttachments.ShortName(kind);
+                // Class Edit keeps short labels so the row stays attachments-only and readable.
+                string label = WeaponAttachments.ShortName(kind);
 
                 GUI.enabled = allowed;
                 Color prev = GUI.backgroundColor;
@@ -624,7 +670,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                     new GUIContent(label),
                     attachStyle,
                     GUILayout.Height(btnH),
-                    GUILayout.MinWidth(classEdit ? 96f : 72f),
+                    GUILayout.MinWidth(classEdit ? 140f : 72f),
                     GUILayout.ExpandWidth(true));
                 bool toggled = GUI.Toggle(rect, on, label, attachStyle);
                 GUI.backgroundColor = prev;
@@ -804,12 +850,12 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         tabStyle.padding = new RectOffset(4, 4, 2, 2);
         attachStyle = new GUIStyle(toggleStyle)
         {
-            fontSize = 12,
+            fontSize = 15,
             clipping = TextClipping.Overflow,
             alignment = TextAnchor.MiddleCenter,
             wordWrap = false
         };
-        attachStyle.padding = new RectOffset(8, 8, 2, 2);
+        attachStyle.padding = new RectOffset(10, 10, 4, 4);
         camoStyle = new GUIStyle(toggleStyle) { fontSize = 13 };
         camoStyle.padding = new RectOffset((int)(CamoRowHeight + 6f), 4, 2, 2);
         camoStyle.clipping = TextClipping.Clip;

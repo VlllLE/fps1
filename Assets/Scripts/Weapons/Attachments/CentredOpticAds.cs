@@ -39,9 +39,10 @@ public static class CentredOpticAds
 
     /// <summary>
     /// Extra camera-space shift of the viewmodel during iron ADS (x = right, y = up).
-    /// Tuned against M4A1 iron-sight verify: peep must sit on the stamped centre reticle.
+    /// Body AABB peep samples sit left/low of the real aperture — nudge so the peep
+    /// sits on the player crosshair at screen centre (no optic fitted).
     /// </summary>
-    public static Vector2 IronSightViewNudge = new Vector2(0.011f, 0.017f);
+    public static Vector2 IronSightViewNudge = new Vector2(0.045f, 0.032f);
 
     /// <summary>True when a fitted red-dot or holo should use the centred whole-gun ADS pose.</summary>
     public static bool AppliesTo(WeaponAttachment fitted)
@@ -259,14 +260,13 @@ public static class CentredOpticAds
             bool body = part.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
                 || renderer.gameObject.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0;
             // Named rear/front sights: peep sits near the top of that small mesh.
-            // Body (imported rifles): peep is near the local crown at the rear. Tuned against
-            // M4A1 verify shots (peep screen-x/y ≈ 0): AABB centre is a hair right of the peep.
+            // Body (imported rifles): peep is left of AABB centre and below the crown.
             // Mesh Read/Write is off on shipped FBX — stay on localBounds, never mesh.vertices.
-            float yFrac = body ? 0.72f : 0.55f;
-            float zFrac = body ? 0.28f : 0.5f;
+            float yFrac = body ? 0.55f : 0.55f;
+            float zFrac = body ? 0.30f : 0.5f;
             float x = b.center.x;
             if (body)
-                x -= b.extents.x * 0.06f;
+                x -= b.extents.x * 0.14f;
             Vector3 local = new Vector3(
                 x,
                 Mathf.Lerp(b.center.y, b.max.y, yFrac),

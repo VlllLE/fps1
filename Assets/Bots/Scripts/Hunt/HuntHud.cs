@@ -149,8 +149,9 @@ public sealed class HuntHud : MonoBehaviour
         float delta = Mathf.DeltaAngle(yaw, bearing);
 
         float cx = vw * 0.5f;
-        float cy = 48f;
-        float radius = 28f;
+        // Sit just under the top score bar so the chevron stays visible at high DPI scales.
+        float cy = 58f;
+        float radius = 32f;
         float rad = delta * Mathf.Deg2Rad;
         Vector2 tip = new Vector2(cx + Mathf.Sin(rad) * radius, cy - Mathf.Cos(rad) * radius);
         Vector2 left = new Vector2(cx + Mathf.Sin(rad + 2.5f) * (radius * 0.55f), cy - Mathf.Cos(rad + 2.5f) * (radius * 0.55f));
@@ -196,9 +197,11 @@ public sealed class HuntHud : MonoBehaviour
         if (len < 0.01f)
             return;
         float angle = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+        // Compose onto the active GuiScale matrix — RotateAroundPivot breaks under a non-identity GUI.matrix
+        // (arrow vanished on 4K captures while killfeed/stim still drew).
         Matrix4x4 prev = GUI.matrix;
-        GUIUtility.RotateAroundPivot(angle, a);
-        GUI.DrawTexture(new Rect(a.x, a.y - thickness * 0.5f, len, thickness), white);
+        GUI.matrix = prev * Matrix4x4.TRS(new Vector3(a.x, a.y, 0f), Quaternion.Euler(0f, 0f, angle), Vector3.one);
+        GUI.DrawTexture(new Rect(0f, -thickness * 0.5f, len, thickness), white);
         GUI.matrix = prev;
     }
 

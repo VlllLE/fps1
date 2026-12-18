@@ -7,7 +7,8 @@ using UnityEditor;
 #endif
 
 /// <summary>
-/// Captures Class Edit attachments, Hunt stim bar, direction arrow, and killfeed.
+/// Captures Class Edit attachments, iron ADS, Hunt stim/arrow/killfeed via real ScreenCapture
+/// (IMGUI + CrosshairView — no flipped bitmap overlays).
 /// Started by AgentHuntCombatCapture.CaptureUiBatch (editor, no -batchmode).
 /// </summary>
 public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
@@ -28,6 +29,7 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         SessionState.SetBool(PendingKey, false);
         string dir = SessionState.GetString(OutDirKey, DefaultOut);
         var host = new GameObject("HuntCombatUiCaptureRunner");
+        DontDestroyOnLoad(host);
         host.AddComponent<HuntCombatUiCaptureRunner>().Begin(dir);
     }
 #endif
@@ -58,18 +60,38 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         yield return null;
 
         WeaponSelectionPage page = Object.FindAnyObjectByType<WeaponSelectionPage>();
-        if (page != null && page.Service != null)
+        if (page == null || page.Service == null)
         {
-            page.Service.SelectPrimary(page.Service.Catalog.FindWeapon("M4A1"));
-            page.Service.SelectAttachments("M4A1", WeaponAttachment.Suppressor);
+            Fail("WeaponSelectionPage / Service missing");
+            yield break;
         }
 
+        // Class Edit stays attachments-only; seat a suppressor (fitted) vs empty ghosts on the model.
+        page.Service.SelectPrimary(page.Service.Catalog.FindWeapon("M4A1"));
+        page.Service.SelectAttachments("M4A1", WeaponAttachment.Suppressor);
+        yield return null;
+        yield return null;
+
+        // Fill the preview RT (DrawMesh + camera.Render) so ScreenCapture is not a black panel.
         for (int i = 0; i < 20; i++)
+        {
+            page.ForcePreviewRender();
             yield return null;
+        }
+
+        if (page.PreviewRig == null || page.PreviewRig.PartCount <= 0)
+        {
+            Fail("preview rig empty after ForcePreviewRender");
+            yield break;
+        }
+
         yield return Capture("attachments.png");
 
+        // Keep in-match Escape menus closed across scene loads.
+        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
         yield return CaptureIronSightAds();
 
+        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
         HuntLaunch.NotifySceneLoaded(SceneManager.GetActiveScene());
         if (!HuntLaunch.TryLaunch(HuntMode.Solo, "CityBlock", allowReload: true))
         {
@@ -85,6 +107,8 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         while (Object.FindAnyObjectByType<MovementController>() == null && Time.realtimeSinceStartup < playerDeadline)
             yield return null;
 
+        ClosePauseMenus();
+
         if (HuntMatch.Instance != null)
             HuntMatch.ShutdownActive();
         yield return null;
@@ -97,11 +121,43 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
             yield break;
         }
 
+        ClosePauseMenus();
         match.Player.TakeDamage(35f, match.Player.transform.position + Vector3.right);
         match.Stim.Model.Reset(Time.unscaledTime);
         match.Stim.TryUse();
-        match.KillFeed.Record("Vesper", "You", Time.unscaledTime, false, true);
-        match.KillFeed.Record("You", "Nyx", Time.unscaledTime, true, false);
+        match.KillFeed.Record("VESPER", "YOU", Time.unscaledTime, false, true);
+        match.KillFeed.Record("YOU", "PIP", Time.unscaledTime, true, false);
+
+        // Plant a live enemy ahead of the player so HuntHud's direction arrow paints at top-centre.
+        BotController arrowBot = match.GetBotInSlot(1);
+        if (arrowBot != null && match.Player != null)
+        {
+            Vector3 ahead = match.Player.transform.position + match.Player.transform.forward * 22f;
+            ahead.y = match.Player.transform.position.y;
+            arrowBot.Respawn(ahead, match.Player.transform.eulerAngles.y + 180f);
+        }
+
+        float botDeadline = Time.realtimeSinceStartup + 8f;
+        while (Time.realtimeSinceStartup < botDeadline)
+        {
+            bool any = false;
+            for (int slot = 1; slot < HuntMatchModel.PlayerCount; slot++)
+            {
+                BotController bot = match.GetBotInSlot(slot);
+                if (bot != null && !bot.IsDead)
+                {
+                    any = true;
+                    break;
+                }
+            }
+
+            if (any && match.MatchLive)
+                break;
+            yield return null;
+        }
+
+        Debug.Log("[AgentHuntCombatCapture] MatchLive=" + match.MatchLive
+            + " bot1=" + (match.GetBotInSlot(1) != null && !match.GetBotInSlot(1).IsDead));
         yield return new WaitForSecondsRealtime(0.35f);
         yield return Capture("stim.png");
         yield return Capture("arrow-killfeed.png");
@@ -123,6 +179,7 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
 
         HuntLaunch.ClearForOrdinaryLoad();
         HuntLaunch.NotifyOrdinaryMapLoadStarted();
+        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
         SceneManager.LoadScene("TestRange", LoadSceneMode.Single);
         float deadline = Time.realtimeSinceStartup + 40f;
         while (SceneManager.GetActiveScene().name != "TestRange" && Time.realtimeSinceStartup < deadline)
@@ -131,6 +188,8 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         float playerDeadline = Time.realtimeSinceStartup + 20f;
         while (Object.FindAnyObjectByType<MovementController>() == null && Time.realtimeSinceStartup < playerDeadline)
             yield return null;
+
+        ClosePauseMenus();
 
         MovementController movement = Object.FindAnyObjectByType<MovementController>();
         if (movement == null)
@@ -147,6 +206,7 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         }
 
         yield return null;
+        ClosePauseMenus();
 
         WeaponSwitcher switcher = movement.GetComponentInChildren<WeaponSwitcher>(true);
         WeaponController weapon = null;
@@ -174,28 +234,56 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
             yield break;
         }
 
+        // Bare irons only — peep must take the player crosshair at screen centre.
         WeaponAttachmentHost.Apply(weapon, WeaponAttachment.None);
+        CentredOpticAds.Enabled = true;
+        CentredOpticAds.IronSightViewNudge = new Vector2(0.045f, 0.032f);
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+        weapon.SprintingInput = () => false;
         weapon.StartAiming();
         float aimDeadline = Time.time + 2.5f;
         while (weapon.ADSProgress < 0.98f && Time.time < aimDeadline)
             yield return null;
 
-        yield return new WaitForSecondsRealtime(0.2f);
+        // WeaponHudBridge shrinks the four-arm crosshair into a compact plus for bare-iron ADS.
+        ClosePauseMenus();
+        for (int i = 0; i < 12; i++)
+            yield return null;
+        yield return new WaitForSecondsRealtime(0.25f);
         yield return Capture("iron-sight.png");
         weapon.StopAiming();
+    }
+
+    private static void ClosePauseMenus()
+    {
+        LoadoutPauseMenu[] menus = Object.FindObjectsByType<LoadoutPauseMenu>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < menus.Length; i++)
+        {
+            if (menus[i] != null)
+                menus[i].SetOpen(false);
+        }
     }
 
     private IEnumerator Capture(string fileName)
     {
         yield return new WaitForEndOfFrame();
         string path = Path.Combine(outDir, fileName);
-        ScreenCapture.CaptureScreenshot(path);
-        // CaptureScreenshot writes asynchronously — give the file time to land.
-        yield return new WaitForSecondsRealtime(0.4f);
-        Debug.Log("[AgentHuntCombatCapture] wrote " + path);
+        // Real game view: IMGUI + uGUI crosshair, no flipped overlay compositor.
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        if (shot == null)
+        {
+            ScreenCapture.CaptureScreenshot(path);
+            yield return new WaitForSecondsRealtime(0.6f);
+            Debug.Log("[AgentHuntCombatCapture] wrote (async) " + path + " exists=" + File.Exists(path));
+            yield break;
+        }
+
+        File.WriteAllBytes(path, shot.EncodeToPNG());
+        Object.Destroy(shot);
+        Debug.Log("[AgentHuntCombatCapture] wrote " + path + " bytes=" + new FileInfo(path).Length
+            + " screen=" + Screen.width + "x" + Screen.height);
     }
 
     private void Fail(string message)

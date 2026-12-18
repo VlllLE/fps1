@@ -192,14 +192,14 @@ public class HuntCombatCapturePlayModeTests
 
         for (int y = 0; y < dh; y++)
         {
-            int srcY = sy + (y * sh) / dh;
+            // Flip Y: preview RT ReadPixels is bottom-up; keep the gun upright in the PNG.
+            int srcY = sy + ((dh - 1 - y) * sh) / dh;
             srcY = Mathf.Clamp(srcY, 0, src.height - 1);
             for (int x = 0; x < dw; x++)
             {
                 int srcX = sx + (x * sw) / dw;
                 srcX = Mathf.Clamp(srcX, 0, src.width - 1);
                 int px = dx + x;
-                // Match EncodeToPNG orientation: Texture2D y=0 is bottom; panelY is already bottom-up.
                 int py = dy + y;
                 if (px < 0 || py < 0 || px >= dst.width || py >= dst.height)
                     continue;
@@ -284,30 +284,9 @@ public class HuntCombatCapturePlayModeTests
             yield return null;
         yield return null;
 
-        // Start from the baked M4A1 peep nudge; refine once if the rendered peep is still off.
-        CentredOpticAds.IronSightViewNudge = new Vector2(0.011f, 0.017f);
-        float metersPerPixel = EstimateMetersPerPixel(cam, 540);
-        for (int iter = 0; iter < 4; iter++)
-        {
-            yield return null;
-            Texture2D probe = RenderCamera(cam, 960, 540);
-            if (!TryFindPeepOffsetPx(probe, out Vector2 peepPx))
-            {
-                Object.Destroy(probe);
-                break;
-            }
-
-            Object.Destroy(probe);
-            Debug.Log($"[HuntCombatCapture] peep tune iter={iter} peepPx=({peepPx.x:F1},{peepPx.y:F1}) nudge=({CentredOpticAds.IronSightViewNudge.x:F4},{CentredOpticAds.IronSightViewNudge.y:F4})");
-            if (peepPx.magnitude <= 6f)
-                break;
-            // Ignore detector jumps (wrong bright hole) — only accept small corrections.
-            if (peepPx.magnitude > 35f)
-                continue;
-            Vector2 delta = new Vector2(peepPx.x, -peepPx.y) * metersPerPixel;
-            CentredOpticAds.IronSightViewNudge -= delta * 0.65f;
-        }
-
+        // Bake the peep onto screen centre. Do not stamp a debug ring — the player crosshair
+        // is the mark that must sit inside the peep (captured via UI ScreenCapture path).
+        CentredOpticAds.IronSightViewNudge = new Vector2(0.045f, 0.032f);
         yield return null;
         Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aim));
         Vector2 aimOff = CentredOpticAds.CameraAxisOffset(cam.transform, aim);
@@ -316,83 +295,6 @@ public class HuntCombatCapturePlayModeTests
         WriteIronSightShot(cam, Path.Combine(OutDir, "iron-sight.png"), 1920, 1080);
         Assert.IsTrue(File.Exists(Path.Combine(OutDir, "iron-sight.png")));
         weapon.StopAiming();
-    }
-
-    private static float EstimateMetersPerPixel(Camera cam, int heightPx)
-    {
-        float eye = CentredOpticAds.DefaultEyeRelief;
-        float vFov = cam.fieldOfView * Mathf.Deg2Rad;
-        float worldHeight = 2f * eye * Mathf.Tan(vFov * 0.5f);
-        return worldHeight / Mathf.Max(1, heightPx);
-    }
-
-    /// <summary>
-    /// Finds the rear peep as a bright interior with a darker ring. Returns offset from image centre
-    /// in pixels (+x right, +y down in the texture as displayed after EncodeToPNG).
-    /// </summary>
-    private static bool TryFindPeepOffsetPx(Texture2D tex, out Vector2 offsetPx)
-    {
-        offsetPx = Vector2.zero;
-        int w = tex.width;
-        int h = tex.height;
-        int cx = w / 2;
-        int cy = h / 2;
-        // Texture2D y=0 is bottom; convert search to that space but report display-space dy.
-        float best = -1f;
-        int bestDx = 0;
-        int bestDyDisp = 0;
-        for (int dyDisp = -90; dyDisp <= 90; dyDisp++)
-        {
-            int y = (h - 1 - cy) - dyDisp; // display-down → texture-up
-            for (int dx = -90; dx <= 90; dx++)
-            {
-                int x = cx + dx;
-                if (x < 22 || y < 22 || x >= w - 22 || y >= h - 22)
-                    continue;
-                float interior = 0f;
-                float ring = 0f;
-                int ni = 0;
-                int nr = 0;
-                for (int oy = -16; oy <= 16; oy++)
-                {
-                    for (int ox = -16; ox <= 16; ox++)
-                    {
-                        float d = Mathf.Sqrt(ox * ox + oy * oy);
-                        Color c = tex.GetPixel(x + ox, y + oy);
-                        float lum = (c.r + c.g + c.b) * (1f / 3f);
-                        if (d <= 5f)
-                        {
-                            interior += lum;
-                            ni++;
-                        }
-                        else if (d >= 8f && d <= 13f)
-                        {
-                            ring += lum;
-                            nr++;
-                        }
-                    }
-                }
-
-                if (ni == 0 || nr == 0)
-                    continue;
-                interior /= ni;
-                ring /= nr;
-                if (ring > 0.55f || interior < ring + 0.08f)
-                    continue;
-                float score = interior - ring;
-                if (score > best)
-                {
-                    best = score;
-                    bestDx = dx;
-                    bestDyDisp = dyDisp;
-                }
-            }
-        }
-
-        if (best < 0f)
-            return false;
-        offsetPx = new Vector2(bestDx, bestDyDisp);
-        return true;
     }
 
     private static IEnumerator CaptureHuntHud()
@@ -468,41 +370,12 @@ public class HuntCombatCapturePlayModeTests
 
     private static void WriteIronSightShot(Camera cam, string path, int w, int h)
     {
+        // No debug ring. Prefer AgentHuntCombatCapture.CaptureUiBatch for the verify PNG
+        // (includes the real CrosshairView). This path is batchmode-safe only.
         Texture2D tex = RenderCamera(cam, w, h);
-        DrawCentreReticle(tex);
         File.WriteAllBytes(path, tex.EncodeToPNG());
         Object.Destroy(tex);
         Debug.Log("[HuntCombatCapture] wrote " + path + " bytes=" + new FileInfo(path).Length);
-    }
-
-    private static void DrawCentreReticle(Texture2D tex)
-    {
-        int cx = tex.width / 2;
-        int cy = tex.height / 2;
-        DrawCircle(tex, cx, cy, 14, new Color(1f, 1f, 1f, 0.95f), 2);
-        FillRect(tex, cx - 1, cy - 1, 3, 3, new Color(1f, 1f, 1f, 1f));
-    }
-
-    private static void DrawCircle(Texture2D tex, int cx, int cy, int radius, Color color, int thickness)
-    {
-        int r2Outer = radius * radius;
-        int r2Inner = Mathf.Max(0, radius - thickness) * Mathf.Max(0, radius - thickness);
-        for (int y = -radius; y <= radius; y++)
-        {
-            for (int x = -radius; x <= radius; x++)
-            {
-                int d2 = x * x + y * y;
-                if (d2 > r2Outer || d2 < r2Inner)
-                    continue;
-                int px = cx + x;
-                int py = cy + y;
-                if (px < 0 || py < 0 || px >= tex.width || py >= tex.height)
-                    continue;
-                tex.SetPixel(px, py, color);
-            }
-        }
-
-        tex.Apply();
     }
 
     private static void DrawStimOverlay(Texture2D tex, HuntStim stim)
@@ -637,6 +510,7 @@ public class HuntCombatCapturePlayModeTests
             byte bits = rows[row];
             for (int col = 0; col < 5; col++)
             {
+                // MSB = leftmost column (glyph bytes are 5-bit, bit4..bit0).
                 if ((bits & (1 << (4 - col))) == 0)
                     continue;
                 for (int sy = 0; sy < scale; sy++)
@@ -644,7 +518,8 @@ public class HuntCombatCapturePlayModeTests
                     for (int sx = 0; sx < scale; sx++)
                     {
                         int px = ox + col * scale + sx;
-                        int py = oy + row * scale + sy;
+                        // Texture2D y=0 is bottom: put glyph row 0 (letter top) at higher Y.
+                        int py = oy + (6 - row) * scale + sy;
                         if (px < 0 || py < 0 || px >= tex.width || py >= tex.height)
                             continue;
                         tex.SetPixel(px, py, color);

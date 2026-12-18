@@ -1619,6 +1619,14 @@ public class WeaponController : MonoBehaviour
     
     private void UpdateSway()
     {
+        // Centred iron/optic ADS locks the peep/glass on the crosshair — mouse sway would shove it aside.
+        if (isAiming && CentredOpticAds.UsesCentredViewmodelAds(config))
+        {
+            currentSwayPosition = Vector3.zero;
+            swayVelocity = Vector3.zero;
+            return;
+        }
+
         float swayAmount = overrideSwaySettings ? customSwayAmount : config.swayAmount;
         float maxSway = overrideSwaySettings ? customMaxSway : config.maxSwayAmount;
         
