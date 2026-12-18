@@ -14,9 +14,10 @@ public static class CentredOpticAds
     private const WeaponAttachment MagnifiedOptic =
         WeaponAttachment.Scope2x | WeaponAttachment.Scope4x | WeaponAttachment.Thermal;
 
+    // Prefer the rear aperture. FrontSight as the aim lock puts the rear peep off-centre.
     private static readonly string[] IronSightPartNames =
     {
-        "RearSight", "IronSight", "SightLeaf", "sights", "CarryHandle", "FrontSight"
+        "RearSight", "IronSight", "SightLeaf", "sights", "CarryHandle"
     };
 
     /// <summary>Comfortable eye relief (metres) along the camera forward axis when hip distance is unknown.</summary>
@@ -39,10 +40,10 @@ public static class CentredOpticAds
 
     /// <summary>
     /// Extra camera-space shift of the viewmodel during iron ADS (x = right, y = up).
-    /// Body AABB peep samples sit left/low of the real aperture — nudge so the peep
-    /// sits on the player crosshair at screen centre (no optic fitted).
+    /// Kept near zero when the Body/rear sample hits the peep; leftover bias pulls a
+    /// hair left/down so the peep sits on the player crosshair (no optic fitted).
     /// </summary>
-    public static Vector2 IronSightViewNudge = new Vector2(0.045f, 0.032f);
+    public static Vector2 IronSightViewNudge = new Vector2(-0.012f, -0.021f);
 
     /// <summary>True when a fitted red-dot or holo should use the centred whole-gun ADS pose.</summary>
     public static bool AppliesTo(WeaponAttachment fitted)
@@ -214,14 +215,7 @@ public static class CentredOpticAds
             return true;
         }
 
-        Transform front = FindFirstActiveNamedPart(gunRoot, new[] { "FrontSight" });
-        if (front != null)
-        {
-            worldPoint = ApertureWorldPoint(front);
-            return true;
-        }
-
-        // Prefer the Body mesh (imported Blender rifles) so stock / magazine do not pull the AABB.
+        // Prefer Body (imported Blender rifles) so stock / magazine / front post do not pull the aim.
         Transform body = FindFirstActiveNamedPart(gunRoot, new[] { "Body" });
         if (body != null)
         {
@@ -236,8 +230,8 @@ public static class CentredOpticAds
         // (carry-handle / rear-sight height — not the absolute AABB top, which can be a stock tip).
         Vector3 aimLocal = new Vector3(
             bounds.center.x,
-            Mathf.Lerp(bounds.center.y, bounds.max.y, 0.72f),
-            Mathf.Lerp(bounds.min.z, bounds.max.z, 0.32f));
+            Mathf.Lerp(bounds.center.y, bounds.max.y, 0.98f),
+            Mathf.Lerp(bounds.min.z, bounds.max.z, 0.20f));
         worldPoint = gunRoot.TransformPoint(aimLocal);
         return true;
     }
@@ -259,14 +253,14 @@ public static class CentredOpticAds
             Bounds b = renderer.localBounds;
             bool body = part.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
                 || renderer.gameObject.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0;
-            // Named rear/front sights: peep sits near the top of that small mesh.
-            // Body (imported rifles): peep is left of AABB centre and below the crown.
-            // Mesh Read/Write is off on shipped FBX — stay on localBounds, never mesh.vertices.
-            float yFrac = body ? 0.55f : 0.55f;
-            float zFrac = body ? 0.30f : 0.5f;
-            float x = b.center.x;
-            if (body)
-                x -= b.extents.x * 0.14f;
+            // Named rear sights / carry-handle: peep near the top of that mesh.
+            // Body (imported rifles): carry-handle peep is on the local crown at the rear.
+            // yFrac 0.88 sat on the receiver roof below the peep — ADS then left the hole
+            // above the crosshair. Mesh Read/Write is off on shipped FBX — localBounds only.
+            float yFrac = body ? 1f : 0.7f;
+            float zFrac = body ? 0.18f : 0.45f;
+            // Imported Body AABB centre sits right of the peep hole — sample left toward the aperture.
+            float x = body ? b.center.x - b.extents.x * 0.06f : b.center.x;
             Vector3 local = new Vector3(
                 x,
                 Mathf.Lerp(b.center.y, b.max.y, yFrac),

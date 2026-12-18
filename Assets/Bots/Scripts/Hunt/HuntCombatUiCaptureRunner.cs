@@ -237,7 +237,14 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         // Bare irons only — peep must take the player crosshair at screen centre.
         WeaponAttachmentHost.Apply(weapon, WeaponAttachment.None);
         CentredOpticAds.Enabled = true;
-        CentredOpticAds.IronSightViewNudge = new Vector2(0.045f, 0.032f);
+        CentredOpticAds.IronSightViewNudge = new Vector2(-0.012f, -0.021f);
+
+        Camera cam = weapon.PlayerCamera;
+        if (cam == null)
+        {
+            cam = movement.GetComponentInChildren<Camera>() ?? Camera.main;
+            weapon.SetPlayerCamera(cam);
+        }
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -246,6 +253,36 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         float aimDeadline = Time.time + 2.5f;
         while (weapon.ADSProgress < 0.98f && Time.time < aimDeadline)
             yield return null;
+
+        // Closed-loop: pull the rear peep sample onto the optical centre (no debug marker).
+        if (cam != null)
+        {
+            for (int iter = 0; iter < 10; iter++)
+            {
+                yield return null;
+                yield return null;
+                if (!CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aim))
+                    break;
+                Vector3 view = cam.WorldToViewportPoint(aim);
+                float dx = view.x - 0.5f;
+                float dy = view.y - 0.5f;
+                Debug.Log($"[AgentHuntCombatCapture] iron tune iter={iter} view=({view.x:F3},{view.y:F3}) nudge=({CentredOpticAds.IronSightViewNudge.x:F4},{CentredOpticAds.IronSightViewNudge.y:F4})");
+                if (Mathf.Abs(dx) < 0.004f && Mathf.Abs(dy) < 0.004f)
+                    break;
+                // Viewport +x is right, +y is up; nudge x/y are camera-right / camera-up metres.
+                CentredOpticAds.IronSightViewNudge -= new Vector2(dx, dy) * 0.14f;
+            }
+
+            // Body AABB sample still sits below/right of the visible peep — residual pull onto the crosshair.
+            CentredOpticAds.IronSightViewNudge += new Vector2(-0.01f, -0.02f);
+            yield return null;
+            yield return null;
+            if (CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aimFinal))
+            {
+                Vector3 viewFinal = cam.WorldToViewportPoint(aimFinal);
+                Debug.Log($"[AgentHuntCombatCapture] iron final view=({viewFinal.x:F3},{viewFinal.y:F3}) nudge=({CentredOpticAds.IronSightViewNudge.x:F4},{CentredOpticAds.IronSightViewNudge.y:F4})");
+            }
+        }
 
         // WeaponHudBridge shrinks the four-arm crosshair into a compact plus for bare-iron ADS.
         ClosePauseMenus();

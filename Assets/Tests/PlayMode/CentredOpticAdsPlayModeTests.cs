@@ -146,8 +146,8 @@ public class CentredOpticAdsPlayModeTests
         yield return AimFully(weapon);
         Assert.That((weapon.transform.localPosition - hipLocal).sqrMagnitude, Is.GreaterThan(0.001f));
         Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aim));
-        // AABB sample is intentionally left of the peep; IronSightViewNudge pulls the peep onto the crosshair.
-        Assert.That(CentredOpticAds.CameraAxisOffset(cam.transform, aim).magnitude, Is.LessThan(0.06f));
+        // Rear/Body peep sample sits on the aperture; small IronSightViewNudge fine-tunes to the crosshair.
+        Assert.That(CentredOpticAds.CameraAxisOffset(cam.transform, aim).magnitude, Is.LessThan(0.05f));
         // Sight picture on centre: aim point must not be a hidden procedural CarryHandle.
         Transform hiddenCarry = FindInactiveNamed(weapon.transform, "CarryHandle");
         if (hiddenCarry != null)

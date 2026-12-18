@@ -286,7 +286,7 @@ public class HuntCombatCapturePlayModeTests
 
         // Bake the peep onto screen centre. Do not stamp a debug ring — the player crosshair
         // is the mark that must sit inside the peep (captured via UI ScreenCapture path).
-        CentredOpticAds.IronSightViewNudge = new Vector2(0.045f, 0.032f);
+        CentredOpticAds.IronSightViewNudge = new Vector2(-0.012f, -0.028f);
         yield return null;
         Assert.IsTrue(CentredOpticAds.TryGetAimWorldPoint(weapon.transform, weapon.Config, out Vector3 aim));
         Vector2 aimOff = CentredOpticAds.CameraAxisOffset(cam.transform, aim);

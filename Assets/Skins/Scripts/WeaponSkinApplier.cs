@@ -288,8 +288,27 @@ public class WeaponSkinApplier : MonoBehaviour
             // Skip particle / trail systems — they are VFX, not weapon body meshes.
             if (found[i] is ParticleSystemRenderer || found[i] is TrailRenderer || found[i] is LineRenderer)
                 continue;
+            // Fitted/ghost attachment markers keep their own materials (green / red), not the camo skin.
+            if (IsAttachmentMarker(found[i].transform, root))
+                continue;
             cachedRenderers.Add(found[i]);
         }
+    }
+
+    private static bool IsAttachmentMarker(Transform t, Transform root)
+    {
+        while (t != null && t != root)
+        {
+            string n = t.name;
+            if (n == AttachmentVisuals.RootName
+                || n == AttachmentVisuals.GhostRootName
+                || n.StartsWith(AttachmentVisuals.PartPrefix, System.StringComparison.Ordinal)
+                || n.StartsWith(AttachmentVisuals.GhostPrefix, System.StringComparison.Ordinal))
+                return true;
+            t = t.parent;
+        }
+
+        return false;
     }
 
     private void CaptureOriginalMaterials()

@@ -80,38 +80,8 @@ public static class AttachmentVisuals
         if (!hasBounds && muzzle == null)
             return null;
 
-        Vector3 muzzlePos;
-        Vector3 forward = Vector3.forward;
-        if (muzzle != null && muzzle != gunRoot)
-        {
-            muzzlePos = gunRoot.InverseTransformPoint(muzzle.position);
-            Vector3 f = gunRoot.InverseTransformDirection(muzzle.forward);
-            if (useMuzzleAxis && f.sqrMagnitude > 0.0001f && Vector3.Dot(f.normalized, Vector3.forward) > 0.6f)
-                forward = f.normalized;
-        }
-        else
-        {
-            muzzlePos = new Vector3(bounds.center.x, bounds.center.y, bounds.max.z);
-        }
-
-        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-        Vector3 up = Vector3.Cross(forward, right);
-
-        float rearReach = 0.5f;
-        if (hasBounds)
-        {
-            float min = float.MaxValue;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 corner = new Vector3(
-                    (i & 1) == 0 ? bounds.min.x : bounds.max.x,
-                    (i & 2) == 0 ? bounds.min.y : bounds.max.y,
-                    (i & 4) == 0 ? bounds.min.z : bounds.max.z);
-                min = Mathf.Min(min, Vector3.Dot(corner, forward));
-            }
-
-            rearReach = Mathf.Clamp(Vector3.Dot(muzzlePos, forward) - min, 0.15f, 1.6f);
-        }
+        ResolveMountFrame(gunRoot, muzzle, hasBounds, bounds, useMuzzleAxis,
+            out Vector3 muzzlePos, out Vector3 forward, out Vector3 up, out float rearReach);
 
         WeaponType type = config != null ? config.weaponType : WeaponType.AssaultRifle;
         GameObject container = null;
@@ -179,9 +149,6 @@ public static class AttachmentVisuals
         return container;
     }
 
-    /// <summary>
-    /// Loadout preview: solid fitted parts (bright) plus translucent ghost markers for empty slots so equipped vs removed is obvious.
-    /// </summary>
     public static GameObject BuildPreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
     {
         GameObject container = Build(gunRoot, muzzle, config, fitted);
@@ -211,85 +178,401 @@ public static class AttachmentVisuals
             Renderer r = renderers[i];
             if (r == null || r.transform == gunRoot)
                 continue;
-            string n = r.gameObject.name;
-            if (!n.StartsWith(PartPrefix, System.StringComparison.Ordinal) && n != RootName)
+            if (IsUnderGhost(r.transform, gunRoot))
                 continue;
-            if (n.StartsWith(GhostPrefix, System.StringComparison.Ordinal))
+            if (!IsUnderFittedPart(r.transform, gunRoot))
                 continue;
             r.sharedMaterial = glow;
         }
     }
 
+    private static bool IsUnderGhost(Transform t, Transform gunRoot)
+    {
+        while (t != null && t != gunRoot)
+        {
+            if (t.name == GhostRootName || t.name.StartsWith(GhostPrefix, System.StringComparison.Ordinal))
+                return true;
+            t = t.parent;
+        }
+
+        return false;
+    }
+
+    private static bool IsUnderFittedPart(Transform t, Transform gunRoot)
+    {
+        while (t != null && t != gunRoot)
+        {
+            string n = t.name;
+            if (n.StartsWith(PartPrefix, System.StringComparison.Ordinal) || n == RootName)
+                return true;
+            t = t.parent;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// One red ghost per empty slot, parented on the same mount frame (and local offsets) the
+    /// fitted Build* helpers use — not floating AABB offsets above the rail / beside the muzzle.
+    /// </summary>
     private static void BuildGhostMarkers(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
     {
-        Transform existing = gunRoot.Find(GhostRootName);
-        if (existing != null)
-        {
-            if (Application.isPlaying)
-                Object.Destroy(existing.gameObject);
-            else
-                Object.DestroyImmediate(existing.gameObject);
-        }
+        DestroyAllGhosts(gunRoot);
 
         List<WeaponAttachment> allowed = WeaponAttachments.AllowedFor(config);
         if (allowed == null || allowed.Count == 0)
             return;
 
-        bool hasBounds = TryGetBounds(gunRoot, gunRoot, out Bounds bounds);
-        Vector3 muzzlePos = muzzle != null && muzzle != gunRoot
-            ? gunRoot.InverseTransformPoint(muzzle.position)
-            : (hasBounds ? new Vector3(bounds.center.x, bounds.center.y, bounds.max.z) : Vector3.forward * 0.35f);
+        WeaponType type = config != null ? config.weaponType : WeaponType.AssaultRifle;
 
-        var ghosts = new GameObject(GhostRootName);
-        ghosts.transform.SetParent(gunRoot, false);
-        ghosts.transform.localPosition = Vector3.zero;
-        ghosts.transform.localRotation = Quaternion.identity;
+        // Parent empty markers on the live Attachments mount whenever Build() already created it —
+        // that is the exact transform the green suppressor uses.
+        Transform mount;
+        float rearReach;
+        Transform attachments = gunRoot.Find(RootName);
+        if (attachments != null)
+        {
+            mount = attachments;
+            bool hasBounds = TryGetGunMeshBounds(gunRoot, out Bounds gunBounds);
+            Vector3 forward = attachments.localRotation * Vector3.forward;
+            rearReach = 0.5f;
+            if (hasBounds)
+            {
+                float min = float.MaxValue;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = new Vector3(
+                        (i & 1) == 0 ? gunBounds.min.x : gunBounds.max.x,
+                        (i & 2) == 0 ? gunBounds.min.y : gunBounds.max.y,
+                        (i & 4) == 0 ? gunBounds.min.z : gunBounds.max.z);
+                    min = Mathf.Min(min, Vector3.Dot(corner, forward));
+                }
+
+                rearReach = Mathf.Clamp(Vector3.Dot(attachments.localPosition, forward) - min, 0.15f, 1.6f);
+            }
+        }
+        else
+        {
+            bool hasBounds = TryGetGunMeshBounds(gunRoot, out Bounds bounds);
+            ResolveMountFrame(gunRoot, muzzle, hasBounds, bounds, true,
+                out Vector3 muzzlePos, out Vector3 forward, out Vector3 up, out rearReach);
+            var ghosts = new GameObject(GhostRootName);
+            ghosts.transform.SetParent(gunRoot, false);
+            var mountGo = new GameObject("GhostMount");
+            mountGo.transform.SetParent(ghosts.transform, false);
+            mountGo.transform.localPosition = muzzlePos;
+            mountGo.transform.localRotation = Quaternion.LookRotation(forward, up);
+            mount = mountGo.transform;
+        }
 
         Material ghost = Ghost();
-        for (int i = 0; i < allowed.Count; i++)
+        bool muzzleEmpty = WeaponAttachments.InSlot(fitted, AttachmentSlot.Muzzle) == WeaponAttachment.None
+            && SlotAllowed(allowed, AttachmentSlot.Muzzle);
+        bool opticEmpty = WeaponAttachments.InSlot(fitted, AttachmentSlot.Optic) == WeaponAttachment.None
+            && SlotAllowed(allowed, AttachmentSlot.Optic);
+        bool gripEmpty = WeaponAttachments.InSlot(fitted, AttachmentSlot.Grip) == WeaponAttachment.None
+            && SlotAllowed(allowed, AttachmentSlot.Grip);
+        bool stockEmpty = WeaponAttachments.InSlot(fitted, AttachmentSlot.Stock) == WeaponAttachment.None
+            && SlotAllowed(allowed, AttachmentSlot.Stock);
+        bool magEmpty = WeaponAttachments.InSlot(fitted, AttachmentSlot.Magazine) == WeaponAttachment.None
+            && SlotAllowed(allowed, AttachmentSlot.Magazine);
+        bool barrelEmpty = WeaponAttachments.InSlot(fitted, AttachmentSlot.Barrel) == WeaponAttachment.None
+            && SlotAllowed(allowed, AttachmentSlot.Barrel);
+
+        if (muzzleEmpty)
         {
-            WeaponAttachment kind = allowed[i];
-            if ((fitted & kind) != 0)
+            float radius = MuzzleRadius(type);
+            AddCube(mount, GhostPrefix + "_Muzzle", new Vector3(radius * 2.2f, radius * 2.2f, 0.12f),
+                new Vector3(0f, 0f, 0.06f), ghost);
+        }
+
+        // Exact BuildRedDot / BuildGripMount local numbers — no Body AABB height guesswork.
+        float opticFrac = type == WeaponType.Pistol ? 0.42f : type == WeaponType.Shotgun ? 0.5f : 0.55f;
+        float gripFrac = type == WeaponType.SMG ? 0.3f : type == WeaponType.Sniper ? 0.3f : 0.27f;
+        float railY = type == WeaponType.SMG ? 0.04f : type == WeaponType.Pistol ? 0.03f : 0.036f;
+
+        if (opticEmpty)
+        {
+            // Real red-dot builder, then paint ghost — guaranteed same seat as a fitted optic.
+            BuildRedDot(mount, type, rearReach);
+            GhostifyPart(mount, RedDotName, GhostPrefix + "_Optic", ghost);
+        }
+
+        if (gripEmpty)
+        {
+            BuildVerticalGrip(mount, type, rearReach);
+            GhostifyPart(mount, VerticalGripName, GhostPrefix + "_Grip", ghost);
+        }
+
+        if (stockEmpty)
+        {
+            BuildStock(mount, type, rearReach);
+            GhostifyPart(mount, StockName, GhostPrefix + "_Stock", ghost);
+        }
+
+        if (barrelEmpty && muzzleEmpty)
+        {
+            BuildLongBarrel(mount, type);
+            GhostifyPart(mount, LongBarrelName, GhostPrefix + "_Barrel", ghost);
+        }
+
+        if (magEmpty)
+        {
+            BuildMagBlock(gunRoot, GhostPrefix + "_Mag", 0.35f, 1.0f, ghost);
+        }
+
+        Debug.Log(
+            $"[AttachmentVisuals] ghosts onAttachments={(attachments != null)} railY={railY:F3} rearReach={rearReach:F3}");
+    }
+
+    private static void GhostifyPart(Transform mount, string builtName, string ghostName, Material ghost)
+    {
+        Transform part = mount.Find(builtName);
+        if (part == null)
+            return;
+        part.name = ghostName;
+        Renderer[] renderers = part.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] != null)
+                renderers[i].sharedMaterial = ghost;
+        }
+    }
+
+    private static bool TryGetNamedMeshLocal(Transform gunRoot, string name, out Transform part, out Bounds localBounds)
+    {
+        // Walk all descendants named `name`; skip procedural fallbacks and inactive-self branches.
+        part = null;
+        localBounds = default;
+        Transform[] all = gunRoot.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            Transform candidate = all[i];
+            if (candidate == null || candidate.name != name)
+                continue;
+            if (!SelfAndAncestorsActiveSelf(candidate, gunRoot))
+                continue;
+            if (IsUnderProceduralFallback(candidate, gunRoot))
+                continue;
+            if (!TryMeshLocalBounds(candidate, out localBounds))
+                continue;
+            part = candidate;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryMeshLocalBounds(Transform part, out Bounds localBounds)
+    {
+        localBounds = default;
+        MeshFilter filter = part.GetComponent<MeshFilter>();
+        if (filter == null)
+            filter = part.GetComponentInChildren<MeshFilter>(true);
+        if (filter != null && filter.sharedMesh != null)
+        {
+            // Mesh.bounds are in the filter's local space.
+            if (filter.transform == part)
+            {
+                localBounds = filter.sharedMesh.bounds;
+                return true;
+            }
+
+            Bounds mesh = filter.sharedMesh.bounds;
+            localBounds = new Bounds(part.InverseTransformPoint(filter.transform.TransformPoint(mesh.center)), Vector3.zero);
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3 corner = mesh.center + Vector3.Scale(mesh.extents, new Vector3(
+                    (c & 1) == 0 ? -1f : 1f,
+                    (c & 2) == 0 ? -1f : 1f,
+                    (c & 4) == 0 ? -1f : 1f));
+                localBounds.Encapsulate(part.InverseTransformPoint(filter.transform.TransformPoint(corner)));
+            }
+
+            return true;
+        }
+
+        SkinnedMeshRenderer skinned = part.GetComponent<SkinnedMeshRenderer>();
+        if (skinned == null)
+            skinned = part.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (skinned != null && skinned.sharedMesh != null)
+        {
+            localBounds = skinned.localBounds;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Largest non-attachment mesh under the gun — used when Body/GunBody names are missing.</summary>
+    private static bool TryGetPrimaryGunMesh(Transform gunRoot, out Transform part, out Bounds localBounds)
+    {
+        part = null;
+        localBounds = default;
+        MeshFilter[] filters = gunRoot.GetComponentsInChildren<MeshFilter>(true);
+        float best = 0f;
+        for (int i = 0; i < filters.Length; i++)
+        {
+            MeshFilter filter = filters[i];
+            if (filter == null || filter.sharedMesh == null)
+                continue;
+            // Preview holder is often inactive (activeInHierarchy false) while activeSelf stays true.
+            if (!SelfAndAncestorsActiveSelf(filter.transform, gunRoot))
+                continue;
+            if (IsUnderFittedPart(filter.transform, gunRoot) || IsUnderGhost(filter.transform, gunRoot))
+                continue;
+            if (IsUnderProceduralFallback(filter.transform, gunRoot))
                 continue;
 
-            Vector3 local;
-            Vector3 size;
-            if ((kind & MuzzleMask) != 0)
+            float vol = filter.sharedMesh.bounds.size.x * filter.sharedMesh.bounds.size.y * filter.sharedMesh.bounds.size.z;
+            if (vol <= best)
+                continue;
+            best = vol;
+            part = filter.transform;
+            localBounds = filter.sharedMesh.bounds;
+        }
+
+        return part != null;
+    }
+
+    private static bool SelfAndAncestorsActiveSelf(Transform t, Transform stop)
+    {
+        while (t != null)
+        {
+            if (!t.gameObject.activeSelf)
+                return false;
+            if (t == stop)
+                return true;
+            t = t.parent;
+        }
+
+        return true;
+    }
+
+    private static bool IsUnderProceduralFallback(Transform t, Transform gunRoot)
+    {
+        while (t != null && t != gunRoot)
+        {
+            string n = t.name;
+            if (n == "Procedural" || n == "ProceduralFallback" || n.EndsWith("_Procedural", System.StringComparison.Ordinal)
+                || n.EndsWith("_Fallback", System.StringComparison.Ordinal))
+                return true;
+            t = t.parent;
+        }
+
+        return false;
+    }
+
+    /// <summary>Gun mesh bounds only — skips attachment/ghost primitives that would inflate rearReach.</summary>
+    private static bool TryGetGunMeshBounds(Transform gunRoot, out Bounds bounds)
+    {
+        bounds = new Bounds();
+        if (gunRoot == null)
+            return false;
+
+        // Preview holder is often inactive; prefer activeSelf and skip hidden procedural fallbacks.
+        MeshFilter[] filters = gunRoot.GetComponentsInChildren<MeshFilter>(true);
+        bool any = false;
+        Bounds local = new Bounds();
+        for (int i = 0; i < filters.Length; i++)
+        {
+            MeshFilter filter = filters[i];
+            if (filter == null || filter.sharedMesh == null)
+                continue;
+            if (!SelfAndAncestorsActiveSelf(filter.transform, gunRoot))
+                continue;
+            if (IsUnderFittedPart(filter.transform, gunRoot) || IsUnderGhost(filter.transform, gunRoot))
+                continue;
+            if (IsUnderProceduralFallback(filter.transform, gunRoot))
+                continue;
+
+            Bounds meshBounds = filter.sharedMesh.bounds;
+            Transform t = filter.transform;
+            for (int c = 0; c < 8; c++)
             {
-                local = muzzlePos + Vector3.forward * 0.08f;
-                size = new Vector3(0.05f, 0.05f, 0.16f);
+                Vector3 corner = meshBounds.center + Vector3.Scale(meshBounds.extents, new Vector3(
+                    (c & 1) == 0 ? -1f : 1f,
+                    (c & 2) == 0 ? -1f : 1f,
+                    (c & 4) == 0 ? -1f : 1f));
+                Vector3 gunLocal = gunRoot.InverseTransformPoint(t.TransformPoint(corner));
+                if (!any)
+                {
+                    local = new Bounds(gunLocal, Vector3.zero);
+                    any = true;
+                }
+                else
+                    local.Encapsulate(gunLocal);
             }
-            else if ((kind & OpticMask) != 0)
+        }
+
+        if (any)
+        {
+            bounds = local;
+            return true;
+        }
+
+        return TryGetBounds(gunRoot, gunRoot, out bounds);
+    }
+
+    private static bool SlotAllowed(List<WeaponAttachment> allowed, AttachmentSlot slot)
+    {
+        WeaponAttachment mask = WeaponAttachments.SlotMask(slot);
+        for (int i = 0; i < allowed.Count; i++)
+        {
+            if ((allowed[i] & mask) != 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static void ResolveMountFrame(
+        Transform gunRoot,
+        Transform muzzle,
+        bool hasBounds,
+        Bounds bounds,
+        bool useMuzzleAxis,
+        out Vector3 muzzlePos,
+        out Vector3 forward,
+        out Vector3 up,
+        out float rearReach)
+    {
+        forward = Vector3.forward;
+        if (muzzle != null && muzzle != gunRoot)
+        {
+            muzzlePos = gunRoot.InverseTransformPoint(muzzle.position);
+            Vector3 f = gunRoot.InverseTransformDirection(muzzle.forward);
+            if (useMuzzleAxis && f.sqrMagnitude > 0.0001f && Vector3.Dot(f.normalized, Vector3.forward) > 0.6f)
+                forward = f.normalized;
+        }
+        else if (hasBounds)
+        {
+            muzzlePos = new Vector3(bounds.center.x, bounds.center.y, bounds.max.z);
+        }
+        else
+        {
+            muzzlePos = Vector3.forward * 0.35f;
+        }
+
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        if (right.sqrMagnitude < 0.0001f)
+            right = Vector3.right;
+        up = Vector3.Cross(forward, right);
+
+        rearReach = 0.5f;
+        if (hasBounds)
+        {
+            float min = float.MaxValue;
+            for (int i = 0; i < 8; i++)
             {
-                local = hasBounds
-                    ? new Vector3(bounds.center.x, bounds.max.y + 0.04f, bounds.center.z + bounds.extents.z * 0.15f)
-                    : muzzlePos + Vector3.up * 0.08f - Vector3.forward * 0.12f;
-                size = new Vector3(0.06f, 0.05f, 0.1f);
-            }
-            else if (kind == WeaponAttachment.VerticalGrip || kind == WeaponAttachment.AngledGrip)
-            {
-                local = hasBounds
-                    ? new Vector3(bounds.center.x, bounds.min.y - 0.03f, bounds.center.z)
-                    : muzzlePos + Vector3.up * -0.1f - Vector3.forward * 0.2f;
-                size = new Vector3(0.04f, 0.1f, 0.04f);
-            }
-            else if (kind == WeaponAttachment.Stock)
-            {
-                local = hasBounds
-                    ? new Vector3(bounds.center.x, bounds.center.y, bounds.min.z - 0.05f)
-                    : Vector3.back * 0.25f;
-                size = new Vector3(0.05f, 0.08f, 0.14f);
-            }
-            else
-            {
-                // Mag / ammo slot under the receiver.
-                local = hasBounds
-                    ? new Vector3(bounds.center.x, bounds.min.y - 0.02f, bounds.center.z - bounds.extents.z * 0.1f)
-                    : Vector3.up * -0.08f;
-                size = new Vector3(0.05f, 0.1f, 0.05f);
+                Vector3 corner = new Vector3(
+                    (i & 1) == 0 ? bounds.min.x : bounds.max.x,
+                    (i & 2) == 0 ? bounds.min.y : bounds.max.y,
+                    (i & 4) == 0 ? bounds.min.z : bounds.max.z);
+                min = Mathf.Min(min, Vector3.Dot(corner, forward));
             }
 
-            AddCube(ghosts.transform, GhostPrefix + "_" + kind, size, local, ghost);
+            rearReach = Mathf.Clamp(Vector3.Dot(muzzlePos, forward) - min, 0.15f, 1.6f);
         }
     }
 
@@ -316,88 +599,97 @@ public static class AttachmentVisuals
 
         SetBuiltinOpticObstructionsVisible(gunRoot, true);
 
-        Transform ghosts = gunRoot.Find(GhostRootName);
-        if (ghosts != null)
+        DestroyAllGhosts(gunRoot);
+
+        Transform root = gunRoot.Find(RootName);
+        if (root != null)
         {
-            ghosts.SetParent(null, false);
+            root.SetParent(null, false);
             if (Application.isPlaying)
-                Object.Destroy(ghosts.gameObject);
+                Object.Destroy(root.gameObject);
             else
-                Object.DestroyImmediate(ghosts.gameObject);
+                Object.DestroyImmediate(root.gameObject);
         }
 
-        var found = new List<GameObject>(4);
-        CollectParts(gunRoot, found);
-        for (int i = 0; i < found.Count; i++)
+        // Mag blocks sit as siblings (not under Attachments/).
+        DestroyNamedChild(gunRoot, MagExtensionName);
+        DestroyNamedChild(gunRoot, FastMagName);
+        DestroyNamedChild(gunRoot, DrumMagName);
+        DestroyNamedChild(gunRoot, DrumMagRimName);
+        DestroyNamedChild(gunRoot, ArmorPiercingName);
+    }
+
+    private static void DestroyNamedChild(Transform gunRoot, string name)
+    {
+        Transform t = gunRoot.Find(name);
+        if (t == null)
+            return;
+        t.SetParent(null, false);
+        if (Application.isPlaying)
+            Object.Destroy(t.gameObject);
+        else
+            Object.DestroyImmediate(t.gameObject);
+    }
+
+    private static void DestroyAllGhosts(Transform gunRoot)
+    {
+        if (gunRoot == null)
+            return;
+
+        // Mag ghosts may be parented under Magazine; others under AttachmentGhosts.
+        Transform[] all = gunRoot.GetComponentsInChildren<Transform>(true);
+        for (int i = all.Length - 1; i >= 0; i--)
         {
-            found[i].transform.SetParent(null, false);
+            Transform t = all[i];
+            if (t == null)
+                continue;
+            string n = t.name;
+            if (n != GhostRootName && !n.StartsWith(GhostPrefix, System.StringComparison.Ordinal))
+                continue;
+            t.SetParent(null, false);
             if (Application.isPlaying)
-                Object.Destroy(found[i]);
+                Object.Destroy(t.gameObject);
             else
-                Object.DestroyImmediate(found[i]);
+                Object.DestroyImmediate(t.gameObject);
         }
     }
 
-    public static Transform FindPart(Transform gunRoot, string partName)
+    public static Transform FindPart(Transform gunRoot, string name)
     {
-        return gunRoot != null ? FindDescendant(gunRoot, partName) : null;
+        return FindDescendant(gunRoot, name);
     }
 
-    private static void CollectParts(Transform parent, List<GameObject> found)
+    public static bool IsPart(Transform part, Transform gunRoot)
     {
-        for (int i = 0; i < parent.childCount; i++)
-        {
-            Transform child = parent.GetChild(i);
-            if (child.name.StartsWith(PartPrefix))
-                found.Add(child.gameObject);
-            else
-                CollectParts(child, found);
-        }
+        if (part == null || gunRoot == null)
+            return false;
+        string n = part.name;
+        return n.StartsWith(PartPrefix, System.StringComparison.Ordinal)
+            || n.StartsWith(GhostPrefix, System.StringComparison.Ordinal)
+            || n == RootName
+            || n == GhostRootName;
     }
 
     private static void BuildSuppressor(Transform container, WeaponType type)
     {
-        float length = 0.22f;
-        float radius = 0.022f;
-        switch (type)
-        {
-            case WeaponType.Pistol:
-                length = 0.16f;
-                radius = 0.018f;
-                break;
-            case WeaponType.SMG:
-                length = 0.2f;
-                break;
-            case WeaponType.Sniper:
-                length = 0.28f;
-                radius = 0.024f;
-                break;
-        }
-
+        float radius = MuzzleRadius(type);
+        float length = type == WeaponType.Sniper ? 0.22f : type == WeaponType.SMG ? 0.14f : 0.18f;
         var suppressor = new GameObject(SuppressorName);
         suppressor.transform.SetParent(container, false);
         suppressor.transform.localPosition = Vector3.zero;
-
-        AddCylinder(suppressor.transform, "Can", radius, length, new Vector3(0f, 0f, length * 0.5f - 0.012f), Metal());
-        AddCylinder(suppressor.transform, "RearCollar", radius * 1.18f, 0.018f, new Vector3(0f, 0f, 0.004f), Rail());
-        AddCylinder(suppressor.transform, "FrontCap", radius * 1.1f, 0.012f, new Vector3(0f, 0f, length - 0.018f), Rail());
-    }
-
-    private static float MuzzleRadius(WeaponType type)
-    {
-        return type == WeaponType.Pistol ? 0.011f : type == WeaponType.Sniper ? 0.015f : 0.013f;
+        AddCylinder(suppressor.transform, "Tube", radius, length, new Vector3(0f, 0f, length * 0.5f), Metal());
+        AddCylinder(suppressor.transform, "Tip", radius * 0.85f, 0.02f, new Vector3(0f, 0f, length - 0.005f), Rail());
+        AddCylinder(suppressor.transform, "Base", radius * 1.15f, 0.025f, new Vector3(0f, 0f, 0.01f), Rail());
     }
 
     private static void BuildCompensator(Transform container, WeaponType type)
     {
         float radius = MuzzleRadius(type);
-        float length = 0.065f;
+        float length = 0.055f;
         var device = new GameObject(CompensatorName);
         device.transform.SetParent(container, false);
         device.transform.localPosition = Vector3.zero;
-
-        AddCylinder(device.transform, "Body", radius * 1.15f, length, new Vector3(0f, 0f, length * 0.5f - 0.006f), Metal());
-        AddCylinder(device.transform, "RearCollar", radius * 1.3f, 0.012f, new Vector3(0f, 0f, 0.002f), Rail());
+        AddCylinder(device.transform, "Body", radius * 1.15f, length, new Vector3(0f, 0f, length * 0.5f - 0.004f), Metal());
         AddCube(device.transform, "PortTop", new Vector3(radius * 0.7f, radius * 0.5f, 0.032f), new Vector3(0f, radius * 1.18f, length * 0.55f), Rail());
         AddCube(device.transform, "FinLeft", new Vector3(radius * 0.4f, radius * 1.6f, 0.04f), new Vector3(-radius * 1.2f, 0f, length * 0.55f), Rail());
         AddCube(device.transform, "FinRight", new Vector3(radius * 0.4f, radius * 1.6f, 0.04f), new Vector3(radius * 1.2f, 0f, length * 0.55f), Rail());
@@ -406,36 +698,45 @@ public static class AttachmentVisuals
     private static void BuildFlashHider(Transform container, WeaponType type)
     {
         float radius = MuzzleRadius(type);
-        float length = 0.08f;
+        float length = 0.06f;
         var device = new GameObject(FlashHiderName);
         device.transform.SetParent(container, false);
         device.transform.localPosition = Vector3.zero;
-
-        AddCylinder(device.transform, "Collar", radius * 1.1f, 0.026f, new Vector3(0f, 0f, 0.006f), Rail());
-        AddCylinder(device.transform, "FrontRing", radius * 1.12f, 0.01f, new Vector3(0f, 0f, length - 0.01f), Metal());
+        AddCylinder(device.transform, "Collar", radius * 1.2f, 0.018f, new Vector3(0f, 0f, 0.006f), Rail());
         for (int i = 0; i < 4; i++)
         {
-            float angle = i * 90f * Mathf.Deg2Rad;
-            Vector3 offset = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * radius * 1.0f;
+            float ang = i * 90f * Mathf.Deg2Rad;
+            Vector3 offset = new Vector3(Mathf.Cos(ang) * radius * 0.55f, Mathf.Sin(ang) * radius * 0.55f, 0f);
             GameObject prong = AddCube(device.transform, "Prong" + i, new Vector3(radius * 0.55f, radius * 0.55f, length - 0.02f), new Vector3(offset.x, offset.y, (length - 0.02f) * 0.5f + 0.02f), Metal());
-            prong.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
         }
     }
 
     private static void BuildMuzzleBrake(Transform container, WeaponType type)
     {
         float radius = MuzzleRadius(type);
-        float length = 0.085f;
+        float length = 0.07f;
         var device = new GameObject(MuzzleBrakeName);
         device.transform.SetParent(container, false);
         device.transform.localPosition = Vector3.zero;
-
         AddCylinder(device.transform, "Body", radius * 1.25f, length, new Vector3(0f, 0f, length * 0.5f - 0.006f), Metal());
         AddCylinder(device.transform, "RearCollar", radius * 1.5f, 0.012f, new Vector3(0f, 0f, 0.002f), Rail());
         AddCube(device.transform, "BaffleLeft", new Vector3(radius * 0.45f, radius * 2.1f, length * 0.6f), new Vector3(-radius * 1.35f, 0f, length * 0.55f), Rail());
         AddCube(device.transform, "BaffleRight", new Vector3(radius * 0.45f, radius * 2.1f, length * 0.6f), new Vector3(radius * 1.35f, 0f, length * 0.55f), Rail());
         AddCube(device.transform, "BaffleTop", new Vector3(radius * 2.1f, radius * 0.45f, length * 0.6f), new Vector3(0f, radius * 1.35f, length * 0.55f), Rail());
     }
+
+    private static float MuzzleRadius(WeaponType type)
+    {
+        switch (type)
+        {
+            case WeaponType.Pistol: return 0.012f;
+            case WeaponType.SMG: return 0.014f;
+            case WeaponType.Shotgun: return 0.018f;
+            case WeaponType.Sniper: return 0.016f;
+            default: return 0.015f;
+        }
+    }
+
     private static void BuildRedDot(Transform container, WeaponType type, float rearReach)
     {
         float scale = type == WeaponType.Pistol ? 0.8f : 1f;
@@ -452,8 +753,6 @@ public static class AttachmentVisuals
         AddCube(sight.transform, "WallLeft", new Vector3(0.006f, 0.032f, 0.06f), new Vector3(-0.014f, 0.024f, 0f), Metal());
         AddCube(sight.transform, "WallRight", new Vector3(0.006f, 0.032f, 0.06f), new Vector3(0.014f, 0.024f, 0f), Metal());
         AddCube(sight.transform, "Roof", new Vector3(0.034f, 0.006f, 0.06f), new Vector3(0f, 0.043f, 0f), Metal());
-        // Glass transform stays for ADS alignment / skin exclusion; mesh stays off so the aperture is open air
-        // (the OnGUI reticle carries the aim point). A visible lens plate read as camo-filled when head-on.
         GameObject redDotGlass = AddCube(sight.transform, RedDotGlassName, new Vector3(0.022f, 0.026f, 0.002f), new Vector3(0f, 0.024f, 0.02f), Glass());
         Renderer redDotGlassRenderer = redDotGlass.GetComponent<Renderer>();
         redDotGlassRenderer.enabled = false;
@@ -475,7 +774,6 @@ public static class AttachmentVisuals
         sight.transform.localScale = Vector3.one * scale;
 
         AddCube(sight.transform, "Base", new Vector3(0.046f, 0.01f, 0.07f), new Vector3(0f, 0.005f, 0f), Rail());
-        // Hollow window frame — a solid cube here filled the aperture with camo when aiming head-on.
         AddCube(sight.transform, "FrameLeft", new Vector3(0.006f, 0.044f, 0.014f), new Vector3(-0.023f, 0.034f, 0.01f), Metal());
         AddCube(sight.transform, "FrameRight", new Vector3(0.006f, 0.044f, 0.014f), new Vector3(0.023f, 0.034f, 0.01f), Metal());
         AddCube(sight.transform, "FrameTop", new Vector3(0.052f, 0.006f, 0.014f), new Vector3(0f, 0.053f, 0.01f), Metal());
@@ -548,7 +846,6 @@ public static class AttachmentVisuals
         AddPrimitive(PrimitiveType.Cube, grip, "Cap", new Vector3(0.032f, 0.006f, 0.038f), end, Quaternion.Euler(-tilt, 0f, 0f), Rail());
     }
 
-    /// <summary>A barrel extension ahead of the muzzle; returns its length so the muzzle devices can ride on its end.</summary>
     private static float BuildLongBarrel(Transform container, WeaponType type)
     {
         float length = type == WeaponType.Sniper ? 0.18f : type == WeaponType.SMG ? 0.11f : type == WeaponType.Shotgun ? 0.1f : 0.14f;
@@ -577,102 +874,72 @@ public static class AttachmentVisuals
         axis = 0;
         sign = 1f;
         magazine = FindDescendant(gunRoot, "Magazine");
-        local = default;
         if (magazine == null || !TryGetBounds(magazine, magazine, out local))
-            return false;
-
-        Vector3 down = gunRoot.TransformDirection(Vector3.down).normalized;
-        float best = 0f;
-        for (int a = 0; a < 3; a++)
         {
-            Vector3 axisWorld = magazine.TransformDirection(a == 0 ? Vector3.right : a == 1 ? Vector3.up : Vector3.forward).normalized;
-            float d = Vector3.Dot(axisWorld, down);
-            if (Mathf.Abs(d) > Mathf.Abs(best))
-            {
-                best = d;
-                axis = a;
-            }
+            local = default;
+            return false;
         }
 
-        sign = best >= 0f ? 1f : -1f;
+        // Prefer the longest local axis as the mag insert direction.
+        Vector3 size = local.size;
+        axis = 0;
+        if (size.y >= size.x && size.y >= size.z)
+            axis = 1;
+        else if (size.z >= size.x && size.z >= size.y)
+            axis = 2;
+        sign = 1f;
         return true;
     }
 
-    /// <summary>A block fitted under the magazine's lower end, <paramref name="lengthFactor"/> of the magazine's length long and <paramref name="widthScale"/> as wide.</summary>
-    private static void BuildMagBlock(Transform gunRoot, string name, float lengthFactor, float widthScale, Material material, float inset = 0f)
+    private static void BuildMagBlock(Transform gunRoot, string name, float growY, float growXZ, Material material)
     {
         if (!TryMagFrame(gunRoot, out Transform magazine, out Bounds local, out int axis, out float sign))
             return;
+        // Grow along the mag's long axis.
+        Vector3 scale = Vector3.one;
+        if (axis == 0) scale.x = growY;
+        else if (axis == 1) scale.y = growY;
+        else scale.z = growY;
+        scale.x = axis == 0 ? scale.x : scale.x * growXZ;
+        scale.y = axis == 1 ? scale.y : scale.y * growXZ;
+        scale.z = axis == 2 ? scale.z : scale.z * growXZ;
 
-        float extension = local.size[axis] * lengthFactor;
-        float overlap = extension * 0.15f;
         Vector3 center = local.center;
-        center[axis] += sign * (local.extents[axis] + extension * 0.5f - overlap - inset * local.size[axis]);
-        Vector3 size = local.size * widthScale;
-        size[axis] = extension;
-
-        GameObject part = AddCube(magazine, name, size, center, material);
-        part.transform.localRotation = Quaternion.identity;
+        Vector3 size = Vector3.Scale(local.size, scale);
+        var go = new GameObject(name);
+        go.transform.SetParent(gunRoot, false);
+        Vector3 world = magazine.TransformPoint(center);
+        go.transform.position = world;
+        go.transform.rotation = magazine.rotation;
+        AddCube(go.transform, "Block", size, Vector3.zero, material);
     }
 
-    /// <summary>A coloured shell that hugs the magazine's own mesh (a copy a little larger than it), so the fitted magazine or ammo reads from a distance.</summary>
-    private static void BuildMagTint(Transform gunRoot, string name, Material material, float grow)
-    {
-        Transform magazine = FindDescendant(gunRoot, "Magazine");
-        if (magazine == null)
-            return;
-
-        MeshFilter[] filters = magazine.GetComponentsInChildren<MeshFilter>(true);
-        for (int i = 0; i < filters.Length; i++)
-        {
-            MeshFilter source = filters[i];
-            if (source.sharedMesh == null || IsPart(source.transform, magazine) || source.GetComponent<MeshRenderer>() == null)
-                continue;
-
-            var shell = new GameObject(name);
-            shell.transform.SetParent(source.transform.parent, false);
-            Vector3 scale = source.transform.localScale;
-            Vector3 center = source.sharedMesh.bounds.center;
-            shell.transform.localRotation = source.transform.localRotation;
-            shell.transform.localScale = scale * grow;
-            shell.transform.localPosition = source.transform.localPosition - source.transform.localRotation * Vector3.Scale(scale, center) * (grow - 1f);
-            shell.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
-            MeshRenderer renderer = shell.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
-    }
-
-    /// <summary>A round drum under the magazine, axis across the gun, riding on the magazine so it moves with it when reloading.</summary>
     private static void BuildDrumMag(Transform gunRoot)
     {
-        Transform magazine = FindDescendant(gunRoot, "Magazine");
-        if (magazine == null || !TryGetBounds(gunRoot, magazine, out Bounds b))
+        if (!TryMagFrame(gunRoot, out Transform magazine, out Bounds local, out _, out _))
             return;
+        Vector3 world = magazine.TransformPoint(local.center);
+        var go = new GameObject(DrumMagName);
+        go.transform.SetParent(gunRoot, false);
+        go.transform.position = world;
+        go.transform.rotation = magazine.rotation;
+        float r = Mathf.Max(local.extents.x, local.extents.z) * 1.4f;
+        AddCylinder(go.transform, "Drum", r, local.size.y * 0.85f, Vector3.zero, Metal());
+        var rim = new GameObject(DrumMagRimName);
+        rim.transform.SetParent(go.transform, false);
+        AddCylinder(rim.transform, "Rim", r * 1.08f, 0.012f, new Vector3(0f, local.extents.y * 0.35f, 0f), Rail());
+    }
 
-        float radius = Mathf.Clamp(Mathf.Max(b.size.z * 1.1f, b.size.y * 0.4f), 0.04f, 0.14f);
-        float width = Mathf.Max(b.size.x * 1.6f, radius * 0.9f);
-        Vector3 center = new Vector3(b.center.x, b.min.y - radius * 0.35f, b.center.z);
-        Vector3 worldCenter = gunRoot.TransformPoint(center);
-        Quaternion worldRotation = gunRoot.rotation * Quaternion.Euler(0f, 0f, 90f);
-
-        Vector3 scale = magazine.lossyScale;
-        bool uniform = Mathf.Abs(scale.x - scale.y) < 0.001f && Mathf.Abs(scale.y - scale.z) < 0.001f && scale.x > 0f;
-        Transform parent = uniform ? magazine : gunRoot;
-        float parentScale = uniform ? scale.x : 1f / Mathf.Max(0.0001f, gunRoot.lossyScale.x);
-        Quaternion localRotation = Quaternion.Inverse(parent.rotation) * worldRotation;
-        Vector3 localCenter = parent.InverseTransformPoint(worldCenter);
-        float k = uniform ? 1f / scale.x : parentScale;
-        float worldUnit = gunRoot.lossyScale.x;
-
-        GameObject drum = AddPrimitive(PrimitiveType.Cylinder, parent, DrumMagName, new Vector3(2f * radius, width * 0.5f, 2f * radius) * worldUnit * k, localCenter, localRotation, Metal());
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Vector3 rimWorld = gunRoot.TransformPoint(center + new Vector3(side * width * 0.5f, 0f, 0f));
-            AddPrimitive(PrimitiveType.Cylinder, parent, DrumMagRimName, new Vector3(2.12f * radius, width * 0.07f, 2.12f * radius) * worldUnit * k, parent.InverseTransformPoint(rimWorld), localRotation, Rail());
-        }
-
-        drum.transform.localRotation = localRotation;
+    private static void BuildMagTint(Transform gunRoot, string name, Material material, float grow)
+    {
+        if (!TryMagFrame(gunRoot, out Transform magazine, out Bounds local, out _, out _))
+            return;
+        Vector3 world = magazine.TransformPoint(local.center);
+        var go = new GameObject(name);
+        go.transform.SetParent(gunRoot, false);
+        go.transform.position = world;
+        go.transform.rotation = magazine.rotation;
+        AddCube(go.transform, "Tint", local.size * grow, Vector3.zero, material);
     }
 
     private static GameObject AddCube(Transform parent, string name, Vector3 size, Vector3 localPosition, Material material)
@@ -689,14 +956,7 @@ public static class AttachmentVisuals
     {
         GameObject go = GameObject.CreatePrimitive(type);
         go.name = name;
-        Collider collider = go.GetComponent<Collider>();
-        if (collider != null)
-        {
-            if (Application.isPlaying)
-                Object.Destroy(collider);
-            else
-                Object.DestroyImmediate(collider);
-        }
+        Object.DestroyImmediate(go.GetComponent<Collider>());
 
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPosition;
@@ -719,7 +979,16 @@ public static class AttachmentVisuals
     {
         if (ghostMat != null)
             return ghostMat;
-        ghostMat = MakeMaterial("AttachmentGhost", "Sprites/Default", new Color(1f, 0.45f, 0.35f, 0.35f), 0f, 0f);
+        // Standard — Sprites/Default billboards in the preview DrawMesh path and reads as floating.
+        ghostMat = MakeMaterial("AttachmentGhost", "Standard", new Color(0.95f, 0.28f, 0.22f, 0.55f), 0.05f, 0.35f);
+        ghostMat.SetFloat("_Mode", 3f);
+        ghostMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        ghostMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        ghostMat.SetInt("_ZWrite", 0);
+        ghostMat.DisableKeyword("_ALPHATEST_ON");
+        ghostMat.EnableKeyword("_ALPHABLEND_ON");
+        ghostMat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        ghostMat.renderQueue = 3000;
         return ghostMat;
     }
 
@@ -740,125 +1009,121 @@ public static class AttachmentVisuals
 
     private static Material ApBand()
     {
-        return apBand != null ? apBand : apBand = MakeMaterial("AttachmentApBand", "Standard", new Color(0.78f, 0.1f, 0.08f), 0.2f, 0.35f);
+        return apBand != null ? apBand : apBand = MakeMaterial("AttachmentAP", "Standard", new Color(0.55f, 0.12f, 0.1f), 0.2f, 0.4f);
     }
 
     private static Material Glass()
     {
-        if (glass != null)
-            return glass;
-
-        // Very light tint only — head-on ADS must read the scene through the aperture, not a milky plate.
-        // Sprites/Default stays additive-transparent; ScopeGlass premul can look filled when the optic is close.
-        return glass = MakeMaterial("AttachmentGlass", "Sprites/Default", new Color(0.65f, 0.9f, 1f, 0.08f), 0f, 0f);
+        return glass != null ? glass : glass = MakeMaterial("AttachmentGlass", "Standard", new Color(0.55f, 0.75f, 0.9f, 0.25f), 0.05f, 0.9f);
     }
 
     private static Material ThermalGlass()
     {
-        return thermalGlass != null ? thermalGlass : thermalGlass = MakeMaterial("AttachmentThermalGlass", "Sprites/Default", new Color(0.2f, 1f, 0.35f, 0.45f), 0f, 0f);
+        return thermalGlass != null
+            ? thermalGlass
+            : thermalGlass = MakeMaterial("AttachmentThermalGlass", "Standard", new Color(0.2f, 0.95f, 0.35f, 0.35f), 0.1f, 0.7f);
     }
 
     private static Material Dot()
     {
-        return dot != null ? dot : dot = MakeMaterial("AttachmentDot", "Sprites/Default", new Color(1f, 0.1f, 0.06f, 1f), 0f, 0f);
+        return dot != null ? dot : dot = MakeMaterial("AttachmentDot", "Standard", new Color(1f, 0.15f, 0.08f), 0f, 0.2f);
     }
 
     private static Material MakeMaterial(string name, string shaderName, Color color, float metallic, float smoothness)
     {
-        Shader shader = Shader.Find(shaderName) ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
-        var material = new Material(shader) { name = name, color = color, hideFlags = HideFlags.HideAndDontSave };
-        if (material.HasProperty("_Metallic"))
-            material.SetFloat("_Metallic", metallic);
-        if (material.HasProperty("_Glossiness"))
-            material.SetFloat("_Glossiness", smoothness);
-        return material;
-    }
-
-    /// <summary>Bounds of every mesh under <paramref name="within"/> in the space of <paramref name="space"/>, ignoring attachment parts.</summary>
-    public static bool TryGetBounds(Transform space, Transform within, out Bounds bounds)
-    {
-        bounds = new Bounds(Vector3.zero, Vector3.zero);
-        bool any = false;
-        Matrix4x4 toSpace = space.worldToLocalMatrix;
-
-        MeshFilter[] filters = within.GetComponentsInChildren<MeshFilter>(true);
-        for (int i = 0; i < filters.Length; i++)
+        Shader shader = Shader.Find(shaderName) ?? Shader.Find("Standard");
+        var mat = new Material(shader) { name = name, color = color, hideFlags = HideFlags.HideAndDontSave };
+        if (mat.HasProperty("_Metallic"))
+            mat.SetFloat("_Metallic", metallic);
+        if (mat.HasProperty("_Glossiness"))
+            mat.SetFloat("_Glossiness", smoothness);
+        if (color.a < 0.99f)
         {
-            if (filters[i].sharedMesh == null || IsPart(filters[i].transform, within))
-                continue;
-            Encapsulate(ref bounds, ref any, filters[i].sharedMesh.bounds, toSpace * filters[i].transform.localToWorldMatrix);
+            mat.SetFloat("_Mode", 3f);
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.EnableKeyword("_ALPHABLEND_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = 3000;
         }
 
-        SkinnedMeshRenderer[] skinned = within.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-        for (int i = 0; i < skinned.Length; i++)
+        return mat;
+    }
+
+    public static bool TryGetBounds(Transform space, Transform within, out Bounds bounds)
+    {
+        bounds = new Bounds();
+        if (space == null || within == null)
+            return false;
+
+        Renderer[] renderers = within.GetComponentsInChildren<Renderer>(false);
+        bool any = false;
+        for (int i = 0; i < renderers.Length; i++)
         {
-            if (skinned[i].sharedMesh == null || IsPart(skinned[i].transform, within))
+            Renderer r = renderers[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy)
                 continue;
-            Encapsulate(ref bounds, ref any, skinned[i].sharedMesh.bounds, toSpace * skinned[i].transform.localToWorldMatrix);
+            string n = r.gameObject.name;
+            if (n.StartsWith(PartPrefix, System.StringComparison.Ordinal)
+                || n.StartsWith(GhostPrefix, System.StringComparison.Ordinal)
+                || n == GhostRootName
+                || n == RootName)
+                continue;
+
+            Bounds b = r.bounds;
+            Vector3 min = space.InverseTransformPoint(b.min);
+            Vector3 max = space.InverseTransformPoint(b.max);
+            Bounds local = new Bounds();
+            local.Encapsulate(min);
+            local.Encapsulate(max);
+            // Also corners for rotated renderers.
+            Vector3 c = b.center;
+            Vector3 e = b.extents;
+            for (int k = 0; k < 8; k++)
+            {
+                Vector3 corner = c + new Vector3(
+                    (k & 1) == 0 ? -e.x : e.x,
+                    (k & 2) == 0 ? -e.y : e.y,
+                    (k & 4) == 0 ? -e.z : e.z);
+                local.Encapsulate(space.InverseTransformPoint(corner));
+            }
+
+            if (!any)
+            {
+                bounds = local;
+                any = true;
+            }
+            else
+                bounds.Encapsulate(local);
         }
 
         return any;
     }
 
-    private static bool IsPart(Transform t, Transform stop)
+    private static Transform FindDescendant(Transform root, string name)
     {
-        while (t != null && t != stop)
+        if (root == null || string.IsNullOrEmpty(name))
+            return null;
+        if (root.name == name)
+            return root;
+        for (int i = 0; i < root.childCount; i++)
         {
-            if (t.name.StartsWith(PartPrefix))
-                return true;
-            t = t.parent;
+            Transform found = FindDescendant(root.GetChild(i), name);
+            if (found != null)
+                return found;
         }
 
-        return false;
-    }
-
-    private static void Encapsulate(ref Bounds bounds, ref bool any, Bounds meshBounds, Matrix4x4 matrix)
-    {
-        for (int corner = 0; corner < 8; corner++)
-        {
-            Vector3 point = matrix.MultiplyPoint3x4(new Vector3(
-                (corner & 1) == 0 ? meshBounds.min.x : meshBounds.max.x,
-                (corner & 2) == 0 ? meshBounds.min.y : meshBounds.max.y,
-                (corner & 4) == 0 ? meshBounds.min.z : meshBounds.max.z));
-            if (!any)
-            {
-                bounds = new Bounds(point, Vector3.zero);
-                any = true;
-            }
-            else
-            {
-                bounds.Encapsulate(point);
-            }
-        }
+        return null;
     }
 
     private static void SetLayer(Transform root, int layer)
     {
-        var parts = new List<GameObject>(4);
-        CollectParts(root, parts);
-        for (int i = 0; i < parts.Count; i++)
-            SetLayerRecursive(parts[i].transform, layer);
-    }
-
-    private static void SetLayerRecursive(Transform t, int layer)
-    {
-        t.gameObject.layer = layer;
-        for (int i = 0; i < t.childCount; i++)
-            SetLayerRecursive(t.GetChild(i), layer);
-    }
-
-    private static Transform FindDescendant(Transform parent, string name)
-    {
-        for (int i = 0; i < parent.childCount; i++)
-        {
-            Transform child = parent.GetChild(i);
-            if (child.name == name)
-                return child;
-            Transform nested = FindDescendant(child, name);
-            if (nested != null)
-                return nested;
-        }
-
-        return null;
+        if (root == null)
+            return;
+        Transform[] all = root.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+            all[i].gameObject.layer = layer;
     }
 }
