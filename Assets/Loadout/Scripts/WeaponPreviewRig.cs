@@ -39,6 +39,7 @@ public sealed class WeaponPreviewRig : IDisposable
     private float radius = 0.5f;
     private float yaw = 55f;
     private bool disposed;
+    private float framePadding = 1.12f;
 
     public WeaponPreviewRig(int width = 640, int height = 360)
     {
@@ -81,6 +82,16 @@ public sealed class WeaponPreviewRig : IDisposable
     public int PartCount => parts.Count;
     public Camera PreviewCamera => previewCamera;
     public bool IsActive => previewCamera != null && previewCamera.enabled;
+
+    /// <summary>
+    /// Multiplier on the fit distance (1 = tight fit). Class Edit uses a lower value so the gun fills the panel;
+    /// ghost markers are excluded from the framing radius so empty-slot cubes do not push the camera out.
+    /// </summary>
+    public float FramePadding
+    {
+        get => framePadding;
+        set => framePadding = Mathf.Clamp(value, 0.7f, 1.6f);
+    }
 
     /// <summary>True when the preview shows the weapon's imported Blender model rather than the primitive fallback.</summary>
     public bool ShowsImportedModel { get; private set; }
@@ -206,7 +217,7 @@ public sealed class WeaponPreviewRig : IDisposable
         yaw = Mathf.Repeat(yaw + deltaTime * 28f, 360f);
 
         float halfFov = previewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad;
-        float distance = radius / Mathf.Sin(halfFov) * 1.12f;
+        float distance = radius / Mathf.Sin(halfFov) * framePadding;
         previewCamera.transform.localPosition = new Vector3(0f, 0f, -distance);
         previewCamera.transform.localRotation = Quaternion.identity;
 
@@ -304,6 +315,13 @@ public sealed class WeaponPreviewRig : IDisposable
                 local = worldToRoot * renderer.transform.localToWorldMatrix
             };
             parts.Add(part);
+
+            // Ghost empty-slot cubes still draw, but must not inflate the framing radius
+            // (otherwise the gun shrinks to a thumbnail in Class Edit).
+            string partName = renderer.gameObject.name;
+            if (partName.StartsWith(AttachmentVisuals.GhostPrefix, StringComparison.Ordinal)
+                || partName == AttachmentVisuals.GhostRootName)
+                continue;
 
             Bounds meshBounds = mesh.bounds;
             Vector3 min = meshBounds.min;

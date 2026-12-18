@@ -125,14 +125,14 @@ public static class WeaponAttachments
         new Info { attachment = WeaponAttachment.Scope2x, slot = AttachmentSlot.Optic, name = "2x Scope", shortName = "2x" },
         new Info { attachment = WeaponAttachment.Scope4x, slot = AttachmentSlot.Optic, name = "4x Scope", shortName = "4x" },
         new Info { attachment = WeaponAttachment.Thermal, slot = AttachmentSlot.Optic, name = "Thermal Sight", shortName = "Thermal" },
-        new Info { attachment = WeaponAttachment.Suppressor, slot = AttachmentSlot.Muzzle, name = "Suppressor", shortName = "Suppressor" },
+        new Info { attachment = WeaponAttachment.Suppressor, slot = AttachmentSlot.Muzzle, name = "Suppressor", shortName = "Supp." },
         new Info { attachment = WeaponAttachment.Compensator, slot = AttachmentSlot.Muzzle, name = "Compensator", shortName = "Comp." },
-        new Info { attachment = WeaponAttachment.FlashHider, slot = AttachmentSlot.Muzzle, name = "Flash Hider", shortName = "Flash Hider" },
+        new Info { attachment = WeaponAttachment.FlashHider, slot = AttachmentSlot.Muzzle, name = "Flash Hider", shortName = "Flash" },
         new Info { attachment = WeaponAttachment.MuzzleBrake, slot = AttachmentSlot.Muzzle, name = "Muzzle Brake", shortName = "Brake" },
-        new Info { attachment = WeaponAttachment.ArmorPiercing, slot = AttachmentSlot.Magazine, name = "Armour Piercing Rounds", shortName = "AP Rounds" },
-        new Info { attachment = WeaponAttachment.VerticalGrip, slot = AttachmentSlot.Grip, name = "Vertical Grip", shortName = "Vert. Grip" },
-        new Info { attachment = WeaponAttachment.AngledGrip, slot = AttachmentSlot.Grip, name = "Angled Grip", shortName = "Angled Grip" },
-        new Info { attachment = WeaponAttachment.LongBarrel, slot = AttachmentSlot.Barrel, name = "Long Barrel", shortName = "Long Barrel" },
+        new Info { attachment = WeaponAttachment.ArmorPiercing, slot = AttachmentSlot.Magazine, name = "Armour Piercing Rounds", shortName = "AP" },
+        new Info { attachment = WeaponAttachment.VerticalGrip, slot = AttachmentSlot.Grip, name = "Vertical Grip", shortName = "Vert Grip" },
+        new Info { attachment = WeaponAttachment.AngledGrip, slot = AttachmentSlot.Grip, name = "Angled Grip", shortName = "Angled" },
+        new Info { attachment = WeaponAttachment.LongBarrel, slot = AttachmentSlot.Barrel, name = "Long Barrel", shortName = "Barrel" },
         new Info { attachment = WeaponAttachment.Stock, slot = AttachmentSlot.Stock, name = "Stock", shortName = "Stock" }
     };
 

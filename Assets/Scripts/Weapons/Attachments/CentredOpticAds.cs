@@ -37,6 +37,12 @@ public static class CentredOpticAds
     /// <summary>Camera-space bias for the firing-hand wrist — grip fingers otherwise rise beside the optic.</summary>
     public static readonly Vector3 FiringWristAdsBias = new Vector3(0.07f, -0.12f, 0.04f);
 
+    /// <summary>
+    /// Extra camera-space shift of the viewmodel during iron ADS (x = right, y = up).
+    /// Tuned against M4A1 iron-sight verify: peep must sit on the stamped centre reticle.
+    /// </summary>
+    public static Vector2 IronSightViewNudge = new Vector2(0.011f, 0.017f);
+
     /// <summary>True when a fitted red-dot or holo should use the centred whole-gun ADS pose.</summary>
     public static bool AppliesTo(WeaponAttachment fitted)
     {
@@ -229,7 +235,7 @@ public static class CentredOpticAds
         // (carry-handle / rear-sight height — not the absolute AABB top, which can be a stock tip).
         Vector3 aimLocal = new Vector3(
             bounds.center.x,
-            Mathf.Lerp(bounds.center.y, bounds.max.y, 0.77f),
+            Mathf.Lerp(bounds.center.y, bounds.max.y, 0.72f),
             Mathf.Lerp(bounds.min.z, bounds.max.z, 0.32f));
         worldPoint = gunRoot.TransformPoint(aimLocal);
         return true;
@@ -253,21 +259,19 @@ public static class CentredOpticAds
             bool body = part.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0
                 || renderer.gameObject.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0;
             // Named rear/front sights: peep sits near the top of that small mesh.
-            // Body (M4/SCAR/UMP import): local mesh crown is the carry-handle tip; the sight
-            // line (notch / peep) is a few millimetres below that, so bias down after the lerp.
-            // Body: peep sits just under the local mesh crown (carry-handle tip).
-            // yFrac picks the crown band; a small +up nudge then drops the peep onto the reticle
-            // (verify: M4A1 peep annulus — 0mm → peep −10px, +6mm → +9px, +3mm centres).
-            float yFrac = body ? 0.77f : 0.55f;
+            // Body (imported rifles): peep is near the local crown at the rear. Tuned against
+            // M4A1 verify shots (peep screen-x/y ≈ 0): AABB centre is a hair right of the peep.
+            // Mesh Read/Write is off on shipped FBX — stay on localBounds, never mesh.vertices.
+            float yFrac = body ? 0.72f : 0.55f;
             float zFrac = body ? 0.28f : 0.5f;
+            float x = b.center.x;
+            if (body)
+                x -= b.extents.x * 0.06f;
             Vector3 local = new Vector3(
-                b.center.x,
+                x,
                 Mathf.Lerp(b.center.y, b.max.y, yFrac),
                 Mathf.Lerp(b.min.z, b.max.z, zFrac));
-            Vector3 world = renderer.transform.TransformPoint(local);
-            if (body)
-                world += renderer.transform.up * 0.003f;
-            return world;
+            return renderer.transform.TransformPoint(local);
         }
 
         return part.position + part.up * 0.01f;

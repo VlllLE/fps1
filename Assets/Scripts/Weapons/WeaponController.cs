@@ -1394,6 +1394,16 @@ public class WeaponController : MonoBehaviour
                 out Vector3 adsLocalPos, out Quaternion adsLocalRot))
             return false;
 
+        // Iron sights only: Body AABB peep is left/low of the real aperture — nudge the
+        // whole viewmodel so the peep (not the AABB sample) sits on the crosshair.
+        WeaponAttachment optic = WeaponAttachments.InSlot(WeaponAttachments.Fitted(config), AttachmentSlot.Optic);
+        if (optic == WeaponAttachment.None)
+        {
+            Vector2 n = CentredOpticAds.IronSightViewNudge;
+            Vector3 nudgeWorld = playerCamera.transform.right * n.x + playerCamera.transform.up * n.y;
+            adsLocalPos += parent.InverseTransformVector(nudgeWorld);
+        }
+
         CentredOpticAds.LerpLocalPose(
             VisibleAdsProgress,
             initialLocalPosition,

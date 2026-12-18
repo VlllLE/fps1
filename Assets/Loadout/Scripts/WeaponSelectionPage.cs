@@ -128,9 +128,24 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     {
         shown = true;
         hasHover = false;
-        if (rig == null)
-            rig = new WeaponPreviewRig();
+        EnsurePreviewRig();
         rig.SetActive(true);
+    }
+
+    private void EnsurePreviewRig()
+    {
+        bool wantLarge = lobbyFocus == LobbyFocus.ClassAttachments;
+        int w = wantLarge ? 960 : 640;
+        int h = wantLarge ? 540 : 360;
+        if (rig != null && (rig.Texture == null || rig.Texture.width != w || rig.Texture.height != h))
+        {
+            rig.Dispose();
+            rig = null;
+        }
+
+        if (rig == null)
+            rig = new WeaponPreviewRig(w, h);
+        rig.FramePadding = wantLarge ? 0.88f : 1.12f;
     }
 
     public void OnPageHidden()
@@ -155,6 +170,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     public void SetLobbyFocus(LobbyFocus focus)
     {
         lobbyFocus = focus;
+        if (shown)
+            EnsurePreviewRig();
         switch (focus)
         {
             case LobbyFocus.ClassAttachments:
@@ -443,14 +460,14 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         bool camoTab = tab == PageTab.CamoAttachments || lobbyFocus != LobbyFocus.None;
         bool bigGun = lobbyFocus == LobbyFocus.ClassAttachments;
         float previewHeight = bigGun
-            ? Mathf.Clamp(height * 0.52f, 180f, 420f)
+            ? Mathf.Clamp(height * 0.58f, 240f, 520f)
             : camoTab
                 ? Mathf.Clamp(height * 0.22f, 64f, 200f)
                 : Mathf.Clamp(height * 0.34f, 90f, 280f);
         Rect previewRect = GUILayoutUtility.GetRect(rightWidth, previewHeight, GUILayout.ExpandWidth(true));
         GUI.Box(previewRect, GUIContent.none);
         if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
-            GUI.DrawTexture(previewRect, rig.Texture, ScaleMode.ScaleToFit, false);
+            GUI.DrawTexture(previewRect, rig.Texture, bigGun ? ScaleMode.ScaleAndCrop : ScaleMode.ScaleToFit, false);
         if (bigGun)
             GUILayout.Label("Green = fitted · Red ghost = empty slot", captionSmallStyle);
 
@@ -569,7 +586,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
     private void DrawAttachmentSection(WeaponLoadoutService svc, LoadoutWeaponEntry weapon, bool compact)
     {
         WeaponConfig config = weapon.EffectiveConfig;
-        if (lobbyFocus != LobbyFocus.ClassAttachments)
+        bool classEdit = lobbyFocus == LobbyFocus.ClassAttachments;
+        if (!classEdit)
             GUILayout.Label(weapon.DisplayName, captionSmallStyle);
         if (config == null || config.IsMelee || WeaponAttachments.AllowedFor(config).Count == 0)
         {
@@ -581,9 +599,8 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
         WeaponAttachment fitted = svc.GetAttachments(weapon.Id);
         IReadOnlyList<AttachmentRow> rows = WeaponAttachments.Rows;
-        int columns = 1;
-        for (int s = 0; s < rows.Count; s++)
-            columns = Mathf.Max(columns, WeaponAttachments.KindsInRow(rows[s]).Count);
+        float labelW = classEdit ? 92f : (compact ? 72f : 84f);
+        float btnH = classEdit ? 28f : 26f;
         for (int s = 0; s < rows.Count; s++)
         {
             List<WeaponAttachment> kinds = WeaponAttachments.KindsInRow(rows[s]);
@@ -591,19 +608,25 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                 continue;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(compact ? 48f : 56f), GUILayout.Height(26f));
+            GUILayout.Label(rows[s].Label, captionSmallStyle, GUILayout.Width(labelW), GUILayout.Height(btnH));
             for (int i = 0; i < kinds.Count; i++)
             {
                 WeaponAttachment kind = kinds[i];
                 bool allowed = WeaponAttachments.IsAllowed(config, kind);
                 bool on = (fitted & kind) != 0;
+                string label = classEdit ? WeaponAttachments.ShortName(kind) : WeaponAttachments.ShortName(kind);
 
                 GUI.enabled = allowed;
                 Color prev = GUI.backgroundColor;
                 if (allowed)
                     GUI.backgroundColor = on ? new Color(0.35f, 0.9f, 0.55f) : new Color(0.55f, 0.28f, 0.22f);
-                Rect rect = GUILayoutUtility.GetRect(GUIContent.none, attachStyle, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
-                bool toggled = GUI.Toggle(rect, on, WeaponAttachments.ShortName(kind), attachStyle);
+                Rect rect = GUILayoutUtility.GetRect(
+                    new GUIContent(label),
+                    attachStyle,
+                    GUILayout.Height(btnH),
+                    GUILayout.MinWidth(classEdit ? 96f : 72f),
+                    GUILayout.ExpandWidth(true));
+                bool toggled = GUI.Toggle(rect, on, label, attachStyle);
                 GUI.backgroundColor = prev;
                 GUI.enabled = true;
                 if (allowed && toggled != on)
@@ -613,9 +636,6 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
                     pending.Enqueue(() => svc.ToggleAttachment(weaponId, captured));
                 }
             }
-
-            for (int i = kinds.Count; i < columns; i++)
-                GUILayout.Label(GUIContent.none, GUILayout.Height(26f), GUILayout.ExpandWidth(true));
 
             GUILayout.EndHorizontal();
         }
@@ -782,8 +802,14 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         toggleStyle.clipping = TextClipping.Clip;
         tabStyle = new GUIStyle(toggleStyle) { fontSize = 13, alignment = TextAnchor.MiddleCenter };
         tabStyle.padding = new RectOffset(4, 4, 2, 2);
-        attachStyle = new GUIStyle(toggleStyle) { fontSize = 12, clipping = TextClipping.Clip };
-        attachStyle.padding = new RectOffset(6, 2, 2, 2);
+        attachStyle = new GUIStyle(toggleStyle)
+        {
+            fontSize = 12,
+            clipping = TextClipping.Overflow,
+            alignment = TextAnchor.MiddleCenter,
+            wordWrap = false
+        };
+        attachStyle.padding = new RectOffset(8, 8, 2, 2);
         camoStyle = new GUIStyle(toggleStyle) { fontSize = 13 };
         camoStyle.padding = new RectOffset((int)(CamoRowHeight + 6f), 4, 2, 2);
         camoStyle.clipping = TextClipping.Clip;

@@ -56,6 +56,16 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
         menu.SetSection(DesktopLobbyMenu.LobbySection.ClassEdit);
         yield return null;
         yield return null;
+
+        WeaponSelectionPage page = Object.FindAnyObjectByType<WeaponSelectionPage>();
+        if (page != null && page.Service != null)
+        {
+            page.Service.SelectPrimary(page.Service.Catalog.FindWeapon("M4A1"));
+            page.Service.SelectAttachments("M4A1", WeaponAttachment.Suppressor);
+        }
+
+        for (int i = 0; i < 20; i++)
+            yield return null;
         yield return Capture("attachments.png");
 
         yield return CaptureIronSightAds();
