@@ -149,21 +149,29 @@ public static class AttachmentVisuals
         return container;
     }
 
-    public static GameObject BuildPreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
+    public static GameObject BuildPreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted, bool showEmptySlotGhosts = true)
     {
         GameObject container = Build(gunRoot, muzzle, config, fitted);
-        RestylePreview(gunRoot, muzzle, config, fitted);
+        RestylePreview(gunRoot, muzzle, config, fitted, showEmptySlotGhosts);
         SetLayer(gunRoot, gunRoot.gameObject.layer);
         return container;
     }
 
     /// <summary>
-    /// Re-applies green fitted glow and red empty ghosts after a skin refresh (skins otherwise paint over them).
+    /// Re-applies green fitted glow and (optionally) red empty ghosts after a skin refresh.
+    /// Class Edit passes ghosts on; Camo Edit leaves them off so the page stays camo-only.
     /// </summary>
-    public static void RestylePreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted)
+    public static void RestylePreview(Transform gunRoot, Transform muzzle, WeaponConfig config, WeaponAttachment fitted, bool showEmptySlotGhosts = true)
     {
-        HighlightFitted(gunRoot);
-        BuildGhostMarkers(gunRoot, muzzle, config, fitted);
+        if (showEmptySlotGhosts)
+        {
+            HighlightFitted(gunRoot);
+            BuildGhostMarkers(gunRoot, muzzle, config, fitted);
+        }
+        else
+        {
+            DestroyAllGhosts(gunRoot);
+        }
     }
 
     /// <summary>Brightens fitted attachment meshes so they read clearly against the gun body.</summary>

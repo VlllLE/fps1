@@ -134,7 +134,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
 
     private void EnsurePreviewRig()
     {
-        bool wantLarge = lobbyFocus == LobbyFocus.ClassAttachments;
+        bool wantLarge = lobbyFocus == LobbyFocus.ClassAttachments || lobbyFocus == LobbyFocus.CamoOnly;
         int w = wantLarge ? 960 : 640;
         int h = wantLarge ? 540 : 360;
         if (rig != null && (rig.Texture == null || rig.Texture.width != w || rig.Texture.height != h))
@@ -276,7 +276,9 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         if (entry != null)
         {
             rig.SetSkin(hasHover ? hoveredSkin : svc.GetSelectedSkin(entry.Id));
-            rig.SetAttachments(svc.GetAttachments(entry.Id));
+            // Class Edit: fitted + red empty ghosts. Camo Edit: fitted hardware only (camo-only UI).
+            bool ghosts = lobbyFocus != LobbyFocus.CamoOnly;
+            rig.SetAttachments(svc.GetAttachments(entry.Id), ghosts);
         }
         rig.Tick(Time.unscaledDeltaTime);
     }
@@ -302,10 +304,14 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             skinRects.Clear();
         }
 
-        // Class Edit is attachments-only: large gun + slot rows, no class/primary/lethal columns.
+        // Desktop lobby Class/Camo pages: large gun preview, no class/primary/lethal columns.
         if (lobbyFocus == LobbyFocus.ClassAttachments)
         {
             DrawClassAttachmentsOnly(svc, catalog, selection, width, height);
+        }
+        else if (lobbyFocus == LobbyFocus.CamoOnly)
+        {
+            DrawCamoOnly(svc, catalog, selection, width, height);
         }
         else
         {
@@ -345,11 +351,7 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
         LoadoutWeaponEntry primary = catalog.FindWeapon(selection.PrimaryId);
         string title = primary != null ? primary.DisplayName + " — attachments" : "ATTACHMENTS";
         GUILayout.Label(title, headerStyle);
-        float previewHeight = Mathf.Clamp(height * 0.68f, 320f, 620f);
-        Rect previewRect = GUILayoutUtility.GetRect(width, previewHeight, GUILayout.ExpandWidth(true));
-        GUI.Box(previewRect, GUIContent.none);
-        if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
-            GUI.DrawTexture(previewRect, rig.Texture, ScaleMode.ScaleAndCrop, false);
+        DrawLargePreview(width, height);
         GUILayout.Label("Green = fitted · Red ghost = empty slot", captionSmallStyle);
         GUILayout.Space(8f);
         if (primary != null)
@@ -358,6 +360,44 @@ public class WeaponSelectionPage : MonoBehaviour, ILoadoutMenuPage
             captionSmallStyle.fontSize = 14;
             DrawAttachmentSection(svc, primary, false);
         }
+    }
+
+    private void DrawCamoOnly(
+        WeaponLoadoutService svc, WeaponLoadoutCatalog catalog, LoadoutSelection selection, float width, float height)
+    {
+        LoadoutWeaponEntry primary = catalog.FindWeapon(selection.PrimaryId);
+        LoadoutWeaponEntry sidearm = catalog.FindWeapon(selection.SecondaryId);
+        if (sidearm == null && camoTarget == CamoTarget.Karambit)
+            camoTarget = CamoTarget.Primary;
+
+        if (sidearm != null)
+            DrawTargetSwitch(primary, sidearm);
+
+        LoadoutWeaponEntry weapon = camoTarget == CamoTarget.Karambit && sidearm != null ? sidearm : primary;
+        if (weapon == null)
+        {
+            GUILayout.Label("No weapon selected.", labelStyle);
+            return;
+        }
+
+        WeaponSkinDefinition chosen = svc.GetSelectedSkin(weapon.Id);
+        WeaponSkinDefinition displayed = hasHover ? hoveredSkin : chosen;
+        string camoName = WeaponLoadoutCatalog.SkinDisplayName(displayed)
+            + (displayed != null ? $" ({displayed.rarity})" : string.Empty);
+        string owner = camoTarget == CamoTarget.Karambit ? "Karambit" : weapon.DisplayName;
+        GUILayout.Label((hasHover ? "CAMO — previewing " : "CAMO — ") + owner + " · " + camoName, headerStyle);
+        DrawLargePreview(width, height);
+        GUILayout.Space(8f);
+        DrawCamoList(svc, catalog, weapon, chosen, width);
+    }
+
+    private void DrawLargePreview(float width, float height)
+    {
+        float previewHeight = Mathf.Clamp(height * 0.68f, 320f, 620f);
+        Rect previewRect = GUILayoutUtility.GetRect(width, previewHeight, GUILayout.ExpandWidth(true));
+        GUI.Box(previewRect, GUIContent.none);
+        if (Event.current.type == EventType.Repaint && rig != null && rig.Texture != null && rig.PartCount > 0)
+            GUI.DrawTexture(previewRect, rig.Texture, ScaleMode.ScaleAndCrop, false);
     }
 
     /// <summary>Refresh the preview RT outside OnGUI (capture harness).</summary>

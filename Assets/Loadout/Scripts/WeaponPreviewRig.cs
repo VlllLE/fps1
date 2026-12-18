@@ -35,10 +35,12 @@ public sealed class WeaponPreviewRig : IDisposable
     private WeaponSkinDefinition shownSkin;
     private bool hasShownSkin;
     private WeaponAttachment shownAttachments;
+    private bool shownGhosts = true;
     private Vector3 center;
     private float radius = 0.5f;
     private float yaw = 55f;
     private bool disposed;
+    private bool active;
     private float framePadding = 1.12f;
 
     public WeaponPreviewRig(int width = 640, int height = 360)
@@ -81,7 +83,11 @@ public sealed class WeaponPreviewRig : IDisposable
     public WeaponSkinDefinition ShownSkin => shownSkin;
     public int PartCount => parts.Count;
     public Camera PreviewCamera => previewCamera;
-    public bool IsActive => previewCamera != null && previewCamera.enabled;
+    /// <summary>
+    /// Whether the page wants this rig live. The Camera component stays disabled: enabling it races Unity's
+    /// automatic RT clear against <see cref="Graphics.DrawMesh"/> and leaves the lobby preview black.
+    /// </summary>
+    public bool IsActive => active && !disposed && previewCamera != null;
 
     /// <summary>
     /// Multiplier on the fit distance (1 = tight fit). Class Edit uses a lower value so the gun fills the panel;
@@ -118,10 +124,12 @@ public sealed class WeaponPreviewRig : IDisposable
         }
     }
 
-    public void SetActive(bool active)
+    public void SetActive(bool value)
     {
+        active = value && !disposed;
+        // Never enable the Camera component — Tick drives the RT via Camera.Render() after DrawMesh.
         if (previewCamera != null)
-            previewCamera.enabled = active && !disposed;
+            previewCamera.enabled = false;
     }
 
     /// <summary>Shows <paramref name="prefab"/> (with its default skin). Null clears the preview.</summary>
@@ -176,7 +184,7 @@ public sealed class WeaponPreviewRig : IDisposable
     public WeaponAttachment ShownAttachments => shownAttachments;
 
     /// <summary>Fits <paramref name="attachments"/> on the preview weapon (the weapon's invalid choices are dropped).</summary>
-    public void SetAttachments(WeaponAttachment attachments)
+    public void SetAttachments(WeaponAttachment attachments, bool showEmptySlotGhosts = true)
     {
         if (disposed || instance == null)
             return;
@@ -184,16 +192,17 @@ public sealed class WeaponPreviewRig : IDisposable
         WeaponController weapon = instance.GetComponent<WeaponController>();
         WeaponConfig config = weapon != null ? weapon.Config : null;
         attachments = WeaponAttachments.Sanitize(config, attachments);
-        if (attachments == shownAttachments)
+        if (attachments == shownAttachments && showEmptySlotGhosts == shownGhosts)
             return;
 
         shownAttachments = attachments;
+        shownGhosts = showEmptySlotGhosts;
         Transform muzzle = weapon != null ? weapon.MuzzleTransform : null;
-        AttachmentVisuals.BuildPreview(instance.transform, muzzle, config, attachments);
+        AttachmentVisuals.BuildPreview(instance.transform, muzzle, config, attachments, showEmptySlotGhosts);
         if (skinApplier != null)
             skinApplier.RefreshRenderers();
-        // Skin refresh stomps attachment materials — restore green fitted + red empty ghosts.
-        AttachmentVisuals.RestylePreview(instance.transform, muzzle, config, attachments);
+        // Skin refresh stomps attachment materials — restore Class Edit green/red styling when requested.
+        AttachmentVisuals.RestylePreview(instance.transform, muzzle, config, attachments, showEmptySlotGhosts);
         BuildParts();
     }
 
@@ -211,10 +220,10 @@ public sealed class WeaponPreviewRig : IDisposable
         RefreshMaterials();
     }
 
-    /// <summary>Advances the turntable and queues the weapon meshes for the preview camera. Call once per frame.</summary>
+    /// <summary>Advances the turntable, queues weapon meshes, then fills the RenderTexture. Call once per frame.</summary>
     public void Tick(float deltaTime)
     {
-        if (disposed || instance == null || parts.Count == 0)
+        if (disposed || instance == null || parts.Count == 0 || previewCamera == null)
             return;
 
         yaw = Mathf.Repeat(yaw + deltaTime * 28f, 360f);
@@ -247,6 +256,10 @@ public sealed class WeaponPreviewRig : IDisposable
                 Graphics.DrawMesh(part.mesh, matrix, material, PreviewLayer, previewCamera, sub, part.block);
             }
         }
+
+        // Explicit Render after DrawMesh — required for the live lobby (enabled cameras clear the RT first).
+        if (previewCamera.targetTexture != null)
+            previewCamera.Render();
     }
 
     public void Dispose()
@@ -255,6 +268,7 @@ public sealed class WeaponPreviewRig : IDisposable
             return;
 
         disposed = true;
+        active = false;
         ClearInstance();
 
         if (previewCamera != null)
@@ -388,6 +402,7 @@ public sealed class WeaponPreviewRig : IDisposable
         shownSkin = null;
         hasShownSkin = false;
         shownAttachments = WeaponAttachment.None;
+        shownGhosts = true;
         currentPrefab = null;
 
         if (instance == null)

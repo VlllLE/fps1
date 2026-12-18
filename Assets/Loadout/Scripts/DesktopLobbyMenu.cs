@@ -181,10 +181,10 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
 
         const float pad = 20f;
         const float navW = 196f;
-        // Class Edit is attachments-only: drop the hero column so the gun + slot rows fill the page.
-        bool attachmentsFocus = section == LobbySection.ClassEdit;
-        float heroW = attachmentsFocus ? 0f : Mathf.Min(380f, vw * 0.34f);
-        float contentW = Mathf.Max(320f, vw - navW - heroW - pad * (attachmentsFocus ? 3f : 4f));
+        // Class/Camo Edit: drop the hero column so the large weapon preview fills the page.
+        bool loadoutFocus = section == LobbySection.ClassEdit || section == LobbySection.CamoEdit;
+        float heroW = loadoutFocus ? 0f : Mathf.Min(380f, vw * 0.34f);
+        float contentW = Mathf.Max(320f, vw - navW - heroW - pad * (loadoutFocus ? 3f : 4f));
         // Columns sit below the brand header so nav/hero/content cannot cover title + subtitle.
         float top = HeaderHeight + 8f;
         float rowH = Mathf.Max(120f, vh - top - pad - 56f);
@@ -193,14 +193,14 @@ public sealed class DesktopLobbyMenu : MonoBehaviour
         DrawNavigation(navW);
         GUILayout.EndArea();
 
-        if (!attachmentsFocus)
+        if (!loadoutFocus)
         {
             GUILayout.BeginArea(new Rect(pad + navW + pad, top, heroW, rowH));
             DrawHero(heroW, rowH);
             GUILayout.EndArea();
         }
 
-        float contentX = pad + navW + pad + (attachmentsFocus ? 0f : heroW + pad);
+        float contentX = pad + navW + pad + (loadoutFocus ? 0f : heroW + pad);
         GUILayout.BeginArea(new Rect(contentX, top, contentW, rowH));
         DrawContent(contentW, rowH);
         GUILayout.EndArea();

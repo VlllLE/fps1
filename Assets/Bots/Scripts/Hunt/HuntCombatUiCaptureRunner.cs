@@ -66,103 +66,40 @@ public sealed class HuntCombatUiCaptureRunner : MonoBehaviour
             yield break;
         }
 
-        // Class Edit stays attachments-only; seat a suppressor (fitted) vs empty ghosts on the model.
+        // Class Edit: live UpdatePreview path only (no ForcePreviewRender) — proves the lobby panel.
         page.Service.SelectPrimary(page.Service.Catalog.FindWeapon("M4A1"));
         page.Service.SelectAttachments("M4A1", WeaponAttachment.Suppressor);
-        yield return null;
-        yield return null;
-
-        // Fill the preview RT (DrawMesh + camera.Render) so ScreenCapture is not a black panel.
-        for (int i = 0; i < 20; i++)
-        {
-            page.ForcePreviewRender();
+        for (int i = 0; i < 30; i++)
             yield return null;
-        }
 
         if (page.PreviewRig == null || page.PreviewRig.PartCount <= 0)
         {
-            Fail("preview rig empty after ForcePreviewRender");
+            Fail("Class Edit live preview empty (PartCount=0) — UpdatePreview/Tick failed");
             yield break;
         }
 
-        yield return Capture("attachments.png");
+        yield return Capture("class-edit-live.png");
 
-        // Keep in-match Escape menus closed across scene loads.
-        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
-        yield return CaptureIronSightAds();
-
-        LoadoutPauseMenu.NotifyMatchLaunchFromLobby();
-        HuntLaunch.NotifySceneLoaded(SceneManager.GetActiveScene());
-        if (!HuntLaunch.TryLaunch(HuntMode.Solo, "CityBlock", allowReload: true))
-        {
-            Fail("TryLaunch CityBlock failed");
-            yield break;
-        }
-
-        float loadDeadline = Time.realtimeSinceStartup + 60f;
-        while (SceneManager.GetActiveScene().name != "CityBlock" && Time.realtimeSinceStartup < loadDeadline)
-            yield return null;
-
-        float playerDeadline = Time.realtimeSinceStartup + 25f;
-        while (Object.FindAnyObjectByType<MovementController>() == null && Time.realtimeSinceStartup < playerDeadline)
-            yield return null;
-
-        ClosePauseMenus();
-
-        if (HuntMatch.Instance != null)
-            HuntMatch.ShutdownActive();
+        // Camo Edit: same large weapon, selected camo, live Update path.
+        menu.SetSection(DesktopLobbyMenu.LobbySection.CamoEdit);
         yield return null;
-        HuntMatch match = HuntMatch.Create(HuntMode.Solo);
-        match.AutoStart = false;
-        match.ManualClock = true;
-        if (!match.Begin())
+        yield return null;
+        WeaponSkinDefinition skin = page.Service.Catalog.FindSkin("Skin_CarbonFiber");
+        if (skin != null)
+            page.Service.SelectSkin("M4A1", skin);
+        for (int i = 0; i < 30; i++)
+            yield return null;
+
+        if (page.PreviewRig == null || page.PreviewRig.PartCount <= 0)
         {
-            Fail("HuntMatch.Begin: " + match.StartFailure);
+            Fail("Camo Edit live preview empty (PartCount=0)");
             yield break;
         }
 
-        ClosePauseMenus();
-        match.Player.TakeDamage(35f, match.Player.transform.position + Vector3.right);
-        match.Stim.Model.Reset(Time.unscaledTime);
-        match.Stim.TryUse();
-        match.KillFeed.Record("VESPER", "YOU", Time.unscaledTime, false, true);
-        match.KillFeed.Record("YOU", "PIP", Time.unscaledTime, true, false);
+        yield return Capture("camo-edit-live.png");
 
-        // Plant a live enemy ahead of the player so HuntHud's direction arrow paints at top-centre.
-        BotController arrowBot = match.GetBotInSlot(1);
-        if (arrowBot != null && match.Player != null)
-        {
-            Vector3 ahead = match.Player.transform.position + match.Player.transform.forward * 22f;
-            ahead.y = match.Player.transform.position.y;
-            arrowBot.Respawn(ahead, match.Player.transform.eulerAngles.y + 180f);
-        }
-
-        float botDeadline = Time.realtimeSinceStartup + 8f;
-        while (Time.realtimeSinceStartup < botDeadline)
-        {
-            bool any = false;
-            for (int slot = 1; slot < HuntMatchModel.PlayerCount; slot++)
-            {
-                BotController bot = match.GetBotInSlot(slot);
-                if (bot != null && !bot.IsDead)
-                {
-                    any = true;
-                    break;
-                }
-            }
-
-            if (any && match.MatchLive)
-                break;
-            yield return null;
-        }
-
-        Debug.Log("[AgentHuntCombatCapture] MatchLive=" + match.MatchLive
-            + " bot1=" + (match.GetBotInSlot(1) != null && !match.GetBotInSlot(1).IsDead));
-        yield return new WaitForSecondsRealtime(0.35f);
-        yield return Capture("stim.png");
-        yield return Capture("arrow-killfeed.png");
-
-        Debug.Log("[AgentHuntCombatCapture] UI capture complete -> " + outDir);
+        Debug.Log("[AgentHuntCombatCapture] live lobby previews OK parts=" + page.PreviewRig.PartCount
+            + " -> " + outDir);
 #if UNITY_EDITOR
         EditorApplication.isPlaying = false;
         EditorApplication.delayCall += () => EditorApplication.Exit(0);
